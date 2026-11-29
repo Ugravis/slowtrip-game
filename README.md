@@ -34,7 +34,7 @@ src/
     core/         Math helpers, seeded RNG
     input/        Device-agnostic InputManager + keyboard/mouse source
     player/       Fly controller (state + update)
-    physics/      Physics data adapters (Rapier heightfield layout)
+    physics/      Physics data adapters (terrain trimesh collider)
     world/terrain Heightmap generation, biomes, flat-shaded mesh data, height sampling
   scene/          R3F components: render + physics bodies, read from game/ and state/
   state/          Zustand stores (debug settings)

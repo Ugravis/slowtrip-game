@@ -25,9 +25,14 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
 
 /**
  * Binds keyboard and pointer-locked mouse look to the input manager.
- * Clicking `lockTarget` captures the pointer. Returns a cleanup function.
+ * Clicking `lockTarget` captures the pointer, unless `canLock` says otherwise
+ * (e.g. another camera needs the mouse). Returns a cleanup function.
  */
-export const attachKeyboardMouse = (input: InputManager, lockTarget: HTMLElement): (() => void) => {
+export const attachKeyboardMouse = (
+  input: InputManager,
+  lockTarget: HTMLElement,
+  canLock: () => boolean = () => true,
+): (() => void) => {
   const pressed = new Set<string>()
   const held = (action: Action): boolean => BINDINGS[action].some((code) => pressed.has(code))
 
@@ -59,7 +64,7 @@ export const attachKeyboardMouse = (input: InputManager, lockTarget: HTMLElement
     input.addLook(-e.movementX * MOUSE_SENSITIVITY, -e.movementY * MOUSE_SENSITIVITY)
   }
   const onClick = (e: MouseEvent): void => {
-    if (e.button === 0 && document.pointerLockElement !== lockTarget) {
+    if (e.button === 0 && canLock() && document.pointerLockElement !== lockTarget) {
       void lockTarget.requestPointerLock()
     }
   }

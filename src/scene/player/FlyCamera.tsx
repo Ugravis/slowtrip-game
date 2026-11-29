@@ -23,15 +23,22 @@ export const FlyCamera = ({ spawn }: { spawn: Vec3 }) => {
   const respawnToken = useDebugStore((s) => s.respawnToken)
   const state = useRef<FlyState>(spawnState(spawn))
 
-  useEffect(() => attachKeyboardMouse(inputManager, canvas), [canvas])
+  useEffect(
+    () => attachKeyboardMouse(inputManager, canvas, () => useDebugStore.getState().cameraMode === 'player'),
+    [canvas],
+  )
 
   useEffect(() => {
     state.current = spawnState(spawn)
   }, [spawn.x, spawn.y, spawn.z, respawnToken])
 
   useFrame((_, delta) => {
+    const frame = inputManager.consumeFrame()
+    const { fly, cameraMode } = useDebugStore.getState()
+    // Frozen while the map view owns the screen; resumes where it left off.
+    if (cameraMode !== 'player') return
     const s = state.current
-    updateFly(s, inputManager.consumeFrame(), useDebugStore.getState().fly, Math.min(delta, MAX_DT))
+    updateFly(s, frame, fly, Math.min(delta, MAX_DT))
     camera.position.set(s.position.x, s.position.y, s.position.z)
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
   })

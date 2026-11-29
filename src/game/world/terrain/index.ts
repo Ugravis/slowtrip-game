@@ -1,4 +1,5 @@
 export { DEFAULT_TERRAIN_CONFIG, type TerrainConfig } from './terrainConfig'
-export { generateHeightmap, type Heightmap } from './heightmap'
+export { biomeBands, generateHeightmap, type BiomeBands, type Heightmap } from './heightmap'
 export { buildTerrainMesh, type TerrainMeshData } from './terrainMesh'
 export { sampleHeight } from './sampleHeight'
+export { BIOME_DEBUG_COLORS } from './biomes'

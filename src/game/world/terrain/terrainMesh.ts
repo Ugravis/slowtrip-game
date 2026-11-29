@@ -8,40 +8,41 @@ export interface TerrainMeshData {
   positions: Float32Array
   normals: Float32Array
   colors: Float32Array
+  /** Raw biome noise value per vertex (smoothly interpolated), for debug overlays. */
+  biome: Float32Array
   triangleCount: number
 }
 
 /**
- * Builds a flat-shaded mesh: every triangle owns its 3 vertices, so normals and
- * colors are constant per face. Quad (ix, iz) is split along the b-c diagonal:
- *   a(ix, iz)   b(ix+1, iz)
- *   c(ix, iz+1) d(ix+1, iz+1)
- * Triangles: (a, c, b) and (b, c, d). Keep in sync with sampleHeight.
+ * Builds a flat-shaded mesh from the heightmap triangulation: every triangle
+ * owns its 3 vertices, so normals and colors are constant per face.
  */
 export const buildTerrainMesh = (map: Heightmap, config: TerrainConfig): TerrainMeshData => {
-  const { segments, resolution, cellSize, heights, mountainWeight, lakeWeight } = map
-  const half = map.size / 2
-  const triangleCount = segments * segments * 2
+  const { indices, heights, x: xs, z: zs, mountainWeight, lakeWeight, biomeValue } = map
+  const triangleCount = indices.length / 3
   const positions = new Float32Array(triangleCount * 9)
   const normals = new Float32Array(triangleCount * 9)
   const colors = new Float32Array(triangleCount * 9)
+  const biome = new Float32Array(triangleCount * 3)
   const colorParams = { waterLevel: config.waterLevel, snowLine: config.mountains.snowLine }
   const face: FaceSample = { height: 0, normalY: 1, mountainWeight: 0, lakeWeight: 0, jitter: 0 }
   const rgb = new Float32Array(3)
-  let o = 0
 
-  const pushTriangle = (i0: number, i1: number, i2: number, jitter: number): void => {
-    const ids = [i0, i1, i2] as const
-    for (const id of ids) {
-      positions[o] = -half + (id % resolution) * cellSize
-      positions[o + 1] = heights[id]!
-      positions[o + 2] = -half + Math.floor(id / resolution) * cellSize
-      o += 3
+  for (let t = 0; t < triangleCount; t++) {
+    const i0 = indices[t * 3]!
+    const i1 = indices[t * 3 + 1]!
+    const i2 = indices[t * 3 + 2]!
+    const base = t * 9
+    for (const [v, id] of [[0, i0], [1, i1], [2, i2]] as const) {
+      positions[base + v * 3] = xs[id]!
+      positions[base + v * 3 + 1] = heights[id]!
+      positions[base + v * 3 + 2] = zs[id]!
+      biome[t * 3 + v] = biomeValue[id]!
     }
-    const base = o - 9
-    const ax = positions[base]!, ay = positions[base + 1]!, az = positions[base + 2]!
-    const e1x = positions[base + 3]! - ax, e1y = positions[base + 4]! - ay, e1z = positions[base + 5]! - az
-    const e2x = positions[base + 6]! - ax, e2y = positions[base + 7]! - ay, e2z = positions[base + 8]! - az
+
+    const ax = xs[i0]!, ay = heights[i0]!, az = zs[i0]!
+    const e1x = xs[i1]! - ax, e1y = heights[i1]! - ay, e1z = zs[i1]! - az
+    const e2x = xs[i2]! - ax, e2y = heights[i2]! - ay, e2z = zs[i2]! - az
     let nx = e1y * e2z - e1z * e2y
     let ny = e1z * e2x - e1x * e2z
     let nz = e1x * e2y - e1y * e2x
@@ -50,34 +51,22 @@ export const buildTerrainMesh = (map: Heightmap, config: TerrainConfig): Terrain
     ny /= len
     nz /= len
 
-    face.height = (ay + positions[base + 4]! + positions[base + 7]!) / 3
+    face.height = (ay + heights[i1]! + heights[i2]!) / 3
     face.normalY = ny
     face.mountainWeight = (mountainWeight[i0]! + mountainWeight[i1]! + mountainWeight[i2]!) / 3
     face.lakeWeight = (lakeWeight[i0]! + lakeWeight[i1]! + lakeWeight[i2]!) / 3
-    face.jitter = jitter
+    face.jitter = hash2(t, i0)
     faceColor(face, colorParams, rgb, 0)
 
-    for (let v = 0; v < 3; v++) {
-      const k = base + v * 3
-      normals[k] = nx
-      normals[k + 1] = ny
-      normals[k + 2] = nz
-      colors[k] = rgb[0]!
-      colors[k + 1] = rgb[1]!
-      colors[k + 2] = rgb[2]!
+    for (let v = 0; v < 9; v += 3) {
+      normals[base + v] = nx
+      normals[base + v + 1] = ny
+      normals[base + v + 2] = nz
+      colors[base + v] = rgb[0]!
+      colors[base + v + 1] = rgb[1]!
+      colors[base + v + 2] = rgb[2]!
     }
   }
 
-  for (let iz = 0; iz < segments; iz++) {
-    for (let ix = 0; ix < segments; ix++) {
-      const a = iz * resolution + ix
-      const b = a + 1
-      const c = a + resolution
-      const d = c + 1
-      pushTriangle(a, c, b, hash2(ix * 2, iz))
-      pushTriangle(b, c, d, hash2(ix * 2 + 1, iz))
-    }
-  }
-
-  return { positions, normals, colors, triangleCount }
+  return { positions, normals, colors, biome, triangleCount }
 }
