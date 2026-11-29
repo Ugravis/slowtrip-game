@@ -1,0 +1,14 @@
+name: Feature
+description: New feature or improvement
+labels: [feature]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (perf, mobile, design)
