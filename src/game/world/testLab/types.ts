@@ -61,7 +61,6 @@ export interface TestLabLayout {
   /** Side of the square floor, centered on the origin. */
   size: number
   spawn: Vec3
-  spawnRadius: number
   blocks: HeightBlock[]
   rocks: LabRock[]
   wood: LabWood[]

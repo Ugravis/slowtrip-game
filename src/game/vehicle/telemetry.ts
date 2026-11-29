@@ -4,11 +4,13 @@ import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
 
 const G = 9.81
+/** Largest fleet vehicle: five axles. */
+const MAX_AXLES = 5
 
 export interface WheelTelemetry {
   /** Vertical load, in N. */
   load: number
-  /** Load relative to the static share (total weight / 4): 1 = level and at rest. */
+  /** Load relative to the static share (total weight / wheel count): 1 = level and at rest. */
   loadRatio: number
   /** 0 full droop, 0.5 rest, 1 full bump. */
   travel: number
@@ -27,9 +29,10 @@ export interface VehicleTelemetry {
   /** Chassis attitude, in radians: nose up and right side up are positive. */
   pitch: number
   roll: number
-  /** Axle articulation (front, rear), in radians: positive left side up. */
-  articulation: [number, number]
-  /** Order: front-left, front-right, rear-left, rear-right. */
+  /** Axle articulation, front to back, in radians: positive left side up. Only `axleCount` are live. */
+  articulation: number[]
+  axleCount: number
+  /** Axle by axle from the front, left then right; only `axleCount * 2` are live. */
   wheels: WheelTelemetry[]
   /** Throttle pressed while the parking brake holds the vehicle. */
   blockedByHandbrake: boolean
@@ -42,8 +45,9 @@ export const createTelemetry = (): VehicleTelemetry => ({
   speed: 0,
   pitch: 0,
   roll: 0,
-  articulation: [0, 0],
-  wheels: Array.from({ length: 4 }, () => ({ load: 0, loadRatio: 0, travel: 0.5, inContact: false, steer: 0 })),
+  articulation: Array.from({ length: MAX_AXLES }, () => 0),
+  axleCount: 2,
+  wheels: Array.from({ length: MAX_AXLES * 2 }, () => ({ load: 0, loadRatio: 0, travel: 0.5, inContact: false, steer: 0 })),
   blockedByHandbrake: false,
 })
 
@@ -64,8 +68,8 @@ export const writeTelemetry = (
   t.speed = sim.forwardSpeed()
   t.pitch = att.pitch
   t.roll = att.roll
-  t.articulation[0] = sim.articulation[0]
-  t.articulation[1] = sim.articulation[1]
+  t.axleCount = sim.articulation.length
+  sim.articulation.forEach((a, i) => (t.articulation[i] = a))
   t.blockedByHandbrake = blockedByHandbrake
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]

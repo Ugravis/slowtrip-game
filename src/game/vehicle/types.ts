@@ -23,8 +23,8 @@ export interface VehicleSim {
   readonly chassis: RigidBody
   readonly wheels: WheelSpec[]
   readonly wheelStates: WheelState[]
-  /** Left-minus-right wheel height angle per axle (front, rear), in radians: positive left side up. */
-  readonly articulation: [number, number]
+  /** Left-minus-right wheel height angle per axle (front to back), in radians: positive left side up. */
+  readonly articulation: number[]
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
   applyTuning(tuning: VehicleTuning): void

@@ -23,9 +23,8 @@ const schema = (id: VehicleId) => {
       relaxation: num('relaxation', 0, 8, 0.05, 'damp rebound'),
       restLength: num('restLength', 0.25, 1.4, 0.01, 'rest length'),
       maxTravel: num('maxTravel', 0.05, 0.5, 0.01, 'travel ±'),
-      // Solid axles only (0 = disconnected sway bar, full articulation). Always listed, so the
-      // panel layout does not change on Tab.
-      antiRoll: { ...num('antiRoll', 0, 150, 1, 'anti-roll'), disabled: VEHICLES[id].spec.kind !== 'solidAxle' },
+      // 0 = disconnected sway bar, full articulation.
+      antiRoll: num('antiRoll', 0, 150, 1, 'anti-roll'),
       // Height where side forces reach the body: lower = more lean in turns.
       rollCenter: num('rollCenter', 0, 1, 0.01, 'roll center'),
     }),

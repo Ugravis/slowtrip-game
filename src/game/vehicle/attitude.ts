@@ -63,3 +63,11 @@ export const relativeRoll = (parent: Quat, child: Quat): number => {
   const z = parent.w * child.z - parent.z * child.w - parent.x * child.y + parent.y * child.x
   return 2 * Math.atan2(z, w)
 }
+
+/** Quaternion product `a · b` (apply `b`, then `a`). */
+export const mulQuat = (a: Quat, b: Quat): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+})

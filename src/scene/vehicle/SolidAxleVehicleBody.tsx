@@ -6,10 +6,11 @@ import {
   useRapier,
   type RapierRigidBody,
 } from '@react-three/rapier'
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
+import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
@@ -18,81 +19,82 @@ import { ChassisFrame } from './ChassisFrame'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from './SolidAxleRig'
 import { useVehicleLoop } from './useVehicleLoop'
 
-const ID = 'solidAxle'
-const SPEC = VEHICLES[ID].spec as SolidAxleSpec
-const BODY_COLLIDERS = bodyColliderArgs(SPEC)
-const SPRING_TOPS = springAnchors(SPEC).map((a) => a.top)
 /** The chassis and its own axles overlap: they must not collide with each other. */
 const CHASSIS_GROUPS = interactionGroups([1])
-const AXLE_GROUPS = interactionGroups([2], [0, 2])
-const AXLES = [0, 1] as const
+const AXLE_GROUPS = interactionGroups([AXLE_GROUP], [0, AXLE_GROUP])
 
 interface Props {
+  id: 'solidAxle' | 'truck' | 'military'
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   chassisRef: RefObject<Group | null>
 }
 
-/** Solid-axle 4x4: chassis and two axle bodies, jointed and sprung in SolidAxleVehicle. */
-export const SolidAxleVehicleBody = ({ spawn, groundAt, chassisRef }: Props) => {
+/** Solid-axle vehicle: chassis and one body per axle, jointed and sprung in SolidAxleVehicle. */
+export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
+  const spec = VEHICLES[id].spec as SolidAxleSpec
+  const { bodyColliders, springTops } = useMemo(
+    () => ({ bodyColliders: bodyColliderArgs(spec), springTops: springAnchors(spec).map((a) => a.top) }),
+    [spec],
+  )
   const chassisBody = useRef<RapierRigidBody>(null)
-  const axleBodies = [useRef<RapierRigidBody>(null), useRef<RapierRigidBody>(null)] as const
-  const axleGroups = [useRef<Group>(null), useRef<Group>(null)] as [RefObject<Group | null>, RefObject<Group | null>]
+  const axleBodies = useRef<(RapierRigidBody | null)[]>([])
+  // One ref object per axle, stable for the component's life (the spec never changes).
+  const axleGroups = useMemo(() => spec.axles.map(() => ({ current: null }) as RefObject<Group | null>), [spec])
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
-  const lights = useVehicleStore((s) => s.vehicles[ID].lights)
+  const lights = useVehicleStore((s) => s.vehicles[id].lights)
 
   useEffect(() => {
     const chassis = chassisBody.current
-    const front = axleBodies[0].current
-    const rear = axleBodies[1].current
-    if (!chassis || !front || !rear) return
-    const s = new SolidAxleVehicle(world, rapier, chassis, [front, rear], SPEC, useDebugStore.getState().vehicle[ID])
+    const axles = spec.axles.map((_, i) => axleBodies.current[i] ?? null)
+    if (!chassis || axles.some((a) => !a)) return
+    const s = new SolidAxleVehicle(world, rapier, chassis, axles as RapierRigidBody[], spec, useDebugStore.getState().vehicle[id])
     sim.current = s
     return () => {
       sim.current = null
       s.dispose()
     }
     // Body refs are stable for the component's life.
-  }, [world, rapier])
+  }, [world, rapier, spec, id])
 
-  const spawnPosition = useVehicleLoop(ID, sim, spawn, groundAt)
+  const spawnPosition = useVehicleLoop(id, sim, spawn, groundAt)
   const p = spawnPosition()
-  const tuning = useDebugStore.getState().vehicle[ID]
-  const h = SPEC.housingHalfExtents
+  const tuning = useDebugStore.getState().vehicle[id]
+  const h = spec.housingHalfExtents
 
   return (
     <>
       <RigidBody ref={chassisBody} colliders={false} position={[p.x, p.y, p.z]} canSleep={false} ccd>
-        {BODY_COLLIDERS.map((c, i) => (
+        {bodyColliders.map((c, i) => (
           <CuboidCollider key={i} args={c.args} position={c.position} density={0} friction={0.6} collisionGroups={CHASSIS_GROUPS} />
         ))}
         <group ref={chassisRef}>
-          <BodyShell spec={SPEC} />
-          <ChassisFrame spec={SPEC} anchors={SPRING_TOPS} />
-          <Headlights spec={SPEC} on={lights} />
+          <BodyShell spec={spec} />
+          <ChassisFrame spec={spec} anchors={springTops} />
+          <Headlights spec={spec} on={lights} />
         </group>
       </RigidBody>
-      {AXLES.map((axle) => {
-        const off = axleRestOffset(SPEC, tuning, axle)
+      {spec.axles.map((_, axle) => {
+        const off = axleRestOffset(spec, tuning, axle)
         return (
           <RigidBody
             key={axle}
-            ref={axleBodies[axle]}
+            ref={(b) => void (axleBodies.current[axle] = b)}
             colliders={false}
             position={[p.x + off.x, p.y + off.y, p.z + off.z]}
             canSleep={false}
           >
-            {/* Housing and differential can hit rocks; the wheels are rays. */}
+            {/* Housing and differential can hit rocks; the wheels are swept probes. */}
             <CuboidCollider args={[h.x, h.y, h.z]} density={0} collisionGroups={AXLE_GROUPS} />
-            <BallCollider args={[SPEC.diffRadius]} density={0} collisionGroups={AXLE_GROUPS} />
+            <BallCollider args={[spec.diffRadius]} density={0} collisionGroups={AXLE_GROUPS} />
             <group ref={axleGroups[axle]}>
-              <SolidAxleAssembly spec={SPEC} axle={axle} sim={sim} />
+              <SolidAxleAssembly spec={spec} axle={axle} sim={sim} />
             </group>
           </RigidBody>
         )
       })}
-      <SolidAxleSprings spec={SPEC} chassisRef={chassisRef} axleRefs={axleGroups} />
+      <SolidAxleSprings spec={spec} chassisRef={chassisRef} axleRefs={axleGroups} />
     </>
   )
 }

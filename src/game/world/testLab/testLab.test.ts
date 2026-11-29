@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FLEET_SPAWN } from '@/game/vehicle'
 import { buildBlockMesh } from './blocks'
 import { buildTestLab, labHeightAt, stationAt } from './layout'
 import { woodRotation } from './natureStations'
@@ -7,8 +8,16 @@ import { LANE_START_Z } from './stationKit'
 const layout = buildTestLab({ wheelBase: 2.9, track: 1.75, width: 1.9 })
 
 describe('test lab layout', () => {
-  it('keeps the spawn area flat', () => {
-    for (const [x, z] of [[0, 0], [5, 0], [-5, 0], [0, 8]]) expect(labHeightAt(layout, x!, z!)).toBe(0)
+  it('keeps the whole parking zone flat and clear of the lanes', () => {
+    const { zone } = FLEET_SPAWN
+    for (const sx of [-1, -0.5, 0, 0.5, 1])
+      for (const sz of [-1, -0.5, 0, 0.5, 1]) {
+        const x = zone.center.x + sx * zone.halfWidth
+        const z = zone.center.z + sz * zone.halfLength
+        expect(labHeightAt(layout, x, z), `${x}, ${z}`).toBe(0)
+        expect(stationAt(layout, x, z), `${x}, ${z}`).toBeNull()
+      }
+    expect(zone.center.z - zone.halfLength).toBeGreaterThan(LANE_START_Z)
   })
 
   const deg = (rise: number, run: number) => Math.atan2(rise, run) * (180 / Math.PI)

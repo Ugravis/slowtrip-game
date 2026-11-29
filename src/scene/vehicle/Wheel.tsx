@@ -11,7 +11,6 @@ export interface WheelHandles {
 }
 
 interface Props {
-  side: -1 | 1
   tire: BufferGeometry
   rim: BufferGeometry
   rimMaterial: Material
@@ -19,14 +18,13 @@ interface Props {
 }
 
 /** One wheel: the tire's color shows its load (see `loadColor`). */
-export const Wheel = ({ side, tire, rim, rimMaterial, handles }: Props) => {
+export const Wheel = ({ tire, rim, rimMaterial, handles }: Props) => {
   useEffect(() => () => handles.tire.dispose(), [handles])
   return (
     <group ref={(g) => void (handles.pivot = g)}>
       <group ref={(g) => void (handles.spin = g)}>
         <mesh geometry={tire} material={handles.tire} />
-        {/* Rim faces outward. */}
-        <mesh geometry={rim} material={rimMaterial} position-x={side * 0.02} />
+        <mesh geometry={rim} material={rimMaterial} />
       </group>
     </group>
   )

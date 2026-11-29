@@ -1,12 +1,14 @@
+/* One spacing everywhere: panel padding, gaps between items, and on both sides of separators. */
 .vehicle-hud {
+  --hud-space: 8px;
   position: absolute;
   left: 50%;
   top: max(12px, env(safe-area-inset-top));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: var(--hud-space);
+  padding: var(--hud-space);
   border-radius: 6px;
   background: rgb(0 0 0 / 0.5);
   color: #fff;
@@ -15,12 +17,20 @@
 }
 .vehicle-hud__name {
   opacity: 0.75;
-  padding-right: 4px;
+  padding-right: var(--hud-space);
   border-right: 1px solid rgb(255 255 255 / 0.25);
 }
-.vehicle-hud__speed {
-  min-width: 64px;
+.vehicle-hud__weight {
+  opacity: 0.75;
+  padding-right: var(--hud-space);
+  border-right: 1px solid rgb(255 255 255 / 0.25);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vehicle-hud__speed {
+  /* No reserved width: it would leave uneven space around the speed. Tabular digits keep it steady. */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .vehicle-hud__tag {
   width: 22px;

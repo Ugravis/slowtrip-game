@@ -30,13 +30,19 @@ export const createTireGeometry = (radius: number, width: number, lugs = 18): Bu
   return mergeAndDispose(parts)
 }
 
-/** Rim disc with spokes, axle along X, slightly wider than the tire so it shows on both sides. */
+/** How far the rim disc and spokes stand out of the tire sidewalls: clear of them, never coplanar (z-fighting). */
+const RIM_PROUD = 0.015
+const SPOKE_PROUD = 0.03
+
+/** Rim disc with spokes, axle along X, standing out of both tire sidewalls by a fixed margin. */
 export const createRimGeometry = (radius: number, width: number, spokes = 5): BufferGeometry => {
-  const parts: BufferGeometry[] = [new CylinderGeometry(radius * 0.58, radius * 0.58, width * 0.9, 16, 1).rotateZ(Math.PI / 2)]
+  const parts: BufferGeometry[] = [
+    new CylinderGeometry(radius * 0.58, radius * 0.58, width + 2 * RIM_PROUD, 16, 1).rotateZ(Math.PI / 2),
+  ]
   for (let i = 0; i < spokes; i++) {
     const a = (i / spokes) * Math.PI * 2
     parts.push(
-      new BoxGeometry(width * 1.04, radius * 0.5, 0.07)
+      new BoxGeometry(width + 2 * SPOKE_PROUD, radius * 0.5, 0.07)
         .translate(0, radius * 0.25, 0)
         .rotateX(a),
     )

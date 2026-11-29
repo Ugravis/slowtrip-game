@@ -122,8 +122,8 @@ export const IndependentRig = ({ spec, sim }: Props) => {
         frustumCulled={false}
         renderOrder={1}
       />
-      {wheels.map((w, i) => (
-        <Wheel key={i} side={w.side} tire={assets.tire} rim={assets.rim} rimMaterial={assets.rimMat} handles={handles[i]!} />
+      {wheels.map((_, i) => (
+        <Wheel key={i} tire={assets.tire} rim={assets.rim} rimMaterial={assets.rimMat} handles={handles[i]!} />
       ))}
     </>
   )

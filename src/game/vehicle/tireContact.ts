@@ -30,6 +30,8 @@ export interface WheelContact {
   load: number
   driveForce: number
   brake: number
+  /** Contact velocity to aim for instead of zero (standstill hold), world space. */
+  hold?: Vec3 | null
 }
 
 /**
@@ -50,7 +52,8 @@ export const applyGrip = (
   const fwd = normalize(sub(heading, scale(n, dot(heading, n))))
   const lat = normalize(cross(fwd, n))
   // Axle fore/aft and lateral motion is locked to the chassis: slide is measured on the chassis.
-  const v = chassis.velocityAtPoint(c.point as Vector)
+  const raw = chassis.velocityAtPoint(c.point as Vector)
+  const v = c.hold ? sub(raw, c.hold) : raw
   const vLong = dot(v, fwd)
   const out = solveGrip({
     load: c.load,
@@ -68,5 +71,6 @@ export const applyGrip = (
   const up = rotate(chassis.rotation(), { x: 0, y: 1, z: 0 })
   chassis.applyImpulseAtPoint(scale(fwd, out.longImpulse), c.point, true)
   chassis.applyImpulseAtPoint(scale(lat, out.latImpulse), add(c.point, scale(up, tuning.rollCenter)), true)
-  return vLong
+  // Wheel spin follows the real rolling speed, not the hold target.
+  return c.hold ? dot(raw, fwd) : vLong
 }

@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
-import { VEHICLES } from '@/game/vehicle'
+import { VEHICLES, totalMass } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import './VehicleHud.css'
 
 const POLL_MS = 100
 const MS_TO_KMH = 3.6
 
-/** Active vehicle, speed and driver toggles, top-center. Speed is polled to keep React out of the frame loop. */
+/** Total weight, unsprung parts included: tonnes with one decimal, kilograms under a tonne. */
+const formatWeight = (kg: number): string => (kg < 1000 ? `${Math.round(kg)} kg` : `${(kg / 1000).toFixed(1)} t`)
+
+/** Active vehicle, its weight, speed and driver toggles, top-center. Speed is polled to keep React out of the frame loop. */
 export const VehicleHud = () => {
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
@@ -25,6 +28,9 @@ export const VehicleHud = () => {
   return (
     <div className="vehicle-hud" ref={hudRef}>
       <span className="vehicle-hud__name">{VEHICLES[active].spec.name}</span>
+      <span className="vehicle-hud__weight" title="Total weight">
+        {formatWeight(totalMass(VEHICLES[active].spec))}
+      </span>
       <span className="vehicle-hud__speed">
         <span ref={speedRef}>0</span> km/h
       </span>

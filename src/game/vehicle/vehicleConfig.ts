@@ -12,8 +12,10 @@ interface VehicleSpecBase {
   centerOfMass: Vec3
   /** Body boxes in chassis space: the chassis colliders, also drawn as the see-through body. */
   body: BodyVolume[]
-  /** Distance between front and rear axles, in meters. */
+  /** Distance between the front axle and the rear axle (or rear bogie center), in meters. */
   wheelBase: number
+  /** Axles from front to back: position along the chassis and role. */
+  axles: AxleLayout[]
   /** Distance between left and right wheel centers, in meters. */
   track: number
   wheelRadius: number
@@ -51,6 +53,14 @@ export interface SolidAxleSpec extends VehicleSpecBase {
 
 export type VehicleSpec = IndependentSpec | SolidAxleSpec
 
+export interface AxleLayout {
+  /** Axle position along the chassis (chassis Z, forward is -Z). */
+  z: number
+  /** Share of the steering angle this axle takes: 0 fixed, 1 full (a second steered axle takes less). */
+  steer: number
+  driven: boolean
+}
+
 export interface BodyVolume {
   halfExtents: Vec3
   center: Vec3
@@ -65,10 +75,11 @@ export interface WheelSpec {
   front: boolean
   /** -1 left, 1 right. */
   side: -1 | 1
-  steered: boolean
+  /** Share of the steering angle, 0 = not steered. */
+  steer: number
   driven: boolean
-  /** Axle index: 0 front, 1 rear. */
-  axle: 0 | 1
+  /** Axle index, from 0 at the front. */
+  axle: number
 }
 
 /** Live-tunable parameters, applied without rebuilding the vehicle. */
@@ -83,7 +94,7 @@ export interface VehicleTuning {
   /** Allowed travel around the rest length, in meters. */
   maxTravel: number
   /**
-   * Anti-roll bar stiffness per unit of chassis mass (N·m/rad per kg), solid axles only.
+   * Anti-roll bar stiffness per unit of chassis mass (N·m/rad per kg).
    * 0 disconnects it: full articulation, more body roll.
    */
   antiRoll: number
@@ -115,7 +126,7 @@ export interface VehicleTuning {
   steerRate: number
 }
 
-export type VehicleId = 'independent' | 'solidAxle'
+export type VehicleId = 'independent' | 'solidAxle' | 'truck' | 'military'
 
 const SHARED_BODY = {
   centerOfMass: { x: 0, y: 0.05, z: 0 },
@@ -126,6 +137,11 @@ const SHARED_BODY = {
     { halfExtents: { x: 0.89, y: 0.35, z: 0.875 }, center: { x: 0, y: 1.05, z: 0.05 } },
   ],
   wheelBase: 2.9,
+  // Rear-wheel drive for now.
+  axles: [
+    { z: -1.45, steer: 1, driven: false },
+    { z: 1.45, steer: 0, driven: true },
+  ],
   track: 1.75,
   wheelRadius: 0.46,
   wheelWidth: 0.34,
@@ -148,13 +164,20 @@ const SHARED_DRIVE = {
 export interface VehicleDefinition {
   spec: VehicleSpec
   tuning: VehicleTuning
-  /** Spawn position relative to the map spawn point. */
-  spawnOffset: { x: number; z: number }
 }
 
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   independent: {
-    spec: { ...SHARED_BODY, kind: 'independent', name: 'Independent 4x4', mass: 1800, mountHeight: 0, springSpacing: 0.55 },
+    spec: {
+      ...SHARED_BODY,
+      kind: 'independent',
+      name: 'Independent 4x4',
+      mass: 1800,
+      // Engine and gearbox sit low between the arms, under the frame rails.
+      centerOfMass: { x: 0, y: -0.05, z: 0 },
+      mountHeight: 0,
+      springSpacing: 0.55,
+    },
     tuning: {
       ...SHARED_DRIVE,
       stiffness: 22,
@@ -162,11 +185,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       relaxation: 2.2,
       restLength: 0.5,
       maxTravel: 0.28,
-      // No anti-roll bar on this one: the field only acts on solid axles.
-      antiRoll: 0,
-      rollCenter: 0.15,
+      // Light sway bars and a raised roll center: it leans like the solid axle but no longer rolls
+      // over in fast turns. Stiffer bars flatten the body without adding rollover margin.
+      antiRoll: 15,
+      rollCenter: 0.25,
     },
-    spawnOffset: { x: 5, z: 0 },
   },
   solidAxle: {
     spec: {
@@ -196,27 +219,141 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Panhard rod height: solid axles sit higher than independent ones.
       rollCenter: 0.5,
     },
-    spawnOffset: { x: -5, z: 0 },
+  },
+  truck: {
+    spec: {
+      kind: 'solidAxle',
+      name: 'Truck 6x6',
+      mass: 5200,
+      centerOfMass: { x: 0, y: 0.15, z: 0.2 },
+      body: [
+        // Frame rails and lower body, bumper to tail.
+        { halfExtents: { x: 1.1, y: 0.3, z: 3.6 }, center: { x: 0, y: 0.3, z: -0.1 } },
+        // Cab, ahead of the bed.
+        { halfExtents: { x: 1.05, y: 0.55, z: 0.9 }, center: { x: 0, y: 1.15, z: -2.6 } },
+        // Cargo box.
+        { halfExtents: { x: 1.15, y: 0.6, z: 2.1 }, center: { x: 0, y: 1.2, z: 1.3 } },
+      ],
+      // Front axle to the middle of the rear tandem.
+      wheelBase: 4.1,
+      // Steered front axle, tandem rear bogie; all six wheels driven.
+      axles: [
+        { z: -2.1, steer: 1, driven: true },
+        { z: 1.3, steer: 0, driven: true },
+        { z: 2.7, steer: 0, driven: true },
+      ],
+      track: 1.95,
+      wheelRadius: 0.55,
+      wheelWidth: 0.4,
+      // Truck axles with their twin-bead tires and hub reduction: heavy.
+      axleMass: 700,
+      springSpacing: 0.75,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      // Stiffness and damping scaled with the axle mass: about the 4x4's tire frequency.
+      tireStiffness: 400000,
+      tireDamping: 8000,
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // Six springs share the load: static sag ≈ 9.81 / (6 · stiffness).
+      stiffness: 13,
+      compression: 2.2,
+      relaxation: 3,
+      restLength: 0.55,
+      maxTravel: 0.3,
+      antiRoll: 25,
+      rollCenter: 0.55,
+      // Per wheel, six of them, for about 7.3 t.
+      engineForce: 3200,
+      maxSpeed: 18,
+      brake: 180,
+      handbrake: 450,
+      coastBrake: 12,
+      maxSteer: 0.55,
+      steerRate: 1.4,
+    },
+  },
+  military: {
+    spec: {
+      kind: 'solidAxle',
+      name: 'Military 10x10',
+      mass: 16000,
+      centerOfMass: { x: 0, y: 0.2, z: 0.3 },
+      body: [
+        // Armored lower hull, bumper to tail.
+        { halfExtents: { x: 1.25, y: 0.45, z: 5.3 }, center: { x: 0, y: 0.45, z: 0 } },
+        // Cab over the two front axles.
+        { halfExtents: { x: 1.2, y: 0.65, z: 1.1 }, center: { x: 0, y: 1.55, z: -4.1 } },
+        // Mission module.
+        { halfExtents: { x: 1.25, y: 0.8, z: 3.3 }, center: { x: 0, y: 1.7, z: 1.6 } },
+      ],
+      // Front axle to the middle axle of the rear group.
+      wheelBase: 6.5,
+      // Two steered axles up front (the second turns less, as on real multi-axle steering), three
+      // behind; all ten wheels driven.
+      axles: [
+        { z: -4.0, steer: 1, driven: true },
+        { z: -2.4, steer: 0.6, driven: true },
+        { z: 0.9, steer: 0, driven: true },
+        { z: 2.5, steer: 0, driven: true },
+        { z: 4.1, steer: 0, driven: true },
+      ],
+      track: 2.25,
+      wheelRadius: 0.68,
+      wheelWidth: 0.5,
+      axleMass: 1100,
+      springSpacing: 0.85,
+      springTopY: 0.12,
+      seatY: 0.12,
+      housingHalfExtents: { x: 0.75, y: 0.12, z: 0.12 },
+      diffRadius: 0.24,
+      // Same tire frequency as the other solid axles, for the axle mass.
+      tireStiffness: 650000,
+      tireDamping: 13000,
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // Ten springs share the load: static sag ≈ 9.81 / (10 · stiffness).
+      stiffness: 7,
+      compression: 1.6,
+      relaxation: 2.2,
+      restLength: 0.6,
+      maxTravel: 0.32,
+      antiRoll: 25,
+      rollCenter: 0.65,
+      // Per wheel, ten of them, for about 21.5 t.
+      engineForce: 3900,
+      maxSpeed: 16,
+      brake: 530,
+      handbrake: 1300,
+      coastBrake: 35,
+      maxSteer: 0.5,
+      steerRate: 1.2,
+    },
   },
 }
 
 export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[]
 
-/** Order: front-left, front-right, rear-left, rear-right. Rear-wheel drive for now. */
+/** Order: axle by axle from the front, left wheel then right. */
 export const buildWheelSpecs = (spec: VehicleSpec): WheelSpec[] => {
-  const halfBase = spec.wheelBase / 2
   const halfTrack = spec.track / 2
-  const wheels: WheelSpec[] = []
-  for (const front of [true, false]) {
-    for (const side of [-1, 1] as const) {
-      const mount =
+  return spec.axles.flatMap((a, axle) =>
+    ([-1, 1] as const).map((side) => ({
+      mount:
         spec.kind === 'independent'
-          ? { x: side * halfTrack, y: spec.mountHeight, z: front ? -halfBase : halfBase }
-          : { x: side * halfTrack, y: 0, z: 0 }
-      wheels.push({ mount, front, side, steered: front, driven: !front, axle: front ? 0 : 1 })
-    }
-  }
-  return wheels
+          ? { x: side * halfTrack, y: spec.mountHeight, z: a.z }
+          : { x: side * halfTrack, y: 0, z: 0 },
+      front: axle === 0,
+      side,
+      steer: a.steer,
+      driven: a.driven,
+      axle,
+    })),
+  )
 }
 
 /** Axis-aligned bounds of the body volumes, in chassis space. */
@@ -244,11 +381,11 @@ export const boxInertia = (spec: VehicleSpec): Vec3 => {
 
 /** Total vehicle mass, unsprung parts included. */
 export const totalMass = (spec: VehicleSpec): number =>
-  spec.kind === 'solidAxle' ? spec.mass + 2 * spec.axleMass : spec.mass
+  spec.kind === 'solidAxle' ? spec.mass + spec.axles.length * spec.axleMass : spec.mass
 
 /** Axle center in chassis space with the spring at rest length (no load). */
-export const axleRestOffset = (spec: SolidAxleSpec, tuning: VehicleTuning, axle: 0 | 1): Vec3 => ({
+export const axleRestOffset = (spec: SolidAxleSpec, tuning: VehicleTuning, axle: number): Vec3 => ({
   x: 0,
   y: spec.springTopY - tuning.restLength - spec.seatY,
-  z: axle === 0 ? -spec.wheelBase / 2 : spec.wheelBase / 2,
+  z: spec.axles[axle]!.z,
 })

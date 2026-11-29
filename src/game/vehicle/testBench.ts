@@ -84,20 +84,31 @@ export const createIndependent = (world: World, y = 1.2, tuning = VEHICLES.indep
 }
 
 /** Same bodies, colliders and collision groups as the scene. */
-export const createSolid = (world: World, y = 1.2, tuning = VEHICLES.solidAxle.tuning): SolidAxleVehicle => {
-  const spec = VEHICLES.solidAxle.spec as SolidAxleSpec
-  const chassis = createChassis(world, y, 'solidAxle')
+export const createSolid = (
+  world: World,
+  y = 1.2,
+  tuning?: VehicleTuning,
+  id: 'solidAxle' | 'truck' | 'military' = 'solidAxle',
+): SolidAxleVehicle => {
+  const spec = VEHICLES[id].spec as SolidAxleSpec
+  const t = tuning ?? VEHICLES[id].tuning
+  const chassis = createChassis(world, y, id)
   const axleGroups = (0b100 << 16) | 0b101
-  const axles = [0, 1].map((i) => {
-    const o = axleRestOffset(spec, tuning, i as 0 | 1)
+  const axles = spec.axles.map((_, i) => {
+    const o = axleRestOffset(spec, t, i)
     const axle = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, y + o.y, o.z).setCanSleep(false))
     const h = spec.housingHalfExtents
     world.createCollider(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setDensity(0).setCollisionGroups(axleGroups), axle)
     world.createCollider(RAPIER.ColliderDesc.ball(spec.diffRadius).setDensity(0).setCollisionGroups(axleGroups), axle)
     return axle
-  }) as [RigidBody, RigidBody]
-  return new SolidAxleVehicle(world, RAPIER, chassis, axles, spec, tuning)
+  })
+  return new SolidAxleVehicle(world, RAPIER, chassis, axles, spec, t)
 }
+
+export const createTruck = (world: World, y = 1.4, tuning?: VehicleTuning): SolidAxleVehicle => createSolid(world, y, tuning, 'truck')
+
+export const createMilitary = (world: World, y = 1.7, tuning?: VehicleTuning): SolidAxleVehicle =>
+  createSolid(world, y, tuning, 'military')
 
 export const run = (
   world: World,

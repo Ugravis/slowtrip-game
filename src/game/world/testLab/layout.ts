@@ -37,7 +37,6 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   return {
     size: SIZE,
     spawn: { x: 0, y: 0, z: 0 },
-    spawnRadius: 8,
     stations: out.map((o) => o.station),
     blocks: out.flatMap((o) => o.blocks ?? []),
     rocks: out.flatMap((o) => o.rocks ?? []),
