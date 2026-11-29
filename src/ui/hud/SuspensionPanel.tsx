@@ -1,21 +1,51 @@
-import { useRef } from 'react'
-import { loadColor, rgbToCss } from '@/game/vehicle'
-import { vehicleTelemetry } from '@/state/vehicleStore'
+import { useMemo, useRef } from 'react'
+import { VEHICLES, loadColor, rgbToCss, type AxleLayout } from '@/game/vehicle'
+import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
 
 const RAD_TO_DEG = 180 / Math.PI
 
-/** Top-view layout (SVG units): wheel centers, front at the top. Order FL, FR, RL, RR. */
+/** Top-view layout (SVG units), front at the top: axles spread between these heights, to scale. */
 const WHEEL_W = 14
+/** Tire length in the top view: shorter past three axles, so the panel stays compact. */
 const WHEEL_H = 30
-const WHEELS = [
-  { x: 38, y: 36 },
-  { x: 102, y: 36 },
-  { x: 38, y: 104 },
-  { x: 102, y: 104 },
-]
+const WHEEL_H_COMPACT = 22
+const FRONT_Y = 36
+const REAR_Y = 104
 const TRAVEL_H = 32
+/** Closest two axle rows may sit, beyond the tire: room for its load label. */
+const ROW_GAP_EXTRA = 18
+/** Below the last row: half a tire and the load label. */
+const BOTTOM_MARGIN = 32
 const travelX = (i: number): number => (i % 2 === 0 ? 14 : 120)
+
+/**
+ * Wheel centers, axle by axle from the front, left then right (the telemetry order).
+ * Rows are to scale, pushed apart where a tandem would make the tires overlap.
+ */
+const wheelLayout = (axles: AxleLayout[]) => {
+  const wheelH = axles.length > 3 ? WHEEL_H_COMPACT : WHEEL_H
+  const minGap = wheelH + ROW_GAP_EXTRA
+  const first = axles[0]!.z
+  const span = axles[axles.length - 1]!.z - first || 1
+  const ys: number[] = []
+  for (const a of axles) {
+    const y = FRONT_Y + ((a.z - first) / span) * (REAR_Y - FRONT_Y)
+    const prev = ys[ys.length - 1]
+    ys.push(prev === undefined ? y : Math.max(y, prev + minGap))
+  }
+  const height = ys[ys.length - 1]! + BOTTOM_MARGIN
+  return { ys, height, wheelH, labels: axleLabels(axles), wheels: ys.flatMap((y) => [{ x: 38, y }, { x: 102, y }]) }
+}
+
+/** Steered axles are the front group (F, or F1 F2…), the others the rear group (R, or R1 R2…). */
+const axleLabels = (axles: AxleLayout[]): string[] => {
+  const front = axles.filter((a) => a.steer > 0).length
+  const rear = axles.length - front
+  return axles.map((a, i) =>
+    a.steer > 0 ? (front > 1 ? `F${i + 1}` : 'F') : rear > 1 ? `R${i - front + 1}` : 'R',
+  )
+}
 
 const signed = (n: number, digits = 0): string => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`
 
@@ -28,11 +58,14 @@ export const SuspensionPanel = ({ touch }: { touch: boolean }) => {
   const loads = useRef<(SVGTextElement | null)[]>([])
   const travels = useRef<(SVGRectElement | null)[]>([])
   const articulation = useRef<HTMLDivElement>(null)
+  const active = useVehicleStore((s) => s.active)
+  const { ys, height, wheelH, labels, wheels } = useMemo(() => wheelLayout(VEHICLES[active].spec.axles), [active])
 
   usePolling(() => {
     const t = vehicleTelemetry
-    t.wheels.forEach((w, i) => {
-      const c = WHEELS[i]!
+    t.wheels.slice(0, t.axleCount * 2).forEach((w, i) => {
+      const c = wheels[i]
+      if (!c) return
       const tire = tires.current[i]
       if (tire) {
         tire.setAttribute('fill', rgbToCss(loadColor(w.loadRatio, w.inContact)))
@@ -49,28 +82,30 @@ export const SuspensionPanel = ({ touch }: { touch: boolean }) => {
       }
     })
     if (articulation.current) {
-      const [f, r] = t.articulation.map((a) => a * RAD_TO_DEG) as [number, number]
-      articulation.current.textContent = `Artic. F ${signed(f)}° R ${signed(r)}° Σ ${Math.abs(f - r).toFixed(0)}°`
+      const deg = t.articulation.slice(0, t.axleCount).map((a) => a * RAD_TO_DEG)
+      const each = deg.map((d, i) => `${labels[i] ?? ''} ${signed(d)}°`).join(' ')
+      articulation.current.textContent = `Artic. ${each} Σ ${Math.abs(deg[0]! - deg[deg.length - 1]!).toFixed(0)}°`
     }
   }, true)
 
   return (
     <HudPanel title="Suspension" className="suspension" startCollapsed={touch}>
-      <svg className="suspension__top" viewBox="0 0 140 136" role="img" aria-label="Tire loads (kN) and suspension travel">
-        <rect x="58" y="12" width="24" height="112" rx="3" className="suspension__frame" />
-        <line x1="38" y1="36" x2="102" y2="36" className="suspension__axle" />
-        <line x1="38" y1="104" x2="102" y2="104" className="suspension__axle" />
+      <svg className="suspension__top" viewBox={`0 0 140 ${height}`} role="img" aria-label="Tire loads (kN) and suspension travel">
+        <rect x="58" y="12" width="24" height={height - 24} rx="3" className="suspension__frame" />
+        {ys.map((y) => (
+          <line key={y} x1="38" y1={y} x2="102" y2={y} className="suspension__axle" />
+        ))}
         <text x="70" y="8" className="suspension__small" textAnchor="middle">
           FRONT
         </text>
-        {WHEELS.map((c, i) => (
+        {wheels.map((c, i) => (
           <g key={i}>
             <rect
               ref={(e) => void (tires.current[i] = e)}
               x={c.x - WHEEL_W / 2}
-              y={c.y - WHEEL_H / 2}
+              y={c.y - wheelH / 2}
               width={WHEEL_W}
-              height={WHEEL_H}
+              height={wheelH}
               rx="3"
               className="suspension__tire"
             />
@@ -81,7 +116,7 @@ export const SuspensionPanel = ({ touch }: { touch: boolean }) => {
             <text
               ref={(e) => void (loads.current[i] = e)}
               x={c.x}
-              y={c.y + WHEEL_H / 2 + 12}
+              y={c.y + wheelH / 2 + 12}
               textAnchor="middle"
               className="suspension__load"
             />

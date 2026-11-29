@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { VEHICLES } from '@/game/vehicle'
-import { createIndependent, createSolid, run } from '@/game/vehicle/testBench'
+import { createIndependent, createMilitary, createSolid, createTruck, run } from '@/game/vehicle/testBench'
 import { buildBlockMesh } from './blocks'
 import { buildTestLab } from './layout'
 import { woodRotation } from './natureStations'
@@ -30,11 +30,11 @@ const labWorld = () => {
 }
 
 describe('test lab drive-through', () => {
-  for (const id of ['independent', 'solidAxle'] as const)
+  for (const id of ['independent', 'solidAxle', 'truck', 'military'] as const)
     it(`${id} crosses every lane without falling through or blowing up`, () => {
       for (const x of [-90, -75, -60, -45, -30, -15, 15, 30, 45, 60, 75, 90]) {
         const world = labWorld()
-        const sim = id === 'solidAxle' ? createSolid(world) : createIndependent(world)
+        const sim = id === 'military' ? createMilitary(world) : id === 'truck' ? createTruck(world) : id === 'solidAxle' ? createSolid(world) : createIndependent(world)
         sim.resetPose({ x: x === -60 ? -61.5 : x, y: 1.4, z: -20 }, 0)
         let maxSpeed = 0
         let minY = Infinity
@@ -48,4 +48,22 @@ describe('test lab drive-through', () => {
         world.free()
       }
     })
+})
+
+// Massless independent wheels used to hop onto a log in one step, and the damper turned that into a
+// launch (3 to 6 m/s upward). Climbing logs must lurch like the solid axles do, not jump.
+describe('forest trail logs', () => {
+  it('independent rolls over the logs without being thrown up', () => {
+    const world = labWorld()
+    const sim = createIndependent(world)
+    sim.resetPose({ x: 45, y: 1.4, z: -20 }, 0)
+    let maxVy = 0
+    run(world, sim, VEHICLES.independent.tuning, 20, { throttle: 0.6, steer: 0, handbrake: false }, () => {
+      maxVy = Math.max(maxVy, sim.chassis.linvel().y)
+    })
+    expect(maxVy).toBeLessThan(2.5)
+    // Over the logs (every 10 m from z = -90), not stuck at one.
+    expect(sim.chassis.translation().z).toBeLessThan(-125)
+    world.free()
+  })
 })

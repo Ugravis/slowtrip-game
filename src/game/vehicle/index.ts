@@ -5,6 +5,7 @@ export {
   bodyBounds,
   buildWheelSpecs,
   totalMass,
+  type AxleLayout,
   type IndependentSpec,
   type SolidAxleSpec,
   type VehicleId,
@@ -14,7 +15,9 @@ export {
 } from './vehicleConfig'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
-export { IndependentVehicle, type RayApi } from './independentVehicle'
+export { IndependentVehicle } from './independentVehicle'
 export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'
 export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelemetry, type WheelTelemetry } from './telemetry'
 export type { VehicleSim, WheelState } from './types'
+export type { WheelProbeApi } from './wheelProbe'
+export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, type SpawnLayout, type SpawnSlot } from './spawnLayout'

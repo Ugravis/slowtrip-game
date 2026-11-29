@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
+import { FLEET_SPAWN } from '@/game/vehicle'
 import { sampleHeight } from '@/game/world/terrain'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
@@ -18,22 +19,26 @@ import { Water } from './Water'
 
 interface ActorsProps {
   spawn: Vec3
-  spawnRadius: number
   groundAt: (x: number, z: number) => number
   size: number
 }
 
 /** Everything that lives on any map: vehicles, input and cameras. */
-const Actors = ({ spawn, spawnRadius, groundAt, size }: ActorsProps) => {
+const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const independentRef = useRef<Group>(null)
   const solidAxleRef = useRef<Group>(null)
-  const chassisRefs = useMemo(() => ({ independent: independentRef, solidAxle: solidAxleRef }), [])
+  const truckRef = useRef<Group>(null)
+  const militaryRef = useRef<Group>(null)
+  const chassisRefs = useMemo(
+    () => ({ independent: independentRef, solidAxle: solidAxleRef, truck: truckRef, military: militaryRef }),
+    [],
+  )
 
   return (
     <>
-      <SpawnMarker center={spawn} radius={spawnRadius} />
-      <HumanSilhouette position={[spawn.x, spawn.y, spawn.z]} />
+      <SpawnMarker center={spawn} layout={FLEET_SPAWN} />
+      <HumanSilhouette position={[spawn.x + FLEET_SPAWN.silhouette.x, spawn.y, spawn.z + FLEET_SPAWN.silhouette.z]} />
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} />
       <InputBinding />
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
@@ -54,7 +59,7 @@ const TerrainMap = () => {
     <>
       <Terrain data={terrain} />
       {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={map.size} />}
-      <Actors spawn={map.spawn} spawnRadius={map.spawnRadius} groundAt={groundAt} size={map.size} />
+      <Actors spawn={map.spawn} groundAt={groundAt} size={map.size} />
     </>
   )
 }
@@ -66,7 +71,7 @@ const TestLabMap = () => {
   return (
     <>
       <TestLab layout={layout} />
-      <Actors spawn={layout.spawn} spawnRadius={layout.spawnRadius} groundAt={groundAt} size={layout.size} />
+      <Actors spawn={layout.spawn} groundAt={groundAt} size={layout.size} />
     </>
   )
 }

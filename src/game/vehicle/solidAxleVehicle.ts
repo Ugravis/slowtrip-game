@@ -1,10 +1,10 @@
-import type { ImpulseJoint, JointData, Ray, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
-import type { Vec3 } from '@/game/core/math'
-import { WHEEL_RAY_GROUPS } from '@/game/physics/groups'
+import type { ImpulseJoint, JointData, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
+import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
+import { StandstillHold } from './standstillHold'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import {
   axleRestOffset,
@@ -15,11 +15,11 @@ import {
   type VehicleTuning,
   type WheelSpec,
 } from './vehicleConfig'
+import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 
 /** The Rapier classes this module instantiates, injected so it never initializes the WASM itself. */
-export interface RapierApi {
+export interface RapierApi extends WheelProbeApi {
   JointData: typeof JointData
-  Ray: typeof Ray
 }
 
 /**
@@ -32,22 +32,39 @@ const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
 const ZERO = { x: 0, y: 0, z: 0 }
 const UP = { x: 0, y: 1, z: 0 }
 const DOWN = { x: 0, y: -1, z: 0 }
-/** Extra ray length below the tire, so contact is found a bit before touching. */
-const RAY_PROBE = 0.1
+/**
+ * The wheel sweep starts this far above the hub (in wheel radii): clear of any edge the tire can
+ * meet, which the sweep would otherwise start inside of.
+ */
+const PROBE_LIFT = 2
+/** Extra sweep below the tire, so contact is found a bit before touching. */
+const PROBE_REACH = 0.1
+/** Tire squash where the rim bottoms out: past it the contact is rigid. */
+const MAX_SQUASH = 0.15
+/** Contacts steeper than this (cosine to the axle up axis) also look for the ground under the hub. */
+const STEEP_COS = 0.7
+
+interface TireContact {
+  point: Vec3
+  normal: Vec3
+  squash: number
+}
 const AIR_SPIN_DECAY = 0.98
 
 /**
- * Two solid axles, each a rigid body jointed to the chassis (heave + roll free),
- * held by two coil-overs. Tires are rays cast from the hubs, with a
- * spring-damper load and the shared grip model (see `applyGrip`).
+ * Solid axles (two or more), each a rigid body jointed to the chassis (heave +
+ * roll free), held by two coil-overs. Tires are wheel sweeps around the hubs
+ * (see WheelProbe), with a spring-damper load along the contact normal and the
+ * shared grip model (see `applyGrip`).
  */
 export class SolidAxleVehicle implements VehicleSim {
   readonly wheels: WheelSpec[]
   readonly wheelStates: WheelState[]
-  readonly articulation: [number, number] = [0, 0]
+  readonly articulation: number[]
   private readonly joints: ImpulseJoint[]
-  private readonly ray: Ray
+  private readonly probe: WheelProbe
   private readonly spin: number[]
+  private readonly hold: StandstillHold
   private steer = 0
   private tuning: VehicleTuning
 
@@ -55,7 +72,7 @@ export class SolidAxleVehicle implements VehicleSim {
     private readonly world: World,
     rapier: RapierApi,
     readonly chassis: RigidBody,
-    readonly axles: [RigidBody, RigidBody],
+    readonly axles: RigidBody[],
     readonly spec: SolidAxleSpec,
     tuning: VehicleTuning,
   ) {
@@ -72,14 +89,16 @@ export class SolidAxleVehicle implements VehicleSim {
     this.joints = axles.map((axle, i) => {
       axle.setAdditionalMassProperties(spec.axleMass, ZERO, axleInertia, IDENTITY, true)
       axle.recomputeMassPropertiesFromColliders()
-      const anchor = axleRestOffset(spec, tuning, i as 0 | 1)
+      const anchor = axleRestOffset(spec, tuning, i)
       const data = rapier.JointData.generic(anchor, ZERO, { x: 1, y: 0, z: 0 }, LOCKED_AXES)
       return world.createImpulseJoint(data, chassis, axle, true)
     })
-    this.ray = new rapier.Ray({ ...ZERO }, { ...DOWN })
+    this.probe = new WheelProbe(world, rapier, spec.wheelRadius, spec.wheelWidth)
     this.wheels = buildWheelSpecs(spec)
+    this.articulation = spec.axles.map(() => 0)
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
+    this.hold = new StandstillHold(this.wheels.length)
   }
 
   applyTuning(t: VehicleTuning): void {
@@ -95,6 +114,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const { spec, chassis, wheels, wheelStates } = this
     const cmd = computeDrive(input, this.forwardSpeed(), this.steer, tuning, dt)
     this.steer = cmd.steer
+    this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
 
     const cp = chassis.translation()
     const cq = chassis.rotation()
@@ -104,12 +124,16 @@ export class SolidAxleVehicle implements VehicleSim {
     // Coil-overs: equal and opposite impulses on chassis and axle, along the chassis up axis.
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
-      const axle = this.axles[w.axle]
-      const mount = toWorld(cp, cq, { x: w.side * spec.springSpacing, y: spec.springTopY, z: this.axleZ(w.axle) })
+      const axle = this.axles[w.axle]!
+      const mount = toWorld(cp, cq, { x: w.side * spec.springSpacing, y: spec.springTopY, z: spec.axles[w.axle]!.z })
       const seat = toWorld(axle.translation(), axle.rotation(), { x: w.side * spec.springSpacing, y: spec.seatY, z: 0 })
       const length = dot(sub(mount, seat), up)
       const rate = dot(sub(chassis.velocityAtPoint(mount as Vector), axle.velocityAtPoint(seat as Vector)), up)
-      const impulse = springAccel(length, rate, tuning) * spec.mass * dt
+      // Explicit damping on the light axle (bump stops especially) must not overshoot: cap it to what
+      // cancels the relative speed, with the axle as the reduced mass.
+      const elastic = springAccel(length, 0, tuning) * spec.mass * dt
+      const maxDamping = Math.abs(rate) * spec.axleMass * 0.5
+      const impulse = elastic + clamp((springAccel(length, rate, tuning) * spec.mass * dt) - elastic, -maxDamping, maxDamping)
       chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
       axle.applyImpulseAtPoint(scale(up, -impulse), seat, true)
       const s = wheelStates[i]!
@@ -122,40 +146,61 @@ export class SolidAxleVehicle implements VehicleSim {
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
       const s = wheelStates[i]!
-      const axle = this.axles[w.axle]
+      const axle = this.axles[w.axle]!
       const aq = axle.rotation()
       const hub = toWorld(axle.translation(), aq, w.mount)
       const down = rotate(aq, DOWN)
-      s.steer = w.steered ? cmd.steer : 0
+      s.steer = w.steer * cmd.steer
 
-      this.ray.origin = hub
-      this.ray.dir = down
-      const hit = this.world.castRayAndGetNormal(this.ray, r + RAY_PROBE, true, undefined, WHEEL_RAY_GROUPS, undefined, chassis)
-      if (!hit || hit.timeOfImpact >= r) {
+      const lift = PROBE_LIFT * r
+      const axleUp = scale(down, -1)
+      const sweep = this.probe.cast(add(hub, scale(axleUp, lift)), down, lift + PROBE_REACH, aq, s.steer, chassis)
+      const floorHit = this.probe.floor(hub, down, r + PROBE_REACH, chassis)
+      // The sweep's own contact is approximate: when it only found the ground under the hub, that
+      // ground's plane gives the exact squash and normal (no sideways push, no creep at rest).
+      const onFloor = sweep && floorHit && onPlane(sweep.point, floorHit)
+      const edge = sweep && !onFloor ? this.squash(hub, sweep.point, wheelAxis(aq, s.steer), axleUp, r) : null
+      // An edge met head-on carries little weight: the ground under the hub still does.
+      const height = floorHit ? dot(sub(hub, floorHit.point), floorHit.normal) : r
+      const floor =
+        floorHit && height < r && (!edge || dot(edge.normal, axleUp) < STEEP_COS)
+          ? { point: floorHit.point, normal: floorHit.normal, squash: r - height }
+          : null
+
+      let load = 0
+      let main: TireContact | null = null
+      for (const c of [edge, floor]) {
+        if (!c) continue
+        const l = this.pushTire(axle, c, spec, dt)
+        if (l > load) {
+          load = l
+          main = c
+        }
+      }
+      if (!main) {
         s.inContact = false
         s.load = 0
+        this.hold.release(i)
         this.spin[i]! *= AIR_SPIN_DECAY
         s.rotation -= this.spin[i]! * dt
         continue
       }
 
-      const contact = add(hub, scale(down, hit.timeOfImpact))
-      // Tire squash carries the axle; grip goes straight to the chassis: axle fore/aft and lateral
-      // motion is locked to it, and pushing the light axle would leave the joint solver to relay an
-      // impulse sized for the whole vehicle, which it does poorly (lateral drift, 20 Hz oscillation).
-      const load = tireLoad(r - hit.timeOfImpact, dot(axle.velocityAtPoint(contact as Vector), hit.normal), spec.tireStiffness, spec.tireDamping)
-      axle.applyImpulseAtPoint(scale(hit.normal, load * dt), contact, true)
+      // Grip goes straight to the chassis: axle fore/aft and lateral motion is locked to it, and
+      // pushing the light axle would leave the joint solver to relay an impulse sized for the whole
+      // vehicle, which it does poorly (lateral drift, 20 Hz oscillation).
       const driving = w.driven && cmd.engineForce !== 0
       const vLong = applyGrip(
         chassis,
         {
-          point: contact,
-          normal: hit.normal,
+          point: main.point,
+          normal: main.normal,
           carrier: aq,
           steer: s.steer,
           load,
           driveForce: driving ? cmd.engineForce : 0,
           brake: driving ? 0 : cmd.brake,
+          hold: this.hold.target(i, main.point),
         },
         massShare,
         tuning,
@@ -169,7 +214,7 @@ export class SolidAxleVehicle implements VehicleSim {
       s.rotation -= this.spin[i]! * dt
     }
 
-    for (const a of [0, 1] as const) this.articulation[a] = -relativeRoll(cq, this.axles[a].rotation())
+    this.axles.forEach((a, i) => (this.articulation[i] = -relativeRoll(cq, a.rotation())))
   }
 
   resetPose(position: Vec3, yaw: number): void {
@@ -181,8 +226,9 @@ export class SolidAxleVehicle implements VehicleSim {
       body.setAngvel(ZERO, true)
     }
     place(this.chassis, position)
-    this.axles.forEach((axle, i) => place(axle, toWorld(position, q, axleRestOffset(this.spec, this.tuning, i as 0 | 1))))
+    this.axles.forEach((axle, i) => place(axle, toWorld(position, q, axleRestOffset(this.spec, this.tuning, i))))
     this.steer = 0
+    this.hold.reset()
   }
 
   /**
@@ -199,11 +245,23 @@ export class SolidAxleVehicle implements VehicleSim {
     }
   }
 
-  dispose(): void {
-    for (const j of this.joints) this.world.removeImpulseJoint(j, true)
+  /** Tire squash against a contact point: how far it reaches inside the tread circle. */
+  private squash(hub: Vec3, point: Vec3, axis: Vec3, up: Vec3, r: number): TireContact | null {
+    const c = wheelPlaneContact(hub, point, axis, up)
+    return c.distance < r ? { point: c.point, normal: c.normal, squash: r - c.distance } : null
   }
 
-  private axleZ(axle: 0 | 1): number {
-    return axle === 0 ? -this.spec.wheelBase / 2 : this.spec.wheelBase / 2
+  /** Tire spring-damper on the axle, along the contact normal. Returns the load, in N. */
+  private pushTire(axle: RigidBody, c: TireContact, spec: SolidAxleSpec, dt: number): number {
+    const vn = dot(axle.velocityAtPoint(c.point as Vector), c.normal)
+    const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness, spec.tireDamping)
+    // Bottomed out: stop the approach without springing back (no launch off tall edges).
+    const rim = c.squash > MAX_SQUASH ? Math.max(0, -vn) * spec.axleMass : 0
+    axle.applyImpulseAtPoint(scale(c.normal, load * dt + rim), c.point, true)
+    return load
+  }
+
+  dispose(): void {
+    for (const j of this.joints) this.world.removeImpulseJoint(j, true)
   }
 }

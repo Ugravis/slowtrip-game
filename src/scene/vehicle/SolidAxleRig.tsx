@@ -18,7 +18,7 @@ export const SolidAxleAssembly = ({
   sim,
 }: {
   spec: SolidAxleSpec
-  axle: 0 | 1
+  axle: number
   sim: RefObject<VehicleSim | null>
 }) => {
   const wheels = useMemo(() => buildWheelSpecs(spec).filter((w) => w.axle === axle), [spec, axle])
@@ -39,7 +39,7 @@ export const SolidAxleAssembly = ({
     [assets],
   )
   const handles = useWheelHandles(wheels.length)
-  const staticLoad = (totalMass(spec) * 9.81) / 4
+  const staticLoad = (totalMass(spec) * 9.81) / (spec.axles.length * 2)
   const h = spec.housingHalfExtents
 
   useFrame(() => {
@@ -73,7 +73,7 @@ export const SolidAxleAssembly = ({
       ))}
       {wheels.map((w, i) => (
         <group key={w.side} position={[w.mount.x, w.mount.y, w.mount.z]}>
-          <Wheel side={w.side} tire={assets.tire} rim={assets.rim} rimMaterial={assets.rimMat} handles={handles[i]!} />
+          <Wheel tire={assets.tire} rim={assets.rim} rimMaterial={assets.rimMat} handles={handles[i]!} />
         </group>
       ))}
     </group>
@@ -84,13 +84,13 @@ export const SolidAxleAssembly = ({
 export const springAnchors = (spec: SolidAxleSpec) =>
   buildWheelSpecs(spec).map((w) => ({
     axle: w.axle,
-    top: new Vector3(w.side * spec.springSpacing, spec.springTopY, w.axle === 0 ? -spec.wheelBase / 2 : spec.wheelBase / 2),
+    top: new Vector3(w.side * spec.springSpacing, spec.springTopY, spec.axles[w.axle]!.z),
     seat: new Vector3(w.side * spec.springSpacing, spec.seatY, 0),
   }))
 
 /** A see-through link between a chassis point and an axle point (reading aid, not simulated). */
 interface GhostLink {
-  axle: 0 | 1
+  axle: number
   chassis: Vector3
   onAxle: Vector3
 }
@@ -100,9 +100,8 @@ interface GhostLink {
  * simulation does this with a joint (heave and roll free), so they are see-through.
  */
 const ghostLinks = (spec: SolidAxleSpec): GhostLink[] =>
-  ([0, 1] as const).flatMap((axle) => {
-    const z = axle === 0 ? -spec.wheelBase / 2 : spec.wheelBase / 2
-    const inward = axle === 0 ? 1 : -1
+  spec.axles.flatMap(({ z }, axle) => {
+    const inward = z < 0 ? 1 : -1
     return [
       ...[-1, 1].map((side) => ({
         axle,
@@ -113,7 +112,7 @@ const ghostLinks = (spec: SolidAxleSpec): GhostLink[] =>
     ]
   })
 
-/** The four coil-overs and the locating links, in world space: they span the chassis and an axle body. */
+/** The coil-overs and the locating links, in world space: they span the chassis and an axle body. */
 export const SolidAxleSprings = ({
   spec,
   chassisRef,
@@ -121,7 +120,7 @@ export const SolidAxleSprings = ({
 }: {
   spec: SolidAxleSpec
   chassisRef: RefObject<Group | null>
-  axleRefs: [RefObject<Group | null>, RefObject<Group | null>]
+  axleRefs: RefObject<Group | null>[]
 }) => {
   const anchors = useMemo(() => springAnchors(spec), [spec])
   const links = useMemo(() => ghostLinks(spec), [spec])
@@ -141,13 +140,12 @@ export const SolidAxleSprings = ({
 
   useFrame(() => {
     const chassis = chassisRef.current
-    const axles = [axleRefs[0].current, axleRefs[1].current]
+    const axles = axleRefs.map((r) => r.current)
     const mesh = meshRef.current
     const linkMesh = linksRef.current
-    if (!chassis || !axles[0] || !axles[1] || !mesh || !linkMesh) return
+    if (!chassis || axles.some((a) => !a) || !mesh || !linkMesh) return
     chassis.updateWorldMatrix(true, false)
-    axles[0].updateWorldMatrix(true, false)
-    axles[1].updateWorldMatrix(true, false)
+    for (const a of axles) a!.updateWorldMatrix(true, false)
     anchors.forEach((s, i) => {
       tmp.a.copy(s.top).applyMatrix4(chassis.matrixWorld)
       tmp.b.copy(s.seat).applyMatrix4(axles[s.axle]!.matrixWorld)

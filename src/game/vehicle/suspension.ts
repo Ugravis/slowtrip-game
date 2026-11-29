@@ -4,13 +4,27 @@ import type { VehicleTuning } from './vehicleConfig'
 /** Bump stops / limit straps: this many times stiffer than the spring, with extra damping. */
 const STOP_STIFFNESS_RATIO = 8
 const STOP_DAMPING = 6
+/**
+ * Digressive damping, like a real damper's blow-off valves: full rate up to the knee speed, then a
+ * fraction of it. Sharp hits then kick the body far less than a linear damper would. Used by the
+ * massless independent wheels; the solid axles' own mass already softens hits.
+ */
+const DAMPER_KNEE = 0.4
+const DAMPER_HIGH_SPEED_RATIO = 0.3
+
+/** Damper speed response: linear to the knee, then the shallower high-speed slope. */
+const digressive = (rate: number): number => {
+  const a = Math.abs(rate)
+  return a <= DAMPER_KNEE ? rate : Math.sign(rate) * (DAMPER_KNEE + (a - DAMPER_KNEE) * DAMPER_HIGH_SPEED_RATIO)
+}
 
 /**
  * Coil-over force per unit of chassis mass (m/s²), positive pushes chassis and axle apart.
  * `rate` is dLength/dt: negative while compressing.
  */
-export const springAccel = (length: number, rate: number, t: VehicleTuning): number => {
-  let a = t.stiffness * (t.restLength - length) - (rate < 0 ? t.compression : t.relaxation) * rate
+export const springAccel = (length: number, rate: number, t: VehicleTuning, blowOff = false): number => {
+  const damperRate = blowOff ? digressive(rate) : rate
+  let a = t.stiffness * (t.restLength - length) - (rate < 0 ? t.compression : t.relaxation) * damperRate
   const min = t.restLength - t.maxTravel
   const max = t.restLength + t.maxTravel
   if (length < min) a += STOP_STIFFNESS_RATIO * t.stiffness * (min - length) - STOP_DAMPING * Math.min(rate, 0)

@@ -2,7 +2,7 @@ import { useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import type { Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import { VEHICLES, headingOf, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 
@@ -27,13 +27,13 @@ export const useVehicleLoop = (
   const handledUpright = useRef(uprightToken)
   const teleport = useVehicleStore((s) => s.teleport)
   const handledTeleport = useRef(teleport.token)
-  const { spawnOffset } = VEHICLES[id]
+  const { chassis } = spawnSlot(id)
 
   const spawnPosition = useCallback((): Vec3 => {
-    const x = spawn.x + spawnOffset.x
-    const z = spawn.z + spawnOffset.z
+    const x = spawn.x + chassis.x
+    const z = spawn.z + chassis.z
     return { x, y: groundAt(x, z) + DROP_HEIGHT, z }
-  }, [spawn.x, spawn.z, spawnOffset.x, spawnOffset.z, groundAt])
+  }, [spawn.x, spawn.z, chassis.x, chassis.z, groundAt])
 
   useEffect(() => {
     sim.current?.resetPose(spawnPosition(), 0)

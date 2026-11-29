@@ -23,8 +23,7 @@ export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Ve
   )
   const { min, max } = bodyBounds(spec)
   const length = max.z - min.z - 0.2
-  const half = spec.wheelBase / 2
-  const crossZ = [min.z + 0.15, -half, 0, half, max.z - 0.15]
+  const crossZ = [min.z + 0.15, ...spec.axles.map((a) => a.z), max.z - 0.15]
   const railBottom = RAIL_Y - RAIL_H / 2
 
   return (

@@ -15,6 +15,8 @@ interface Props {
 export const VehicleFleet = ({ spawn, groundAt, chassisRefs }: Props) => (
   <>
     <IndependentVehicleBody spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.independent} />
-    <SolidAxleVehicleBody spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
+    <SolidAxleVehicleBody id="solidAxle" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
+    <SolidAxleVehicleBody id="truck" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.truck} />
+    <SolidAxleVehicleBody id="military" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.military} />
   </>
 )
