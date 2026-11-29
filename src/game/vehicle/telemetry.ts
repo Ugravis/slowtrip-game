@@ -1,4 +1,4 @@
-import { lerp } from '@/game/core/math'
+import { lerp, type Vec3 } from '@/game/core/math'
 import { attitudeOf } from './attitude'
 import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
@@ -20,6 +20,8 @@ export interface WheelTelemetry {
 export interface VehicleTelemetry {
   id: VehicleId | null
   name: string
+  /** Chassis position, world space. */
+  position: Vec3
   /** Forward speed, in m/s. */
   speed: number
   /** Chassis attitude, in radians: nose up and right side up are positive. */
@@ -36,6 +38,7 @@ export interface VehicleTelemetry {
 export const createTelemetry = (): VehicleTelemetry => ({
   id: null,
   name: '',
+  position: { x: 0, y: 0, z: 0 },
   speed: 0,
   pitch: 0,
   roll: 0,
@@ -54,6 +57,10 @@ export const writeTelemetry = (
   const att = attitudeOf(sim.chassis.rotation())
   t.id = id
   t.name = sim.spec.name
+  const p = sim.chassis.translation()
+  t.position.x = p.x
+  t.position.y = p.y
+  t.position.z = p.z
   t.speed = sim.forwardSpeed()
   t.pitch = att.pitch
   t.roll = att.roll

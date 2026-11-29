@@ -38,8 +38,9 @@ src/
     vehicle/      Vehicle sims sharing one raycast tire model (independent: a coil-over per corner;
                   solid axle: jointed axle bodies + coil-overs), drive logic, attitude, telemetry,
                   headless Rapier test bench (testBench.ts, tests only)
-    physics/      Physics data adapters (terrain trimesh collider)
+    physics/      Physics data adapters (terrain trimesh collider), collision groups
     world/terrain Heightmap generation, biomes, flat-shaded mesh data, height sampling
+    world/testLab Greybox test map: obstacle stations as height blocks, labels, markings
   scene/          R3F components: render + physics bodies, read from game/ and state/
   state/          Zustand stores (debug settings, vehicle toggles + telemetry)
   ui/             DOM overlays: debug panel (leva), HUD, touch controls

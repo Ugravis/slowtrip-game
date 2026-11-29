@@ -15,11 +15,14 @@ interface VehicleState {
   vehicles: Record<VehicleId, VehicleToggles>
   /** Incremented to put the active vehicle back on its wheels where it stands (R). */
   uprightToken: number
+  /** Incremented with a target to move the active vehicle there (test lab station picker). */
+  teleport: { token: number; x: number; z: number; yaw: number }
   toggleHandbrake: () => void
   toggleLights: () => void
   /** Next vehicle (Tab); the one left behind gets its parking brake. */
   switchVehicle: () => void
   requestUpright: () => void
+  requestTeleport: (x: number, z: number, yaw: number) => void
 }
 
 const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<VehicleToggles>) => ({
@@ -33,6 +36,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
     VehicleToggles
   >,
   uprightToken: 0,
+  teleport: { token: 0, x: 0, z: 0, yaw: 0 },
   toggleHandbrake: () => set((s) => patchActive(s, (v) => ({ handbrake: !v.handbrake }))),
   toggleLights: () => set((s) => patchActive(s, (v) => ({ lights: !v.lights }))),
   switchVehicle: () =>
@@ -41,6 +45,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
       return { ...patchActive(s, () => ({ handbrake: true })), active: next }
     }),
   requestUpright: () => set((s) => ({ uprightToken: s.uprightToken + 1 })),
+  requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { token: s.teleport.token + 1, x, z, yaw } })),
 }))
 
 /** Readouts of the active vehicle, written every physics step; polled by the HUD outside React renders. */

@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { Group } from 'three'
+import type { Vec3 } from '@/game/core/math'
 import { sampleHeight } from '@/game/world/terrain'
+import { getTestLab, labHeightAt } from '@/game/world/testLab'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { ChaseCamera } from '@/scene/player/ChaseCamera'
 import { FlyCamera } from '@/scene/player/FlyCamera'
@@ -10,25 +12,26 @@ import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
 import { useDebugStore } from '@/state/debugStore'
 import { SpawnMarker } from './SpawnMarker'
 import { Terrain } from './Terrain'
+import { TestLab } from './testLab/TestLab'
 import { useTerrain } from './useTerrain'
 import { Water } from './Water'
 
-export const World = () => {
-  const terrain = useTerrain()
+interface ActorsProps {
+  spawn: Vec3
+  spawnRadius: number
+  groundAt: (x: number, z: number) => number
+  size: number
+}
+
+/** Everything that lives on any map: vehicles, input and cameras. */
+const Actors = ({ spawn, spawnRadius, groundAt, size }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
-  // Water hides lake beds, which the biome overlay needs to show.
-  const biomeView = useDebugStore((s) => s.biomeView)
-  const { map } = terrain
-  const { spawn, spawnRadius, size } = map
-  const groundAt = useCallback((x: number, z: number) => sampleHeight(map, x, z), [map])
   const independentRef = useRef<Group>(null)
   const solidAxleRef = useRef<Group>(null)
   const chassisRefs = useMemo(() => ({ independent: independentRef, solidAxle: solidAxleRef }), [])
 
   return (
     <>
-      <Terrain data={terrain} />
-      {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={size} />}
       <SpawnMarker center={spawn} radius={spawnRadius} />
       <HumanSilhouette position={[spawn.x, spawn.y, spawn.z]} />
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} />
@@ -38,4 +41,37 @@ export const World = () => {
       {cameraMode === 'map' && <MapCamera size={size} />}
     </>
   )
+}
+
+const TerrainMap = () => {
+  const terrain = useTerrain()
+  // Water hides lake beds, which the biome overlay needs to show.
+  const biomeView = useDebugStore((s) => s.biomeView)
+  const { map } = terrain
+  const groundAt = useCallback((x: number, z: number) => sampleHeight(map, x, z), [map])
+
+  return (
+    <>
+      <Terrain data={terrain} />
+      {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={map.size} />}
+      <Actors spawn={map.spawn} spawnRadius={map.spawnRadius} groundAt={groundAt} size={map.size} />
+    </>
+  )
+}
+
+const TestLabMap = () => {
+  const layout = getTestLab()
+  const groundAt = useCallback((x: number, z: number) => labHeightAt(layout, x, z), [layout])
+
+  return (
+    <>
+      <TestLab layout={layout} />
+      <Actors spawn={layout.spawn} spawnRadius={layout.spawnRadius} groundAt={groundAt} size={layout.size} />
+    </>
+  )
+}
+
+export const World = () => {
+  const map = useDebugStore((s) => s.map)
+  return map === 'testLab' ? <TestLabMap /> : <TerrainMap />
 }

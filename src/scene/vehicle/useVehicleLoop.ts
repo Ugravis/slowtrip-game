@@ -25,6 +25,8 @@ export const useVehicleLoop = (
   const respawnToken = useDebugStore((s) => s.respawnToken)
   const uprightToken = useVehicleStore((s) => s.uprightToken)
   const handledUpright = useRef(uprightToken)
+  const teleport = useVehicleStore((s) => s.teleport)
+  const handledTeleport = useRef(teleport.token)
   const { spawnOffset } = VEHICLES[id]
 
   const spawnPosition = useCallback((): Vec3 => {
@@ -45,6 +47,14 @@ export const useVehicleLoop = (
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
   }, [id, sim, uprightToken, groundAt])
+
+  useEffect(() => {
+    const s = sim.current
+    if (!s || teleport.token === handledTeleport.current) return
+    handledTeleport.current = teleport.token
+    if (useVehicleStore.getState().active !== id) return
+    s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
+  }, [id, sim, teleport, groundAt])
 
   useEffect(
     () =>

@@ -1,0 +1,74 @@
+import { ConvexHullCollider, CuboidCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { useEffect, useMemo } from 'react'
+import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
+import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
+import { useDebugStore } from '@/state/debugStore'
+import { LabCones } from './LabCones'
+import { LabWood } from './LabWood'
+import { blockGeometry, labelsGeometry, markingsGeometry, rockGeometry } from './labGeometry'
+import { GRID_TILE, createGridTexture, createLabelAtlas } from './labTextures'
+
+const FLOOR_THICKNESS = 1
+/** Paint sits on top of the floor and blocks without z-fighting. */
+const PAINT = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
+
+/** Flat greybox map with vehicle test obstacles. Static geometry is merged: a handful of draw calls. */
+export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
+  const wireframe = useDebugStore((s) => s.wireframe)
+  const { size } = layout
+
+  const res = useMemo(() => {
+    const grid = createGridTexture()
+    const floorGrid = grid.clone()
+    floorGrid.repeat.set(size / GRID_TILE, size / GRID_TILE)
+    const atlas = createLabelAtlas(layout.labels.map((l) => l.text))
+    const mesh = buildBlockMesh(layout.blocks)
+    return {
+      grid,
+      floorGrid,
+      atlas: atlas.texture,
+      trimesh: [mesh.positions, mesh.indices] as [Float32Array, Uint32Array],
+      blocks: blockGeometry(mesh),
+      rocks: rockGeometry(layout.rocks),
+      markings: markingsGeometry(layout.segments, layout.rings),
+      labels: labelsGeometry(layout.labels, atlas.rects),
+      floorMat: new MeshStandardMaterial({ color: '#8f9296', map: floorGrid, roughness: 0.95 }),
+      blockMat: new MeshStandardMaterial({ map: grid, vertexColors: true, roughness: 0.85, side: DoubleSide }),
+      rockMat: new MeshStandardMaterial({ color: '#6f6a62', roughness: 1, flatShading: true }),
+      paintMat: new MeshBasicMaterial({ color: '#f4f4f4', opacity: 0.85, side: DoubleSide, ...PAINT }),
+      labelMat: new MeshBasicMaterial({ map: atlas.texture, ...PAINT }),
+    }
+  }, [layout, size])
+
+  useEffect(
+    () => () => {
+      for (const v of Object.values(res)) if (v && 'dispose' in v) v.dispose()
+    },
+    [res],
+  )
+
+  useEffect(() => {
+    for (const m of [res.floorMat, res.blockMat, res.rockMat]) m.wireframe = wireframe
+  }, [res, wireframe])
+
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} material={res.floorMat}>
+        <planeGeometry args={[size, size]} />
+      </mesh>
+      <mesh geometry={res.blocks} material={res.blockMat} />
+      <mesh geometry={res.rocks} material={res.rockMat} />
+      <mesh geometry={res.markings} material={res.paintMat} renderOrder={1} />
+      <mesh geometry={res.labels} material={res.labelMat} renderOrder={2} />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[size / 2, FLOOR_THICKNESS / 2, size / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} />
+        <TrimeshCollider args={res.trimesh} />
+        {layout.rocks.map((r, i) => (
+          <ConvexHullCollider key={i} args={[r.points]} position={[r.center.x, r.center.y, r.center.z]} />
+        ))}
+      </RigidBody>
+      <LabWood wood={layout.wood} />
+      <LabCones positions={layout.cones} />
+    </>
+  )
+}
