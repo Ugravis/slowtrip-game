@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { inputManager } from '@/game/input'
+import './TouchControls.css'
+
+const SOURCE_ID = 'touch'
+const JOYSTICK_RADIUS = 50
+const LOOK_SENSITIVITY = 0.005
+
+/** Left joystick to move, drag elsewhere to look, side buttons for altitude and boost. */
+export const TouchControls = () => {
+  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false })
+  const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
+  const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
+  const [knob, setKnob] = useState({ x: 0, y: 0 })
+  const [boost, setBoost] = useState(false)
+
+  const publish = (): void => inputManager.setAxes(SOURCE_ID, { ...axes.current })
+  useEffect(() => () => inputManager.clearSource(SOURCE_ID), [])
+
+  const onJoyDown = (e: PointerEvent<HTMLDivElement>): void => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    joyOrigin.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, id: e.pointerId }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    onJoyMove(e)
+  }
+  const onJoyMove = (e: PointerEvent<HTMLDivElement>): void => {
+    const o = joyOrigin.current
+    if (!o || o.id !== e.pointerId) return
+    let dx = e.clientX - o.x
+    let dy = e.clientY - o.y
+    const len = Math.hypot(dx, dy)
+    if (len > JOYSTICK_RADIUS) {
+      dx = (dx / len) * JOYSTICK_RADIUS
+      dy = (dy / len) * JOYSTICK_RADIUS
+    }
+    setKnob({ x: dx, y: dy })
+    axes.current.strafe = dx / JOYSTICK_RADIUS
+    axes.current.forward = -dy / JOYSTICK_RADIUS
+    publish()
+  }
+  const onJoyUp = (): void => {
+    joyOrigin.current = null
+    setKnob({ x: 0, y: 0 })
+    axes.current.strafe = 0
+    axes.current.forward = 0
+    publish()
+  }
+
+  const onLookDown = (e: PointerEvent<HTMLDivElement>): void => {
+    lookPointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onLookMove = (e: PointerEvent<HTMLDivElement>): void => {
+    const p = lookPointer.current
+    if (!p || p.id !== e.pointerId) return
+    inputManager.addLook(-(e.clientX - p.x) * LOOK_SENSITIVITY, -(e.clientY - p.y) * LOOK_SENSITIVITY)
+    p.x = e.clientX
+    p.y = e.clientY
+  }
+  const onLookUp = (): void => {
+    lookPointer.current = null
+  }
+
+  const setVertical = (v: number) => (): void => {
+    axes.current.vertical = v
+    publish()
+  }
+  const toggleBoost = (): void => {
+    axes.current.boost = !axes.current.boost
+    setBoost(axes.current.boost)
+    publish()
+  }
+
+  return (
+    <div className="touch-controls">
+      <div
+        className="touch-look"
+        onPointerDown={onLookDown}
+        onPointerMove={onLookMove}
+        onPointerUp={onLookUp}
+        onPointerCancel={onLookUp}
+      />
+      <div
+        className="touch-joystick"
+        onPointerDown={onJoyDown}
+        onPointerMove={onJoyMove}
+        onPointerUp={onJoyUp}
+        onPointerCancel={onJoyUp}
+      >
+        <div className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+      </div>
+      <div className="touch-buttons">
+        <button className={`touch-btn ${boost ? 'is-active' : ''}`} onPointerDown={toggleBoost}>
+          ⚡
+        </button>
+        <button className="touch-btn" onPointerDown={setVertical(1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
+          ▲
+        </button>
+        <button className="touch-btn" onPointerDown={setVertical(-1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
+          ▼
+        </button>
+      </div>
+    </div>
+  )
+}

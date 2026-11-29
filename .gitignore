@@ -1,0 +1,6 @@
+notes.md
+/notes
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
