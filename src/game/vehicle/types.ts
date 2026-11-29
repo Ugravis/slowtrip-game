@@ -1,0 +1,46 @@
+import type { RigidBody } from '@dimforge/rapier3d-compat'
+import type { Vec3 } from '@/game/core/math'
+import type { DriveInput } from './driveLogic'
+import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
+
+export interface WheelState {
+  /** Current spring length, in meters. */
+  suspensionLength: number
+  /** Position within the travel: 0 full droop, 0.5 rest, 1 full bump. */
+  travel: number
+  /** Vertical load on the tire, in N. */
+  load: number
+  inContact: boolean
+  /** Accumulated spin around the axle, in radians (negative rolls forward). */
+  rotation: number
+  /** Steering angle, in radians; positive turns right. */
+  steer: number
+}
+
+/** Common surface of every vehicle simulation, whatever its suspension. */
+export interface VehicleSim {
+  readonly spec: VehicleSpec
+  readonly chassis: RigidBody
+  readonly wheels: WheelSpec[]
+  readonly wheelStates: WheelState[]
+  /** Left-minus-right wheel height angle per axle (front, rear), in radians: positive left side up. */
+  readonly articulation: [number, number]
+  /** Call once per fixed physics step, before the world steps. */
+  step(input: DriveInput, tuning: VehicleTuning, dt: number): void
+  applyTuning(tuning: VehicleTuning): void
+  /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
+  forwardSpeed(): number
+  /** Teleports the vehicle upright, facing `yaw` (0 = -Z), at rest. */
+  resetPose(position: Vec3, yaw: number): void
+  dispose(): void
+}
+
+export const createWheelStates = (count: number, restLength: number): WheelState[] =>
+  Array.from({ length: count }, () => ({
+    suspensionLength: restLength,
+    travel: 0.5,
+    load: 0,
+    inContact: false,
+    rotation: 0,
+    steer: 0,
+  }))

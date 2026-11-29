@@ -1,0 +1,20 @@
+import type { RefObject } from 'react'
+import type { Group } from 'three'
+import type { Vec3 } from '@/game/core/math'
+import type { VehicleId } from '@/game/vehicle'
+import { IndependentVehicleBody } from './IndependentVehicleBody'
+import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
+
+interface Props {
+  spawn: Vec3
+  groundAt: (x: number, z: number) => number
+  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+}
+
+/** Every drivable vehicle; the active one is chosen in the vehicle store (Tab). */
+export const VehicleFleet = ({ spawn, groundAt, chassisRefs }: Props) => (
+  <>
+    <IndependentVehicleBody spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.independent} />
+    <SolidAxleVehicleBody spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
+  </>
+)

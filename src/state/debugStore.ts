@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
+import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { DEFAULT_TERRAIN_CONFIG, type TerrainConfig } from '@/game/world/terrain'
 
 export interface FogSettings {
@@ -17,8 +18,8 @@ export interface ContourSettings {
 
 type DebugFlag = 'wireframe' | 'showColliders' | 'showStats'
 
-/** player: free-fly camera. map: orbit camera over the whole map. */
-export type CameraMode = 'player' | 'map'
+/** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
+export type CameraMode = 'player' | 'fly' | 'map'
 /** gradient: continuous biome noise. solid: one flat color per biome, hard borders. */
 export type BiomeView = 'off' | 'gradient' | 'solid'
 
@@ -26,6 +27,8 @@ export type BiomeView = 'off' | 'gradient' | 'solid'
 interface DebugState {
   terrain: TerrainConfig
   fly: FlySettings
+  /** Live tuning per vehicle. */
+  vehicle: Record<VehicleId, VehicleTuning>
   wireframe: boolean
   showColliders: boolean
   showStats: boolean
@@ -33,10 +36,11 @@ interface DebugState {
   biomeView: BiomeView
   fog: FogSettings
   contours: ContourSettings
-  /** Incremented to request a camera reset at the spawn point. */
+  /** Incremented to request a camera and vehicle reset at the spawn point. */
   respawnToken: number
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
+  setVehicle: (id: VehicleId, patch: Partial<VehicleTuning>) => void
   setFlags: (patch: Partial<Pick<DebugState, DebugFlag>>) => void
   setCameraMode: (mode: CameraMode) => void
   setBiomeView: (view: BiomeView) => void
@@ -48,6 +52,7 @@ interface DebugState {
 export const useDebugStore = create<DebugState>()((set) => ({
   terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: loadSeed() },
   fly: DEFAULT_FLY_SETTINGS,
+  vehicle: Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].tuning])) as Record<VehicleId, VehicleTuning>,
   wireframe: false,
   showColliders: false,
   showStats: true,
@@ -58,6 +63,7 @@ export const useDebugStore = create<DebugState>()((set) => ({
   respawnToken: 0,
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),
+  setVehicle: (id, patch) => set((s) => ({ vehicle: { ...s.vehicle, [id]: { ...s.vehicle[id], ...patch } } })),
   setFlags: (patch) => set(patch),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   setBiomeView: (biomeView) => set({ biomeView }),

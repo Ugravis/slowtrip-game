@@ -1,4 +1,4 @@
-import type { InputManager } from './inputManager'
+import type { InputAction, InputManager } from './inputManager'
 
 const SOURCE_ID = 'keyboard-mouse'
 const MOUSE_SENSITIVITY = 0.0022
@@ -18,6 +18,14 @@ const BINDINGS = {
 } as const
 
 type Action = keyof typeof BINDINGS
+
+/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR are the same on AZERTY. */
+const ACTION_KEYS: Partial<Record<string, InputAction>> = {
+  KeyP: 'toggleHandbrake',
+  KeyL: 'toggleLights',
+  KeyR: 'resetVehicle',
+  Tab: 'switchVehicle',
+}
 
 const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -47,7 +55,10 @@ export const attachKeyboardMouse = (
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isTypingTarget(e.target)) return
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+    // Tab would move the focus to the debug panel.
+    if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
+    const action = ACTION_KEYS[e.code]
+    if (action && !e.repeat) input.triggerAction(action)
     pressed.add(e.code)
     publish()
   }
