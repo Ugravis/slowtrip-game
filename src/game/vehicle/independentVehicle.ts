@@ -1,5 +1,6 @@
 import type { Ray, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
+import { WHEEL_RAY_GROUPS } from '@/game/physics/groups'
 import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { springAccel, travelRatio } from './suspension'
@@ -74,7 +75,7 @@ export class IndependentVehicle implements VehicleSim {
       const mount = toWorld(cp, cq, w.mount)
       this.ray.origin = mount
       this.ray.dir = down
-      const hit = this.world.castRayAndGetNormal(this.ray, longest + r, true, undefined, undefined, undefined, chassis)
+      const hit = this.world.castRayAndGetNormal(this.ray, longest + r, true, undefined, WHEEL_RAY_GROUPS, undefined, chassis)
       if (!hit) {
         s.inContact = false
         s.load = 0
