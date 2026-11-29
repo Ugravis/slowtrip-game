@@ -1,4 +1,4 @@
-import { lerp } from '@/game/core/math'
+import { lerp, smoothstep } from '@/game/core/math'
 
 export type Rgb = readonly [number, number, number]
 
@@ -14,12 +14,20 @@ const hex = (value: number): Rgb => [
 export const TERRAIN_PALETTE = {
   grass: hex(0x6f9e3c),
   grassDry: hex(0x93a24a),
-  meadow: hex(0x4f7f34),
-  rock: hex(0x7b746b),
-  rockDark: hex(0x5c5650),
+  meadow: hex(0x557f35),
+  dirt: hex(0x8c7b52),
+  rock: hex(0x7d766c),
+  rockDark: hex(0x5f5952),
   snow: hex(0xeef1f5),
   sand: hex(0xd6c38c),
   lakeBed: hex(0x8a7c58),
+} as const
+
+/** sRGB tints of the biome debug overlay, shared by the shader and the UI legend. */
+export const BIOME_DEBUG_COLORS = {
+  plains: '#f2cf3a',
+  mountains: '#e0531a',
+  lakes: '#1f7fd1',
 } as const
 
 export interface FaceSample {
@@ -44,18 +52,27 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
   lerp(a[2], b[2], t),
 ]
 
-/** Picks the low-poly color of a terrain face from its biome and shape. */
+/**
+ * Picks the low-poly color of a terrain face. Thresholds are dithered with the
+ * per-face jitter so biome borders blend instead of forming clean lines.
+ */
 export const faceColor = (f: FaceSample, p: FaceColorParams, out: Float32Array, offset: number): void => {
+  const j = f.jitter
+  // 0 below ~30° slope, 1 above ~50°.
+  const steepness = smoothstep(0.86, 0.64, f.normalY)
   let c: Rgb
-  if (f.height < p.waterLevel - 0.4) c = TERRAIN_PALETTE.lakeBed
-  else if (f.height < p.waterLevel + 0.8) c = TERRAIN_PALETTE.sand
-  else if (f.height > p.snowLine && f.normalY > 0.55) c = TERRAIN_PALETTE.snow
-  else if (f.normalY < 0.72) c = f.jitter > 0.5 ? TERRAIN_PALETTE.rock : TERRAIN_PALETTE.rockDark
-  else if (f.mountainWeight > 0.35) c = mix(TERRAIN_PALETTE.meadow, TERRAIN_PALETTE.rock, f.mountainWeight - 0.35)
-  else c = mix(TERRAIN_PALETTE.grass, TERRAIN_PALETTE.grassDry, f.jitter * 0.6)
+  if (f.height < p.waterLevel - 0.3) c = TERRAIN_PALETTE.lakeBed
+  else if (f.height < p.waterLevel + 0.5 + j * 0.7) c = TERRAIN_PALETTE.sand
+  else if (f.height > p.snowLine + (j - 0.5) * 5 && f.normalY > 0.6) c = TERRAIN_PALETTE.snow
+  else if (steepness > 0.35 + j * 0.5) c = j > 0.45 ? TERRAIN_PALETTE.rock : TERRAIN_PALETTE.rockDark
+  else if (steepness > 0.15 + j * 0.4) c = TERRAIN_PALETTE.dirt
+  else {
+    const grass = mix(TERRAIN_PALETTE.grass, TERRAIN_PALETTE.grassDry, j * 0.5)
+    c = mix(grass, TERRAIN_PALETTE.meadow, smoothstep(0.1, 0.7, f.mountainWeight))
+  }
 
   // Subtle brightness variation sells the faceted look.
-  const shade = 0.94 + f.jitter * 0.12
+  const shade = 0.94 + j * 0.12
   out[offset] = c[0] * shade
   out[offset + 1] = c[1] * shade
   out[offset + 2] = c[2] * shade
