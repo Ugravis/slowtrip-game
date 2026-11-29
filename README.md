@@ -34,10 +34,14 @@ src/
     core/         Math helpers, seeded RNG
     input/        Device-agnostic InputManager + keyboard/mouse source
     player/       Fly controller (state + update)
+    camera/       Chase camera (orbit around the vehicle, ground clearance)
+    vehicle/      Vehicle sims sharing one raycast tire model (independent: a coil-over per corner;
+                  solid axle: jointed axle bodies + coil-overs), drive logic, attitude, telemetry,
+                  headless Rapier test bench (testBench.ts, tests only)
     physics/      Physics data adapters (terrain trimesh collider)
     world/terrain Heightmap generation, biomes, flat-shaded mesh data, height sampling
   scene/          R3F components: render + physics bodies, read from game/ and state/
-  state/          Zustand stores (debug settings)
+  state/          Zustand stores (debug settings, vehicle toggles + telemetry)
   ui/             DOM overlays: debug panel (leva), HUD, touch controls
   hooks/          Generic React hooks
   styles/         Global CSS
