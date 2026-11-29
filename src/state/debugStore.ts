@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { loadMap, saveMap, type MapId } from './mapStorage'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
 import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
@@ -25,6 +26,7 @@ export type BiomeView = 'off' | 'gradient' | 'solid'
 
 /** Dev-tool settings shared between the debug panel and the scene. */
 interface DebugState {
+  map: MapId
   terrain: TerrainConfig
   fly: FlySettings
   /** Live tuning per vehicle. */
@@ -38,6 +40,7 @@ interface DebugState {
   contours: ContourSettings
   /** Incremented to request a camera and vehicle reset at the spawn point. */
   respawnToken: number
+  setMap: (map: MapId) => void
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
   setVehicle: (id: VehicleId, patch: Partial<VehicleTuning>) => void
@@ -50,6 +53,7 @@ interface DebugState {
 }
 
 export const useDebugStore = create<DebugState>()((set) => ({
+  map: loadMap(),
   terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: loadSeed() },
   fly: DEFAULT_FLY_SETTINGS,
   vehicle: Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].tuning])) as Record<VehicleId, VehicleTuning>,
@@ -61,6 +65,7 @@ export const useDebugStore = create<DebugState>()((set) => ({
   fog: { enabled: true, density: 0.005 },
   contours: { enabled: false, step: 5 },
   respawnToken: 0,
+  setMap: (map) => set({ map }),
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),
   setVehicle: (id, patch) => set((s) => ({ vehicle: { ...s.vehicle, [id]: { ...s.vehicle[id], ...patch } } })),
@@ -74,4 +79,5 @@ export const useDebugStore = create<DebugState>()((set) => ({
 
 useDebugStore.subscribe((state, prev) => {
   if (state.terrain.seed !== prev.terrain.seed) saveSeed(state.terrain.seed)
+  if (state.map !== prev.map) saveMap(state.map)
 })

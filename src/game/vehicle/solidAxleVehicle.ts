@@ -1,5 +1,6 @@
 import type { ImpulseJoint, JointData, Ray, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
+import { WHEEL_RAY_GROUPS } from '@/game/physics/groups'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { springAccel, tireLoad, travelRatio } from './suspension'
@@ -129,7 +130,7 @@ export class SolidAxleVehicle implements VehicleSim {
 
       this.ray.origin = hub
       this.ray.dir = down
-      const hit = this.world.castRayAndGetNormal(this.ray, r + RAY_PROBE, true, undefined, undefined, undefined, chassis)
+      const hit = this.world.castRayAndGetNormal(this.ray, r + RAY_PROBE, true, undefined, WHEEL_RAY_GROUPS, undefined, chassis)
       if (!hit || hit.timeOfImpact >= r) {
         s.inContact = false
         s.load = 0
