@@ -1,0 +1,53 @@
+.vehicle-hud {
+  position: absolute;
+  left: 50%;
+  top: max(12px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  font: 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+.vehicle-hud__name {
+  opacity: 0.75;
+  padding-right: 4px;
+  border-right: 1px solid rgb(255 255 255 / 0.25);
+}
+.vehicle-hud__speed {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.vehicle-hud__tag {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.4);
+}
+.vehicle-hud__brake.is-on {
+  background: #c83c2c;
+  border-color: #c83c2c;
+  color: #fff;
+}
+.vehicle-hud__lights.is-on {
+  background: #e8c040;
+  border-color: #e8c040;
+  color: #222;
+}
+/* Throttle pressed against the parking brake. */
+.vehicle-hud.is-blocked .vehicle-hud__brake {
+  animation: vehicle-hud-blink 0.5s steps(2) infinite;
+}
+@keyframes vehicle-hud-blink {
+  50% {
+    opacity: 0.3;
+  }
+}

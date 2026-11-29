@@ -11,7 +11,7 @@ export const useRenderControls = (): void => {
   useControls('Render', {
     camera: segmented({
       selected: s.cameraMode,
-      options: ['player', 'map'] satisfies CameraMode[],
+      options: ['player', 'fly', 'map'] satisfies CameraMode[],
       onChange: onEdit<CameraMode>((mode) => s.setCameraMode(mode)),
     }),
     'biome view': {

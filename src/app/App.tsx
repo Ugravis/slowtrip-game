@@ -5,15 +5,26 @@ import { DebugPanel } from '@/ui/debug/DebugPanel'
 import { BiomeLegend } from '@/ui/hud/BiomeLegend'
 import { ControlsHint } from '@/ui/hud/ControlsHint'
 import { TouchControls } from '@/ui/touch/TouchControls'
+import { AttitudePanel } from '@/ui/hud/AttitudePanel'
+import { HudStack } from '@/ui/hud/HudPanel'
+import { SuspensionPanel } from '@/ui/hud/SuspensionPanel'
+import { VehicleHud } from '@/ui/hud/VehicleHud'
 
 export const App = () => {
   const isTouch = useIsTouchDevice()
   // Orbit controls need the raw touches in map view.
-  const isPlayerView = useDebugStore((s) => s.cameraMode === 'player')
+  const cameraMode = useDebugStore((s) => s.cameraMode)
   return (
     <div className="app">
       <GameCanvas />
-      {isTouch ? isPlayerView && <TouchControls /> : <ControlsHint />}
+      {isTouch ? cameraMode !== 'map' && <TouchControls mode={cameraMode === 'player' ? 'drive' : 'fly'} /> : <ControlsHint />}
+      <VehicleHud />
+      {cameraMode !== 'map' && (
+        <HudStack touch={isTouch}>
+          <AttitudePanel touch={isTouch} />
+          <SuspensionPanel touch={isTouch} />
+        </HudStack>
+      )}
       <BiomeLegend />
       <DebugPanel />
     </div>
