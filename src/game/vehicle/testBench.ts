@@ -121,6 +121,7 @@ export const run = (
   for (let i = 0; i < Math.round(seconds / DT); i++) {
     sim.step(input, tuning, DT)
     world.step()
+    sim.afterStep()
     onStep?.()
   }
 }

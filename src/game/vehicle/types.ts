@@ -37,6 +37,8 @@ export interface VehicleSim {
   readonly tirePressure: number
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
+  /** Call once per fixed physics step, right after the world steps: hard-part contact losses. */
+  afterStep(): void
   applyTuning(tuning: VehicleTuning): void
   /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
   forwardSpeed(): number

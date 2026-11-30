@@ -1,4 +1,4 @@
-import { useBeforePhysicsStep } from '@react-three/rapier'
+import { useAfterPhysicsStep, useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import type { Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
@@ -80,6 +80,8 @@ export const useVehicleLoop = (
     )
     if (isActive) writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE)
   })
+
+  useAfterPhysicsStep(() => sim.current?.afterStep())
 
   return spawnPosition
 }
