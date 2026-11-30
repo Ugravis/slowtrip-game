@@ -19,7 +19,7 @@ const SHIFT: Cap = { key: 'welcome.cap.shift' }
 
 /** Keyboard controls: groups of caps (alternatives separated by a slash), then what they do. */
 const KEYS: { caps: Cap[][]; label: MessageKey }[] = [
-  { caps: [['Z', 'Q', 'S', 'D'], ['W', 'A', 'S', 'D']], label: 'welcome.key.drive' },
+  { caps: [['Z', 'Q', 'S', 'D']], label: 'welcome.key.drive' },
   { caps: [[{ key: 'welcome.cap.click' }]], label: 'welcome.key.look' },
   { caps: [['E']], label: 'welcome.key.interact' },
   { caps: [['Tab'], [SHIFT, 'Tab']], label: 'welcome.key.switch' },

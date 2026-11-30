@@ -8,9 +8,9 @@ export const coreEn = {
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
-    'Hold click to look · WASD / ZQSD drive · E get out · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
-  'controls.onFoot': 'Click to look · WASD / ZQSD walk · Shift sprint · Space jump · E get in · F fly · Esc release',
-  'controls.fly': 'Click to look · WASD / ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
+    'Hold click to look · ZQSD drive · E get out · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
+  'controls.onFoot': 'Click to look · ZQSD walk · Shift sprint · Space jump · E get in · F fly · Esc release',
+  'controls.fly': 'Click to look · ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
   'controls.map': 'Drag rotate · Right-drag pan · Wheel zoom',
 
   'hud.totalWeight': 'Total weight',
@@ -56,9 +56,9 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.military': 'Militaire 10x10',
 
   'controls.driving':
-    'Clic maintenu pour regarder · ZQSD / WASD conduire · E sortir · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
-  'controls.onFoot': 'Clic pour regarder · ZQSD / WASD marcher · Maj sprint · Espace sauter · E monter · F vol · Échap libérer',
-  'controls.fly': 'Clic pour regarder · ZQSD / WASD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
+    'Clic maintenu pour regarder · ZQSD conduire · E sortir · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
+  'controls.onFoot': 'Clic pour regarder · ZQSD marcher · Maj sprint · Espace sauter · E monter · F vol · Échap libérer',
+  'controls.fly': 'Clic pour regarder · ZQSD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
   'controls.map': 'Glisser pour tourner · Clic droit glissé pour déplacer · Molette zoom',
 
   'hud.totalWeight': 'Poids total',
