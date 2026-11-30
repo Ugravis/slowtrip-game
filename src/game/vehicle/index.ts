@@ -22,3 +22,14 @@ export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelem
 export type { VehicleSim, WheelState } from './types'
 export type { WheelProbeApi } from './wheelProbe'
 export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, type SpawnLayout, type SpawnSlot } from './spawnLayout'
+export {
+  MAX_PRESSURE,
+  MIN_PRESSURE,
+  NOMINAL_PRESSURE,
+  PRESSURE_PRESETS,
+  ROAD_ROLLING,
+  approachPressure,
+  tireEffect,
+  type PressurePreset,
+  type TireEffect,
+} from './tirePressure'

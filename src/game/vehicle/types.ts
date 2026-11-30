@@ -16,6 +16,8 @@ export interface WheelState {
   rotation: number
   /** Steering angle, in radians; positive turns right. */
   steer: number
+  /** Tire squash at the contact, in meters (0 airborne). */
+  deflection: number
 }
 
 /** Common surface of every vehicle simulation, whatever its suspension. */
@@ -28,6 +30,8 @@ export interface VehicleSim {
   readonly articulation: number[]
   /** Driven wheels, gearbox range and diff lock as of the last step. */
   readonly drivetrain: Drivetrain
+  /** Actual tire pressure, in bar: follows the driver's target at the inflation rate. */
+  readonly tirePressure: number
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
   applyTuning(tuning: VehicleTuning): void
@@ -46,4 +50,5 @@ export const createWheelStates = (count: number, restLength: number): WheelState
     inContact: false,
     rotation: 0,
     steer: 0,
+    deflection: 0,
   }))

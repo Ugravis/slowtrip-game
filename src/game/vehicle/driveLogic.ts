@@ -10,6 +10,8 @@ export interface DriveInput {
   handbrake: boolean
   /** Driver's drivetrain settings; defaults to 2WD, open diffs, auto gearbox. */
   drivetrain?: DrivetrainState
+  /** Driver's target tire pressure, in bar; defaults to road pressure. */
+  tirePressure?: number
 }
 
 /** Per-axle commands; the controller dispatches them to the wheels. */

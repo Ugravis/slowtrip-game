@@ -2,6 +2,7 @@ import type { RigidBody, Vector } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import { dot, rotate, type Quat } from './attitude'
 import { solveGrip } from './suspension'
+import type { TireEffect } from './tirePressure'
 import type { VehicleTuning } from './vehicleConfig'
 
 const GRAVITY = { x: 0, y: -9.81, z: 0 }
@@ -32,6 +33,8 @@ export interface WheelContact {
   brake: number
   /** Contact velocity to aim for instead of zero (standstill hold), world space. */
   hold?: Vec3 | null
+  /** Inflation effects on grip and rolling resistance. */
+  tire: TireEffect
 }
 
 /**
@@ -64,8 +67,9 @@ export const applyGrip = (
     driveForce: c.driveForce,
     brake: c.brake,
     massShare,
-    frictionSlip: tuning.frictionSlip,
-    sideFriction: tuning.sideFriction,
+    frictionSlip: tuning.frictionSlip * c.tire.grip,
+    sideFriction: tuning.sideFriction * c.tire.side,
+    rolling: c.tire.rolling,
     dt,
   })
   const up = rotate(chassis.rotation(), { x: 0, y: 1, z: 0 })
