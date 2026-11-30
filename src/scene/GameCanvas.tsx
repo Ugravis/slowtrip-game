@@ -18,7 +18,8 @@ export const GameCanvas = () => {
     >
       <Lighting />
       <Suspense fallback={null}>
-        <Physics debug={showColliders}>
+        {/* Negative priority: physics and interpolation run before every other frame callback. */}
+        <Physics debug={showColliders} updatePriority={-50}>
           <World />
         </Physics>
       </Suspense>

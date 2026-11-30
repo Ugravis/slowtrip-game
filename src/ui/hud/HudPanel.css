@@ -1,0 +1,322 @@
+.hud-stack {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+/* Touch: the joystick owns the bottom-left corner. */
+.hud-stack.is-touch {
+  bottom: auto;
+  top: max(56px, env(safe-area-inset-top));
+}
+.hud-panel {
+  /* One width for every panel, sized for the widest (Wheels). */
+  width: 180px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgb(20 22 20 / 0.72);
+  color: #fff;
+  font: 10px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: auto;
+}
+.hud-panel__header {
+  all: unset;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.hud-panel__badge {
+  margin-left: 2px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #2a6fdb;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  vertical-align: 1px;
+}
+
+/* Gearbox */
+.gearbox__readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.gearbox__rpm,
+.gearbox__gear {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gearbox__bar {
+  height: 6px;
+  margin: 3px 0 4px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.gearbox__fill {
+  height: 100%;
+}
+.gearbox__readout--small {
+  margin-top: 0;
+  font-size: 9px;
+  opacity: 0.8;
+}
+.gearbox__bar--load {
+  height: 4px;
+}
+.gearbox__fill--load {
+  background: linear-gradient(90deg, #4a8fe0 0%, #e8b030 75%, #e03a2a 100%);
+}
+/* Attitude */
+.attitude__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 2px;
+}
+.attitude__gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  --gauge-color: #ece7da;
+}
+.attitude__gauge.is-warn {
+  --gauge-color: #e8b030;
+}
+.attitude__gauge.is-danger {
+  --gauge-color: #e03a2a;
+}
+.attitude__svg {
+  width: 100%;
+  overflow: visible;
+}
+.attitude__horizon {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.attitude__vehicle {
+  fill: var(--gauge-color);
+}
+.attitude__value {
+  font-size: 13px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--gauge-color);
+}
+.attitude__label {
+  font-size: 7px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+/* Wheels */
+.wheels__top {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+}
+.wheels__head {
+  fill: rgb(255 255 255 / 0.6);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+.wheels__head-steer {
+  fill: #9fd0ff;
+}
+.wheels__frame {
+  fill: rgb(255 255 255 / 0.04);
+  stroke: rgb(255 255 255 / 0.3);
+}
+.wheels__axle {
+  stroke: rgb(255 255 255 / 0.25);
+  stroke-width: 2;
+}
+.wheels__axle-name {
+  fill: rgb(255 255 255 / 0.75);
+  font-size: 7px;
+  font-weight: 600;
+}
+.wheels__tilt {
+  fill: #f2c14e;
+  font-size: 7px;
+}
+.wheels__tire {
+  stroke: rgb(0 0 0 / 0.5);
+}
+.wheels__travel-bg {
+  fill: rgb(255 255 255 / 0.1);
+}
+.wheels__travel {
+  fill: rgb(255 255 255 / 0.65);
+}
+.wheels__travel.is-limit {
+  fill: #e03a2a;
+}
+.wheels__rest {
+  stroke: #fff;
+  stroke-width: 1;
+}
+.wheels__load {
+  fill: #fff;
+  font-size: 9px;
+  font-weight: 600;
+}
+.wheels__steer {
+  fill: #9fd0ff;
+  font-size: 8px;
+}
+.wheels__group {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-dasharray: 3 3;
+}
+.wheels__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 2px;
+  font-size: 8px;
+  opacity: 0.8;
+}
+.wheels__swatch,
+.wheels__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+/* Items wrap as a whole; only the longest label breaks inside. */
+.wheels__swatch {
+  white-space: nowrap;
+}
+.wheels__legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.wheels__key--travel {
+  width: 4px !important;
+  height: 9px !important;
+  border-radius: 0 !important;
+  background: rgb(255 255 255 / 0.65);
+}
+.wheels__tilt-key {
+  color: #f2c14e;
+  font-weight: 600;
+}
+
+/* Drivetrain */
+.drivetrain__option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  cursor: pointer;
+}
+.drivetrain__option input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #2a6fdb;
+  cursor: inherit;
+}
+.drivetrain__option.is-auto {
+  cursor: default;
+  opacity: 0.8;
+}
+.drivetrain__auto {
+  margin-left: auto;
+  font-size: 8px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+/* Touch: finger-sized rows. */
+.hud-stack.is-touch .drivetrain__option {
+  min-height: 32px;
+}
+.hud-stack.is-touch .drivetrain__option input {
+  width: 18px;
+  height: 18px;
+}
+
+/* Tire pressure */
+.tires__readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.tires__value {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tires__state {
+  font-size: 8px;
+  text-transform: uppercase;
+  color: #f2c14e;
+}
+.tires__slider {
+  position: relative;
+  margin: 2px 0 4px;
+}
+.tires__slider input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: #2a6fdb;
+  cursor: pointer;
+}
+/* Preset marks under the track; the thumb inset keeps them aligned with its center. */
+.tires__ticks {
+  position: relative;
+  height: 4px;
+  margin: 0 7px;
+}
+.tires__ticks span {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 4px;
+  background: rgb(255 255 255 / 0.5);
+}
+.tires__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.tires__preset {
+  all: unset;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 9px;
+  cursor: pointer;
+}
+.tires__preset.is-on {
+  background: #2a6fdb;
+}
+.tires__effects {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  opacity: 0.75;
+}
+/* Touch: finger-sized targets. */
+.hud-stack.is-touch .tires__slider input {
+  height: 28px;
+}
+.hud-stack.is-touch .tires__preset {
+  padding: 6px 7px;
+}

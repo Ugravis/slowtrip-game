@@ -1,0 +1,82 @@
+/* One spacing everywhere: panel padding, gaps between items, and on both sides of separators. */
+.vehicle-hud {
+  --hud-space: 8px;
+  position: absolute;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--hud-space);
+  padding: var(--hud-space);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  font: 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+.vehicle-hud__name {
+  opacity: 0.75;
+  white-space: nowrap;
+  padding-right: var(--hud-space);
+  border-right: 1px solid rgb(255 255 255 / 0.25);
+}
+.vehicle-hud__weight {
+  opacity: 0.75;
+  padding-right: var(--hud-space);
+  border-right: 1px solid rgb(255 255 255 / 0.25);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vehicle-hud__speed {
+  /* No reserved width: it would leave uneven space around the speed. Tabular digits keep it steady. */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vehicle-hud__tag {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.4);
+}
+.vehicle-hud__brake.is-on {
+  background: #c83c2c;
+  border-color: #c83c2c;
+  color: #fff;
+}
+.vehicle-hud__lights.is-on {
+  background: #e8c040;
+  border-color: #e8c040;
+  color: #222;
+}
+/* Drivetrain tags: the driveline's driven color. */
+.vehicle-hud__tag--wide {
+  width: 34px;
+}
+.vehicle-hud__drive {
+  font-size: 10px;
+}
+.vehicle-hud__drive.is-on {
+  background: #2a6fdb;
+  border-color: #2a6fdb;
+  color: #fff;
+}
+/* Throttle pressed against the parking brake. */
+.vehicle-hud.is-blocked .vehicle-hud__brake {
+  animation: vehicle-hud-blink 0.5s steps(2) infinite;
+}
+@keyframes vehicle-hud-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+/* Touch, portrait: no room between the joystick and the button grid (4 rows of 56px): sit above them. */
+@media (max-width: 640px) {
+  .vehicle-hud--touch {
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + 4 * 56px + 3 * 12px + 12px);
+  }
+}

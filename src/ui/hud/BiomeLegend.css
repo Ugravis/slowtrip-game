@@ -1,0 +1,36 @@
+.biome-legend {
+  position: absolute;
+  left: 12px;
+  top: 64px;
+  width: 190px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font: 12px/1.6 system-ui, sans-serif;
+  pointer-events: none;
+}
+.biome-legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biome-legend__gradient {
+  height: 10px;
+  border-radius: 2px;
+}
+.biome-legend__labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px !important;
+}
+.biome-legend__swatches li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.biome-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}

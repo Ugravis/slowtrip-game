@@ -1,0 +1,58 @@
+import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import type { Group } from 'three'
+import type { Vec3 } from '@/game/core/math'
+import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleSim } from '@/game/vehicle'
+import { useDebugStore } from '@/state/debugStore'
+import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleLoop } from './useVehicleLoop'
+import { BodyShell, bodyColliderArgs } from './BodyShell'
+import { Driveline } from './Driveline'
+import { Headlights } from './Headlights'
+import { IndependentRig } from './IndependentRig'
+
+interface Props {
+  id: 'independent' | 'sedan' | 'gt3'
+  spawn: Vec3
+  groundAt: (x: number, z: number) => number
+  /** Visual root following the interpolated chassis transform; read by the chase camera. */
+  chassisRef: RefObject<Group | null>
+}
+
+/** Independent-suspension vehicle: one chassis body, four raycast coil-overs (see IndependentVehicle). */
+export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
+  const spec = VEHICLES[id].spec as IndependentSpec
+  const bodyColliders = useMemo(() => bodyColliderArgs(spec), [spec])
+  const bodyRef = useRef<RapierRigidBody>(null)
+  const sim = useRef<VehicleSim | null>(null)
+  const { world, rapier } = useRapier()
+  const lights = useVehicleStore((s) => s.vehicles[id].lights)
+
+  useEffect(() => {
+    const body = bodyRef.current
+    if (!body) return
+    const s = new IndependentVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[id])
+    sim.current = s
+    return () => {
+      sim.current = null
+      s.dispose()
+    }
+  }, [world, rapier, id, spec])
+
+  const spawnPosition = useVehicleLoop(id, sim, spawn, groundAt)
+  const initial = spawnPosition()
+
+  return (
+    <RigidBody ref={bodyRef} colliders={false} position={[initial.x, initial.y, initial.z]} ccd>
+      {bodyColliders.map((c, i) => (
+        <CuboidCollider key={i} args={c.args} position={c.position} density={0} friction={0.6} />
+      ))}
+      <group ref={chassisRef}>
+        <BodyShell spec={spec} />
+        <Headlights spec={spec} on={lights} />
+        <IndependentRig spec={spec} sim={sim} />
+        <Driveline spec={spec} sim={sim} chassisRef={chassisRef} />
+      </group>
+    </RigidBody>
+  )
+}

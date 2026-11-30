@@ -1,0 +1,36 @@
+.station-bar {
+  position: absolute;
+  left: 50%;
+  top: max(12px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.5);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.station-bar__select,
+.station-bar__button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.station-bar__select option {
+  color: #000;
+}
+.station-bar__button:hover,
+.station-bar__select:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+@media (pointer: coarse) {
+  .station-bar__select,
+  .station-bar__button {
+    min-height: 40px;
+  }
+}

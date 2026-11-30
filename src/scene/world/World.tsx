@@ -1,19 +1,90 @@
+import { useCallback, useMemo, useRef } from 'react'
+import type { Group } from 'three'
+import type { Vec3 } from '@/game/core/math'
+import { FLEET_SPAWN } from '@/game/vehicle'
+import { sampleHeight } from '@/game/world/terrain'
+import { getTestLab, labHeightAt } from '@/game/world/testLab'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
+import { ChaseCamera } from '@/scene/player/ChaseCamera'
+import { CockpitCamera } from '@/scene/player/CockpitCamera'
 import { FlyCamera } from '@/scene/player/FlyCamera'
+import { InputBinding } from '@/scene/player/InputBinding'
+import { MapCamera } from '@/scene/player/MapCamera'
+import { Walker } from '@/scene/player/Walker'
+import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
+import { useDebugStore } from '@/state/debugStore'
+import { ParkingSigns } from './ParkingSigns'
+import { SpawnMarker } from './SpawnMarker'
 import { Terrain } from './Terrain'
+import { TestLab } from './testLab/TestLab'
 import { useTerrain } from './useTerrain'
 import { Water } from './Water'
 
-export const World = () => {
+interface ActorsProps {
+  spawn: Vec3
+  groundAt: (x: number, z: number) => number
+  size: number
+}
+
+/** Everything that lives on any map: vehicles, walker, input and cameras. */
+const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
+  const cameraMode = useDebugStore((s) => s.cameraMode)
+  const gt3Ref = useRef<Group>(null)
+  const sedanRef = useRef<Group>(null)
+  const independentRef = useRef<Group>(null)
+  const solidAxleRef = useRef<Group>(null)
+  const truckRef = useRef<Group>(null)
+  const militaryRef = useRef<Group>(null)
+  const chassisRefs = useMemo(
+    () => ({ gt3: gt3Ref, sedan: sedanRef, independent: independentRef, solidAxle: solidAxleRef, truck: truckRef, military: militaryRef }),
+    [],
+  )
+
+  return (
+    <>
+      <SpawnMarker center={spawn} layout={FLEET_SPAWN} />
+      <ParkingSigns center={spawn} layout={FLEET_SPAWN} />
+      <HumanSilhouette position={[spawn.x + FLEET_SPAWN.silhouette.x, spawn.y, spawn.z + FLEET_SPAWN.silhouette.z]} />
+      <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} />
+      <InputBinding />
+      <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
+      <CockpitCamera chassisRefs={chassisRefs} />
+      <Walker chassisRefs={chassisRefs} groundAt={groundAt} />
+      <FlyCamera spawn={spawn} />
+      {cameraMode === 'map' && <MapCamera size={size} />}
+    </>
+  )
+}
+
+const TerrainMap = () => {
   const terrain = useTerrain()
-  const { spawn, size } = terrain.map
+  // Water hides lake beds, which the biome overlay needs to show.
+  const biomeView = useDebugStore((s) => s.biomeView)
+  const { map } = terrain
+  const groundAt = useCallback((x: number, z: number) => sampleHeight(map, x, z), [map])
 
   return (
     <>
       <Terrain data={terrain} />
-      <Water level={terrain.waterLevel} size={size} />
-      <HumanSilhouette position={[spawn.x, spawn.y, spawn.z]} />
-      <FlyCamera spawn={spawn} />
+      {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={map.size} />}
+      <Actors spawn={map.spawn} groundAt={groundAt} size={map.size} />
     </>
   )
+}
+
+const TestLabMap = () => {
+  const layout = getTestLab()
+  const groundAt = useCallback((x: number, z: number) => labHeightAt(layout, x, z), [layout])
+
+  return (
+    <>
+      <TestLab layout={layout} />
+      <Actors spawn={layout.spawn} groundAt={groundAt} size={layout.size} />
+    </>
+  )
+}
+
+export const World = () => {
+  const map = useDebugStore((s) => s.map)
+  return map === 'testLab' ? <TestLabMap /> : <TerrainMap />
 }

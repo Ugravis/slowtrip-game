@@ -1,32 +1,82 @@
 import { create } from 'zustand'
-import { randomSeed } from '@/game/core/random'
+import { DEFAULT_MAP, type MapId } from './mapStorage'
+import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
+import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { DEFAULT_TERRAIN_CONFIG, type TerrainConfig } from '@/game/world/terrain'
+
+export interface FogSettings {
+  enabled: boolean
+  /** FogExp2 density: visibility drops to ~37% at 1 / density meters. */
+  density: number
+}
+
+export interface ContourSettings {
+  enabled: boolean
+  /** Altitude between two lines, in meters. Every 5th line is drawn bolder. */
+  step: number
+}
+
+type DebugFlag = 'wireframe' | 'showColliders' | 'showStats'
+
+/** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
+export type CameraMode = 'player' | 'fly' | 'map'
+/** gradient: continuous biome noise. solid: one flat color per biome, hard borders. */
+export type BiomeView = 'off' | 'gradient' | 'solid'
 
 /** Dev-tool settings shared between the debug panel and the scene. */
 interface DebugState {
+  map: MapId
   terrain: TerrainConfig
   fly: FlySettings
+  /** Live tuning per vehicle. */
+  vehicle: Record<VehicleId, VehicleTuning>
   wireframe: boolean
   showColliders: boolean
   showStats: boolean
-  /** Incremented to request a camera reset at the spawn point. */
+  cameraMode: CameraMode
+  biomeView: BiomeView
+  fog: FogSettings
+  contours: ContourSettings
+  /** Incremented to request a camera and vehicle reset at the spawn point. */
   respawnToken: number
+  setMap: (map: MapId) => void
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
-  setFlags: (patch: Partial<Pick<DebugState, 'wireframe' | 'showColliders' | 'showStats'>>) => void
+  setVehicle: (id: VehicleId, patch: Partial<VehicleTuning>) => void
+  setFlags: (patch: Partial<Pick<DebugState, DebugFlag>>) => void
+  setCameraMode: (mode: CameraMode) => void
+  setBiomeView: (view: BiomeView) => void
+  setFog: (patch: Partial<FogSettings>) => void
+  setContours: (patch: Partial<ContourSettings>) => void
   requestRespawn: () => void
 }
 
 export const useDebugStore = create<DebugState>()((set) => ({
-  terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: randomSeed() },
+  map: DEFAULT_MAP,
+  terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: loadSeed() },
   fly: DEFAULT_FLY_SETTINGS,
+  vehicle: Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].tuning])) as Record<VehicleId, VehicleTuning>,
   wireframe: false,
   showColliders: false,
   showStats: true,
+  cameraMode: 'player',
+  biomeView: 'off',
+  fog: { enabled: true, density: 0.005 },
+  contours: { enabled: false, step: 5 },
   respawnToken: 0,
+  setMap: (map) => set({ map }),
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),
+  setVehicle: (id, patch) => set((s) => ({ vehicle: { ...s.vehicle, [id]: { ...s.vehicle[id], ...patch } } })),
   setFlags: (patch) => set(patch),
+  setCameraMode: (cameraMode) => set({ cameraMode }),
+  setBiomeView: (biomeView) => set({ biomeView }),
+  setFog: (patch) => set((s) => ({ fog: { ...s.fog, ...patch } })),
+  setContours: (patch) => set((s) => ({ contours: { ...s.contours, ...patch } })),
   requestRespawn: () => set((s) => ({ respawnToken: s.respawnToken + 1 })),
 }))
+
+useDebugStore.subscribe((state, prev) => {
+  if (state.terrain.seed !== prev.terrain.seed) saveSeed(state.terrain.seed)
+})

@@ -41,12 +41,20 @@ export const useTerrainControls = (): void => {
       label: 'resolution',
       onChange: onEdit<number>((segments) => setTerrain({ segments })),
     },
+    vertexJitter: {
+      value: initial.vertexJitter,
+      min: 0,
+      max: 0.24,
+      step: 0.01,
+      label: 'vertex jitter',
+      onChange: onEdit<number>((vertexJitter) => setTerrain({ vertexJitter })),
+    },
     Biomes: folder(
       {
         biomeScale: { ...num('biome', 'scale', 60, 800, 10), label: 'scale (m)' },
         mountainThreshold: { ...num('biome', 'mountainThreshold', -0.5, 1, 0.05), label: 'mountain thr.' },
         lakeThreshold: { ...num('biome', 'lakeThreshold', -0.5, 1, 0.05), label: 'lake thr.' },
-        transition: num('biome', 'transition', 0.05, 0.8, 0.05),
+        transition: num('biome', 'transition', 0.05, 1, 0.05),
         warp: num('biome', 'warp', 0, 120, 5),
       },
       { collapsed: true },
@@ -64,7 +72,8 @@ export const useTerrainControls = (): void => {
       {
         mountainHeight: { ...num('mountains', 'height', 10, 200, 5), label: 'height' },
         mountainScale: { ...num('mountains', 'scale', 30, 400, 5), label: 'scale (m)' },
-        mountainOctaves: { ...num('mountains', 'octaves', 1, 7, 1), label: 'octaves' },
+        mountainOctaves: { ...num('mountains', 'octaves', 1, 8, 1), label: 'octaves' },
+        massif: num('mountains', 'massif', 0, 1, 0.05),
         snowLine: num('mountains', 'snowLine', 10, 200, 5),
       },
       { collapsed: true },
@@ -72,9 +81,11 @@ export const useTerrainControls = (): void => {
     Lakes: folder({ depth: num('lakes', 'depth', 1, 30, 0.5) }, { collapsed: true }),
     Spawn: folder(
       {
-        spawnRadius: { ...num('spawn', 'radius', 5, 60, 1), label: 'flat radius' },
+        spawnRadius: { ...num('spawn', 'radius', 2, 40, 1), label: 'flat radius' },
         spawnBlend: { ...num('spawn', 'blend', 5, 80, 1), label: 'blend' },
-        biomeClearRadius: { ...num('spawn', 'biomeClearRadius', 20, 200, 5), label: 'biome clear' },
+        lakeClearRadius: { ...num('spawn', 'lakeClearRadius', 20, 200, 5), label: 'lake clear' },
+        searchRadius: { ...num('spawn', 'searchRadius', 0, 200, 10), label: 'search radius' },
+        reliefSlope: { ...num('spawn', 'reliefSlope', 0.1, 2, 0.05), label: 'relief slope' },
       },
       { collapsed: true },
     ),

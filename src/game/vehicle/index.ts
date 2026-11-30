@@ -1,0 +1,46 @@
+export {
+  VEHICLES,
+  VEHICLE_IDS,
+  axleRestOffset,
+  bodyBounds,
+  buildWheelSpecs,
+  totalMass,
+  type AxleLayout,
+  type IndependentSpec,
+  type SolidAxleSpec,
+  type VehicleId,
+  type VehicleSpec,
+  type VehicleTuning,
+  type WheelSpec,
+} from './vehicleConfig'
+export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
+export {
+  DEFAULT_DRIVETRAIN,
+  Drivetrain,
+  distributeDrive,
+  isAxleDriven,
+  type DriveLimit,
+  type DrivelineSpec,
+  type DrivetrainState,
+} from './drivetrain'
+export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
+export { Parking } from './parking'
+export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
+export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
+export { IndependentVehicle } from './independentVehicle'
+export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'
+export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelemetry, type WheelTelemetry } from './telemetry'
+export type { VehicleSim, WheelState } from './types'
+export type { WheelProbeApi } from './wheelProbe'
+export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, type SpawnLayout, type SpawnSlot } from './spawnLayout'
+export {
+  MAX_PRESSURE,
+  MIN_PRESSURE,
+  NOMINAL_PRESSURE,
+  PRESSURE_PRESETS,
+  ROAD_ROLLING,
+  approachPressure,
+  tireEffect,
+  type PressurePreset,
+  type TireEffect,
+} from './tirePressure'

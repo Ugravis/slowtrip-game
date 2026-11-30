@@ -1,0 +1,61 @@
+import type { RigidBody } from '@dimforge/rapier3d-compat'
+import type { Vec3 } from '@/game/core/math'
+import type { DriveInput } from './driveLogic'
+import type { Drivetrain } from './drivetrain'
+import type { Steering } from './steering'
+import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
+
+export interface WheelState {
+  /** Current spring length, in meters. */
+  suspensionLength: number
+  /** Position within the travel: 0 full droop, 0.5 rest, 1 full bump. */
+  travel: number
+  /** Vertical load on the tire, in N. */
+  load: number
+  inContact: boolean
+  /** Accumulated spin around the axle, in radians (negative rolls forward). */
+  rotation: number
+  /** Steering angle, in radians; positive turns right. */
+  steer: number
+  /** Tire squash at the contact, in meters (0 airborne). */
+  deflection: number
+}
+
+/** Common surface of every vehicle simulation, whatever its suspension. */
+export interface VehicleSim {
+  readonly spec: VehicleSpec
+  readonly chassis: RigidBody
+  /** Every rigid body of the vehicle, the chassis first. */
+  readonly bodies: readonly RigidBody[]
+  readonly wheels: WheelSpec[]
+  readonly wheelStates: WheelState[]
+  /** Left-minus-right wheel height angle per axle (front to back), in radians: positive left side up. */
+  readonly articulation: number[]
+  /** Driven wheels, gearbox range and diff lock as of the last step. */
+  readonly drivetrain: Drivetrain
+  /** Per-wheel Ackermann angles and rear steering engagement as of the last step. */
+  readonly steering: Steering
+  /** Actual tire pressure, in bar: follows the driver's target at the inflation rate. */
+  readonly tirePressure: number
+  /** Call once per fixed physics step, before the world steps. */
+  step(input: DriveInput, tuning: VehicleTuning, dt: number): void
+  /** Call once per fixed physics step, right after the world steps: hard-part contact losses. */
+  afterStep(): void
+  applyTuning(tuning: VehicleTuning): void
+  /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
+  forwardSpeed(): number
+  /** Teleports the vehicle upright, facing `yaw` (0 = -Z), at rest. */
+  resetPose(position: Vec3, yaw: number): void
+  dispose(): void
+}
+
+export const createWheelStates = (count: number, restLength: number): WheelState[] =>
+  Array.from({ length: count }, () => ({
+    suspensionLength: restLength,
+    travel: 0.5,
+    load: 0,
+    inContact: false,
+    rotation: 0,
+    steer: 0,
+    deflection: 0,
+  }))

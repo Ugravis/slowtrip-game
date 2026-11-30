@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { inputManager } from '@/game/input'
+import { inputManager, type InputAction } from '@/game/input'
+import { usePlayerStore } from '@/state/playerStore'
+import { useVehicleStore } from '@/state/vehicleStore'
 import './TouchControls.css'
 
 const SOURCE_ID = 'touch'
 const JOYSTICK_RADIUS = 50
 const LOOK_SENSITIVITY = 0.005
 
-/** Left joystick to move, drag elsewhere to look, side buttons for altitude and boost. */
-export const TouchControls = () => {
+/**
+ * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
+ * Side buttons: handbrake / get out / lights / view / upright / fly / switch vehicle when driving,
+ * get in / sprint / jump / fly on foot, boost / altitude / back when flying.
+ */
+export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
+  const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
+  const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
+  const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
+  const nearby = usePlayerStore((s) => s.nearby !== null)
   const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -65,6 +75,7 @@ export const TouchControls = () => {
     axes.current.vertical = v
     publish()
   }
+  const trigger = (action: InputAction) => (): void => inputManager.triggerAction(action)
   const toggleBoost = (): void => {
     axes.current.boost = !axes.current.boost
     setBoost(axes.current.boost)
@@ -89,17 +100,67 @@ export const TouchControls = () => {
       >
         <div className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
-      <div className="touch-buttons">
-        <button className={`touch-btn ${boost ? 'is-active' : ''}`} onPointerDown={toggleBoost}>
-          ⚡
-        </button>
-        <button className="touch-btn" onPointerDown={setVertical(1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
-          ▲
-        </button>
-        <button className="touch-btn" onPointerDown={setVertical(-1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
-          ▼
-        </button>
-      </div>
+      {mode === 'drive' && (
+        <div className="touch-buttons touch-buttons--grid">
+          <button className={`touch-btn ${handbrake ? 'is-active' : ''}`} onPointerDown={trigger('toggleHandbrake')}>
+            P
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('interact')}>
+            🚶
+          </button>
+          <button className={`touch-btn ${lights ? 'is-active' : ''}`} onPointerDown={trigger('toggleLights')}>
+            💡
+          </button>
+          <button className={`touch-btn ${cockpit ? 'is-active' : ''}`} onPointerDown={trigger('toggleView')}>
+            👁
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('resetVehicle')}>
+            ↺
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('toggleFly')}>
+            ✈
+          </button>
+          {/* Right to left grid: next vehicle on the right, previous on the left. */}
+          <button className="touch-btn" onPointerDown={trigger('switchVehicle')}>
+            ⇉
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('previousVehicle')}>
+            ⇇
+          </button>
+        </div>
+      )}
+      {mode === 'walk' && (
+        <div className="touch-buttons">
+          <button className={`touch-btn ${nearby ? 'is-active' : ''}`} disabled={!nearby} onPointerDown={trigger('interact')}>
+            🚙
+          </button>
+          <button className={`touch-btn ${boost ? 'is-active' : ''}`} onPointerDown={toggleBoost}>
+            ⚡
+          </button>
+          <button className="touch-btn" onPointerDown={setVertical(1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
+            ▲
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('toggleFly')}>
+            ✈
+          </button>
+        </div>
+      )}
+      {mode === 'fly' && (
+        <div className="touch-buttons">
+          <button className={`touch-btn ${boost ? 'is-active' : ''}`} onPointerDown={toggleBoost}>
+            ⚡
+          </button>
+          <button className="touch-btn" onPointerDown={setVertical(1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
+            ▲
+          </button>
+          <button className="touch-btn" onPointerDown={setVertical(-1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
+            ▼
+          </button>
+          <button className="touch-btn is-active" onPointerDown={trigger('toggleFly')}>
+            ✈
+          </button>
+        </div>
+      )}
     </div>
   )
 }
