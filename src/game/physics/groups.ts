@@ -10,3 +10,15 @@ export const AXLE_GROUP = 2
  * sits inside its own wheels.
  */
 export const WHEEL_QUERY_GROUPS = ((0xffff << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << AXLE_GROUP))) >>> 0
+
+/** Collision group of the walker's capsule. */
+export const WALKER_GROUP = 4
+
+/**
+ * The walker's capsule generates no contact (empty filter): nothing pushes it, it pushes
+ * nothing, and the wheel probes ignore it. Its character controller does the colliding.
+ */
+export const WALKER_COLLIDER_GROUPS = (1 << WALKER_GROUP) << 16
+
+/** Character controller query groups: everything but props (cones are walked through) and itself. */
+export const WALKER_QUERY_GROUPS = ((1 << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << WALKER_GROUP))) >>> 0

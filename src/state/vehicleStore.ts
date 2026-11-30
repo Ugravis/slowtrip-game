@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
+import { isDriving } from './playerStore'
 import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId } from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
@@ -29,6 +30,10 @@ interface VehicleState {
   setRearSteer: (on: boolean) => void
   /** Next vehicle (Tab); the one left behind gets its parking brake. */
   switchVehicle: () => void
+  /** Take the wheel of `id` (E); the one left behind gets its parking brake. */
+  setActive: (id: VehicleId) => void
+  /** Leaving the driver's seat (E): parking brake on. */
+  park: () => void
   requestUpright: () => void
   requestTeleport: (x: number, z: number, yaw: number) => void
 }
@@ -55,6 +60,8 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
       const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + 1) % VEHICLE_IDS.length]!
       return { ...patchActive(s, () => ({ handbrake: true })), active: next }
     }),
+  setActive: (id) => set((s) => ({ ...patchActive(s, () => ({ handbrake: true })), active: id })),
+  park: () => set((s) => patchActive(s, () => ({ handbrake: true }))),
   requestUpright: () => set((s) => ({ uprightToken: s.uprightToken + 1 })),
   requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { token: s.teleport.token + 1, x, z, yaw } })),
 }))
@@ -63,9 +70,11 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
 export const vehicleTelemetry = createTelemetry()
 
 inputManager.onAction((action) => {
+  // Vehicle keys only work from the driver's seat.
+  if (!isDriving()) return
   const s = useVehicleStore.getState()
   if (action === 'toggleHandbrake') s.toggleHandbrake()
   else if (action === 'toggleLights') s.toggleLights()
   else if (action === 'switchVehicle') s.switchVehicle()
-  else s.requestUpright()
+  else if (action === 'resetVehicle') s.requestUpright()
 })

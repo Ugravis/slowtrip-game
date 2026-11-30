@@ -52,3 +52,11 @@
 .touch-btn.is-active {
   background: rgb(255 210 80 / 0.55);
 }
+.touch-buttons--grid {
+  display: grid;
+  grid-template-columns: repeat(2, 56px);
+  direction: rtl;
+}
+.touch-btn:disabled {
+  opacity: 0.35;
+}

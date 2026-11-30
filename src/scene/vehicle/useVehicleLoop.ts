@@ -4,6 +4,7 @@ import type { Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import { Parking, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
+import { isDriving } from '@/state/playerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
@@ -76,8 +77,8 @@ export const useVehicleLoop = (
     const isActive = active === id
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
     if (!parking.current.parking.update(!isActive && vehicles[id].handbrake, world.timestep)) return
-    // Driving keys only reach the active vehicle, and only while its camera is on.
-    const axes = isActive && useDebugStore.getState().cameraMode === 'player' ? inputManager.readAxes() : NEUTRAL_AXES
+    // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
+    const axes = isActive && isDriving() ? inputManager.readAxes() : NEUTRAL_AXES
     const toggles = vehicles[id]
     const { handbrake } = toggles
     s.step(
