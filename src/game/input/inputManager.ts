@@ -17,7 +17,17 @@ export interface InputFrame extends InputAxes {
 export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false }
 
 /** One-shot commands, independent of the active camera. */
-export type InputAction = 'toggleHandbrake' | 'toggleLights' | 'resetVehicle' | 'switchVehicle'
+export type InputAction =
+  | 'toggleHandbrake'
+  | 'toggleLights'
+  | 'resetVehicle'
+  | 'switchVehicle'
+  /** Get in the nearest vehicle, or out of the driven one. */
+  | 'interact'
+  /** Fly camera on / off. */
+  | 'toggleFly'
+  /** Vehicle view: chase camera / driver's seat. */
+  | 'toggleView'
 type ActionListener = (action: InputAction) => void
 
 /**

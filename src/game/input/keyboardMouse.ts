@@ -2,6 +2,8 @@ import type { InputAction, InputManager } from './inputManager'
 
 const SOURCE_ID = 'keyboard-mouse'
 const MOUSE_SENSITIVITY = 0.0022
+/** Drag-to-look (vehicle views) turns faster: one drag should swing the camera well around. */
+const DRAG_SENSITIVITY = 0.005
 
 /**
  * Physical key codes (layout independent): KeyW/KeyA/KeyS/KeyD map to
@@ -12,36 +14,48 @@ const BINDINGS = {
   back: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
-  up: ['Space', 'KeyE'],
+  up: ['Space'],
   down: ['KeyC', 'KeyQ'],
   boost: ['ShiftLeft', 'ShiftRight'],
 } as const
 
 type Action = keyof typeof BINDINGS
 
-/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR are the same on AZERTY. */
+/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR / KeyE / KeyF / KeyV are the same on AZERTY. */
 const ACTION_KEYS: Partial<Record<string, InputAction>> = {
   KeyP: 'toggleHandbrake',
   KeyL: 'toggleLights',
   KeyR: 'resetVehicle',
   Tab: 'switchVehicle',
+  KeyE: 'interact',
+  KeyF: 'toggleFly',
+  KeyV: 'toggleView',
 }
+
+/**
+ * How the mouse looks around. lock: a click captures the pointer (first person, fly).
+ * drag: the cursor stays free; holding the left button locks the pointer while it looks around
+ * (no screen edge, the cursor reappears where it was), releasing it frees the cursor (vehicle views).
+ * none: the mouse belongs to someone else (map orbit controls).
+ */
+export type PointerMode = 'lock' | 'drag' | 'none'
 
 const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 /**
- * Binds keyboard and pointer-locked mouse look to the input manager.
- * Clicking `lockTarget` captures the pointer, unless `canLock` says otherwise
- * (e.g. another camera needs the mouse). Returns a cleanup function.
+ * Binds keyboard and mouse look to the input manager. `pointerMode` is read on
+ * every mouse event: a click on `lockTarget` captures the pointer in lock mode,
+ * a left-button drag on it looks around in drag mode. Returns a cleanup function.
  */
 export const attachKeyboardMouse = (
   input: InputManager,
   lockTarget: HTMLElement,
-  canLock: () => boolean = () => true,
+  pointerMode: () => PointerMode = () => 'lock',
 ): (() => void) => {
   const pressed = new Set<string>()
+  let dragging = false
   const held = (action: Action): boolean => BINDINGS[action].some((code) => pressed.has(code))
 
   const publish = (): void => {
@@ -72,12 +86,23 @@ export const attachKeyboardMouse = (
   }
   const onMouseMove = (e: MouseEvent): void => {
     if (document.pointerLockElement !== lockTarget) return
-    input.addLook(-e.movementX * MOUSE_SENSITIVITY, -e.movementY * MOUSE_SENSITIVITY)
+    const k = dragging ? DRAG_SENSITIVITY : MOUSE_SENSITIVITY
+    input.addLook(-e.movementX * k, -e.movementY * k)
   }
   const onClick = (e: MouseEvent): void => {
-    if (e.button === 0 && canLock() && document.pointerLockElement !== lockTarget) {
+    if (e.button === 0 && pointerMode() === 'lock' && document.pointerLockElement !== lockTarget) {
       void lockTarget.requestPointerLock()
     }
+  }
+  const onPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0 || e.pointerType === 'touch' || pointerMode() !== 'drag') return
+    dragging = true
+    Promise.resolve(lockTarget.requestPointerLock()).catch(() => undefined)
+  }
+  const onPointerUp = (): void => {
+    if (!dragging) return
+    dragging = false
+    if (document.pointerLockElement === lockTarget && pointerMode() === 'drag') document.exitPointerLock()
   }
 
   window.addEventListener('keydown', onKeyDown)
@@ -85,6 +110,9 @@ export const attachKeyboardMouse = (
   window.addEventListener('blur', onBlur)
   document.addEventListener('mousemove', onMouseMove)
   lockTarget.addEventListener('click', onClick)
+  lockTarget.addEventListener('pointerdown', onPointerDown)
+  lockTarget.addEventListener('pointerup', onPointerUp)
+  lockTarget.addEventListener('pointercancel', onPointerUp)
 
   return () => {
     window.removeEventListener('keydown', onKeyDown)
@@ -92,6 +120,9 @@ export const attachKeyboardMouse = (
     window.removeEventListener('blur', onBlur)
     document.removeEventListener('mousemove', onMouseMove)
     lockTarget.removeEventListener('click', onClick)
+    lockTarget.removeEventListener('pointerdown', onPointerDown)
+    lockTarget.removeEventListener('pointerup', onPointerUp)
+    lockTarget.removeEventListener('pointercancel', onPointerUp)
     input.clearSource(SOURCE_ID)
   }
 }

@@ -6,9 +6,11 @@ import { sampleHeight } from '@/game/world/terrain'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { ChaseCamera } from '@/scene/player/ChaseCamera'
+import { CockpitCamera } from '@/scene/player/CockpitCamera'
 import { FlyCamera } from '@/scene/player/FlyCamera'
 import { InputBinding } from '@/scene/player/InputBinding'
 import { MapCamera } from '@/scene/player/MapCamera'
+import { Walker } from '@/scene/player/Walker'
 import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
 import { useDebugStore } from '@/state/debugStore'
 import { SpawnMarker } from './SpawnMarker'
@@ -23,7 +25,7 @@ interface ActorsProps {
   size: number
 }
 
-/** Everything that lives on any map: vehicles, input and cameras. */
+/** Everything that lives on any map: vehicles, walker, input and cameras. */
 const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const gt3Ref = useRef<Group>(null)
@@ -44,6 +46,8 @@ const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} />
       <InputBinding />
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
+      <CockpitCamera chassisRefs={chassisRefs} />
+      <Walker chassisRefs={chassisRefs} groundAt={groundAt} />
       <FlyCamera spawn={spawn} />
       {cameraMode === 'map' && <MapCamera size={size} />}
     </>

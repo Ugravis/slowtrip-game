@@ -1,4 +1,5 @@
 import { folder, useControls } from 'leva'
+import { useEffect } from 'react'
 import { useDebugStore, type BiomeView, type CameraMode } from '@/state/debugStore'
 import { segmented } from '../plugins/segmented'
 import { onEdit } from './levaUtils'
@@ -8,7 +9,7 @@ const BIOME_VIEWS: BiomeView[] = ['off', 'gradient', 'solid']
 export const useRenderControls = (): void => {
   const s = useDebugStore.getState()
 
-  useControls('Render', {
+  const [, set] = useControls('Render', () => ({
     camera: segmented({
       selected: s.cameraMode,
       options: ['player', 'fly', 'map'] satisfies CameraMode[],
@@ -48,5 +49,14 @@ export const useRenderControls = (): void => {
       },
       { collapsed: true },
     ),
-  })
+  }))
+
+  // F switches the camera outside the panel: keep the segment in step.
+  useEffect(
+    () =>
+      useDebugStore.subscribe((state, prev) => {
+        if (state.cameraMode !== prev.cameraMode) set({ camera: state.cameraMode })
+      }),
+    [set],
+  )
 }
