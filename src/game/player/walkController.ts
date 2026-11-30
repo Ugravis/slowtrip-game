@@ -30,7 +30,7 @@ export interface WalkSettings {
 }
 
 export const DEFAULT_WALK_SETTINGS: WalkSettings = {
-  walkSpeed: 2.6,
+  walkSpeed: 3.4,
   sprintSpeed: 8,
   responsiveness: 12,
   airControl: 0.15,

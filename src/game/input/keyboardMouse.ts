@@ -35,7 +35,7 @@ const ACTION_KEYS: Partial<Record<string, InputAction>> = {
 /**
  * How the mouse looks around. lock: a click captures the pointer (first person, fly).
  * drag: the cursor stays free; holding the left button locks the pointer while it looks around
- * (no screen edge, the cursor reappears where it was), releasing it frees the cursor (vehicle views).
+ * (no screen edge) and pins a stand-in arrow where the cursor was, releasing it frees the cursor (vehicle views).
  * none: the mouse belongs to someone else (map orbit controls).
  */
 export type PointerMode = 'lock' | 'drag' | 'none'
@@ -43,6 +43,35 @@ export type PointerMode = 'lock' | 'drag' | 'none'
 const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+/** Default arrow cursor, tip at (1, 1): the locked pointer is hidden by the browser. */
+const ARROW_SVG =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='21' viewBox='0 0 14 21'%3E%3Cpath d='M1 1v16l4-4 3 7 2.5-1-3-7H13z' fill='%23000' stroke='%23fff' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E"
+
+/** Fixed arrow shown in place of the real cursor while a drag holds the pointer lock. */
+const createStandInCursor = (): { show: (x: number, y: number) => void; hide: () => void; dispose: () => void } => {
+  const el = document.createElement('div')
+  Object.assign(el.style, {
+    position: 'fixed',
+    width: '14px',
+    height: '21px',
+    margin: '-1px 0 0 -1px',
+    background: `url("${ARROW_SVG}") no-repeat`,
+    pointerEvents: 'none',
+    zIndex: '2147483647',
+    display: 'none',
+  })
+  document.body.appendChild(el)
+  return {
+    show: (x, y) => {
+      el.style.left = `${x}px`
+      el.style.top = `${y}px`
+      el.style.display = 'block'
+    },
+    hide: () => void (el.style.display = 'none'),
+    dispose: () => el.remove(),
+  }
+}
 
 /**
  * Binds keyboard and mouse look to the input manager. `pointerMode` is read on
@@ -56,6 +85,7 @@ export const attachKeyboardMouse = (
 ): (() => void) => {
   const pressed = new Set<string>()
   let dragging = false
+  const standIn = createStandInCursor()
   const held = (action: Action): boolean => BINDINGS[action].some((code) => pressed.has(code))
 
   const publish = (): void => {
@@ -97,12 +127,18 @@ export const attachKeyboardMouse = (
   const onPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0 || e.pointerType === 'touch' || pointerMode() !== 'drag') return
     dragging = true
-    Promise.resolve(lockTarget.requestPointerLock()).catch(() => undefined)
+    standIn.show(e.clientX, e.clientY)
+    Promise.resolve(lockTarget.requestPointerLock()).catch(() => standIn.hide())
   }
   const onPointerUp = (): void => {
     if (!dragging) return
     dragging = false
+    standIn.hide()
     if (document.pointerLockElement === lockTarget && pointerMode() === 'drag') document.exitPointerLock()
+  }
+  // Esc ends the lock mid-drag: the real cursor is back.
+  const onLockChange = (): void => {
+    if (document.pointerLockElement !== lockTarget) standIn.hide()
   }
 
   window.addEventListener('keydown', onKeyDown)
@@ -111,6 +147,7 @@ export const attachKeyboardMouse = (
   document.addEventListener('mousemove', onMouseMove)
   lockTarget.addEventListener('click', onClick)
   lockTarget.addEventListener('pointerdown', onPointerDown)
+  document.addEventListener('pointerlockchange', onLockChange)
   lockTarget.addEventListener('pointerup', onPointerUp)
   lockTarget.addEventListener('pointercancel', onPointerUp)
 
@@ -121,6 +158,8 @@ export const attachKeyboardMouse = (
     document.removeEventListener('mousemove', onMouseMove)
     lockTarget.removeEventListener('click', onClick)
     lockTarget.removeEventListener('pointerdown', onPointerDown)
+    document.removeEventListener('pointerlockchange', onLockChange)
+    standIn.dispose()
     lockTarget.removeEventListener('pointerup', onPointerUp)
     lockTarget.removeEventListener('pointercancel', onPointerUp)
     input.clearSource(SOURCE_ID)
