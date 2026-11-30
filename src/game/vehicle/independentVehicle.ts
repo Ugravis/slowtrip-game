@@ -3,6 +3,7 @@ import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
+import { Steering } from './steering'
 import { springAccel, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
@@ -61,6 +62,7 @@ export class IndependentVehicle implements VehicleSim {
   private readonly hold: StandstillHold
   private steer = 0
   readonly drivetrain: Drivetrain
+  readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
 
   constructor(
@@ -83,6 +85,7 @@ export class IndependentVehicle implements VehicleSim {
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length)
+    this.steering = new Steering(this.spec, this.wheels)
   }
 
   applyTuning(): void {
@@ -102,6 +105,7 @@ export class IndependentVehicle implements VehicleSim {
     this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
+    this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
     this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
     const cp = chassis.translation()
     const cq = chassis.rotation()
@@ -120,7 +124,7 @@ export class IndependentVehicle implements VehicleSim {
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
       const s = wheelStates[i]!
-      s.steer = w.steer * cmd.steer
+      s.steer = this.steering.angles[i]!
       const mount = toWorld(cp, cq, w.mount)
       // Starts one radius above the mount: an edge taller than full bump is still found, never inside the tire.
       const sweep = this.probe.cast(add(mount, scale(up, r)), down, longest + r, cq, s.steer, chassis)
@@ -266,6 +270,7 @@ export class IndependentVehicle implements VehicleSim {
     this.chassis.setAngvel(ZERO, true)
     this.prevLength.fill(null)
     this.steer = 0
+    this.steering.reset()
     this.hold.reset()
   }
 

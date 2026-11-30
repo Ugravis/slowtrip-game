@@ -74,7 +74,7 @@ export const useVehicleLoop = (
     const toggles = vehicles[id]
     const { handbrake } = toggles
     s.step(
-      { throttle: axes.forward, steer: axes.strafe, handbrake, drivetrain: toggles, tirePressure: toggles.tirePressure },
+      { throttle: axes.forward, steer: axes.strafe, handbrake, drivetrain: toggles, tirePressure: toggles.tirePressure, rearSteer: toggles.rearSteer },
       useDebugStore.getState().vehicle[id],
       world.timestep,
     )

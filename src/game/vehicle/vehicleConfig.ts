@@ -16,6 +16,11 @@ interface VehicleSpecBase {
   wheelBase: number
   /** Axles from front to back: position along the chassis and role. */
   axles: AxleLayout[]
+  /**
+   * Turning-center line (chassis Z) with rear steering engaged; omitted, the
+   * vehicle has none. Axles behind it flagged `rearSteer` counter-steer.
+   */
+  rearSteerCenter?: number
   /** Distance between left and right wheel centers, in meters. */
   track: number
   wheelRadius: number
@@ -56,10 +61,15 @@ export type VehicleSpec = IndependentSpec | SolidAxleSpec
 export interface AxleLayout {
   /** Axle position along the chassis (chassis Z, forward is -Z). */
   z: number
-  /** Share of the steering angle this axle takes: 0 fixed, 1 full (a second steered axle takes less). */
+  /**
+   * Steered by the wheel when > 0, 0 fixed. The angle itself follows the
+   * Ackermann geometry (see `Steering`): a second steered axle turns less.
+   */
   steer: number
   /** Driven in 2WD; with all-wheel drive engaged every axle is. */
   driven: boolean
+  /** Counter-steers when the driver engages rear steering (needs the spec's `rearSteerCenter`). */
+  rearSteer?: boolean
 }
 
 export interface BodyVolume {
@@ -122,7 +132,7 @@ export interface VehicleTuning {
   handbrake: number
   /** Light drag applied when coasting (engine braking). */
   coastBrake: number
-  /** Max front-wheel angle at standstill, in radians. */
+  /** Max lead-axle angle at standstill, in radians (centerline: the inner wheel turns a little more). */
   maxSteer: number
   /** Max angle multiplier at full speed. */
   highSpeedSteer: number
@@ -298,15 +308,18 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       ],
       // Front axle to the middle axle of the rear group.
       wheelBase: 6.5,
-      // Two steered axles up front (the second turns less, as on real multi-axle steering), three
-      // behind: the rear three driven, all ten with all-wheel drive.
+      // Two steered axles up front (the second turns less, from the Ackermann geometry), three
+      // behind: the rear three driven, all ten with all-wheel drive. With rear steering engaged
+      // the three rear axles counter-steer, the rearmost the most.
       axles: [
         { z: -4.0, steer: 1, driven: false },
-        { z: -2.4, steer: 0.6, driven: false },
-        { z: 0.9, steer: 0, driven: true },
-        { z: 2.5, steer: 0, driven: true },
-        { z: 4.1, steer: 0, driven: true },
+        { z: -2.4, steer: 1, driven: false },
+        { z: 0.9, steer: 0, driven: true, rearSteer: true },
+        { z: 2.5, steer: 0, driven: true, rearSteer: true },
+        { z: 4.1, steer: 0, driven: true, rearSteer: true },
       ],
+      // Just ahead of the first rear axle: about 30 % tighter turns, the rearmost axle near 23°.
+      rearSteerCenter: 0.5,
       track: 2.25,
       wheelRadius: 0.68,
       wheelWidth: 0.5,
