@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { loadMap, saveMap, type MapId } from './mapStorage'
+import { DEFAULT_MAP, type MapId } from './mapStorage'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
 import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
@@ -53,7 +53,7 @@ interface DebugState {
 }
 
 export const useDebugStore = create<DebugState>()((set) => ({
-  map: loadMap(),
+  map: DEFAULT_MAP,
   terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: loadSeed() },
   fly: DEFAULT_FLY_SETTINGS,
   vehicle: Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].tuning])) as Record<VehicleId, VehicleTuning>,
@@ -79,5 +79,4 @@ export const useDebugStore = create<DebugState>()((set) => ({
 
 useDebugStore.subscribe((state, prev) => {
   if (state.terrain.seed !== prev.terrain.seed) saveSeed(state.terrain.seed)
-  if (state.map !== prev.map) saveMap(state.map)
 })
