@@ -1,6 +1,7 @@
 import type { RigidBody } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import type { DriveInput } from './driveLogic'
+import type { Drivetrain } from './drivetrain'
 import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
 
 export interface WheelState {
@@ -25,6 +26,8 @@ export interface VehicleSim {
   readonly wheelStates: WheelState[]
   /** Left-minus-right wheel height angle per axle (front to back), in radians: positive left side up. */
   readonly articulation: number[]
+  /** Driven wheels, gearbox range and diff lock as of the last step. */
+  readonly drivetrain: Drivetrain
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
   applyTuning(tuning: VehicleTuning): void

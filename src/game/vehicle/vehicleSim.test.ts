@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { DriveInput } from './driveLogic'
+import { DEFAULT_DRIVETRAIN, forwardGrade } from './drivetrain'
 import {
   G,
   IDLE,
@@ -106,6 +107,39 @@ describe('SolidAxleVehicle', () => {
     run(world, sim, 3, parked)
     const p1 = sim.chassis.translation()
     expect(Math.hypot(p1.x - p0.x, p1.z - p0.z)).toBeLessThan(0.05)
+  })
+})
+
+describe('drivetrain', () => {
+  const go = (drivetrain: Partial<typeof DEFAULT_DRIVETRAIN>): DriveInput => ({
+    throttle: 1,
+    steer: 0,
+    handbrake: false,
+    drivetrain: { ...DEFAULT_DRIVETRAIN, ...drivetrain },
+  })
+
+  it('2WD drives the rear only; all-wheel drive reaches the front', () => {
+    const world = createWorld()
+    const sim = createSolid(world)
+    run(world, sim, 2)
+    run(world, sim, 0.5, go({}))
+    expect(sim.drivetrain.force.slice(0, 2)).toEqual([0, 0])
+    expect(sim.drivetrain.force[2]).toBeGreaterThan(0)
+    run(world, sim, 0.5, go({ allWheelDrive: true }))
+    expect(sim.drivetrain.force[0]).toBeGreaterThan(0)
+    expect(sim.drivetrain.driven).toEqual([true, true, true, true])
+  })
+
+  it('auto gearbox engages low range crawling up a 20° slope, manual follows the driver', () => {
+    const world = createWorld((20 * Math.PI) / 180)
+    const sim = createSolid(world, 1.0)
+    run(world, sim, 2, { throttle: 0, steer: 0, handbrake: true })
+    const uphill = forwardGrade(sim.chassis.rotation()) > 0 ? 1 : -1
+    // The gearbox waits for the slope to settle and the shift delay.
+    run(world, sim, 1.5, { ...go({ allWheelDrive: true }), throttle: uphill })
+    expect(sim.drivetrain.lowRange).toBe(true)
+    run(world, sim, 0.2, { ...go({ allWheelDrive: true, autoGearbox: false }), throttle: uphill })
+    expect(sim.drivetrain.lowRange).toBe(false)
   })
 })
 

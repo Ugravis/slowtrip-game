@@ -36,6 +36,8 @@ export interface VehicleTelemetry {
   wheels: WheelTelemetry[]
   /** Throttle pressed while the parking brake holds the vehicle. */
   blockedByHandbrake: boolean
+  /** Low range in use, whoever chose it (driver or auto gearbox). */
+  lowRange: boolean
 }
 
 export const createTelemetry = (): VehicleTelemetry => ({
@@ -49,6 +51,7 @@ export const createTelemetry = (): VehicleTelemetry => ({
   axleCount: 2,
   wheels: Array.from({ length: MAX_AXLES * 2 }, () => ({ load: 0, loadRatio: 0, travel: 0.5, inContact: false, steer: 0 })),
   blockedByHandbrake: false,
+  lowRange: false,
 })
 
 export const writeTelemetry = (
@@ -71,6 +74,7 @@ export const writeTelemetry = (
   t.axleCount = sim.articulation.length
   sim.articulation.forEach((a, i) => (t.articulation[i] = a))
   t.blockedByHandbrake = blockedByHandbrake
+  t.lowRange = sim.drivetrain.lowRange
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]
     if (!w) return

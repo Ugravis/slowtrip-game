@@ -14,6 +14,7 @@ export {
   type WheelSpec,
 } from './vehicleConfig'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
+export { DEFAULT_DRIVETRAIN, Drivetrain, distributeDrive, isAxleDriven, type DrivetrainState } from './drivetrain'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
 export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'

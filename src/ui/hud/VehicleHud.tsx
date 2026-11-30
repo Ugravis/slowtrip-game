@@ -14,6 +14,9 @@ export const VehicleHud = () => {
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
+  const allWheelDrive = useVehicleStore((s) => s.vehicles[s.active].allWheelDrive)
+  const diffLock = useVehicleStore((s) => s.vehicles[s.active].diffLock)
+  const lowRef = useRef<HTMLSpanElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
 
@@ -21,6 +24,7 @@ export const VehicleHud = () => {
     const id = window.setInterval(() => {
       if (speedRef.current) speedRef.current.textContent = String(Math.round(Math.abs(vehicleTelemetry.speed) * MS_TO_KMH))
       hudRef.current?.classList.toggle('is-blocked', vehicleTelemetry.blockedByHandbrake)
+      lowRef.current?.classList.toggle('is-on', vehicleTelemetry.lowRange)
     }, POLL_MS)
     return () => window.clearInterval(id)
   }, [])
@@ -36,6 +40,15 @@ export const VehicleHud = () => {
       </span>
       <span className={`vehicle-hud__tag vehicle-hud__brake ${handbrake ? 'is-on' : ''}`}>P</span>
       <span className={`vehicle-hud__tag vehicle-hud__lights ${lights ? 'is-on' : ''}`}>L</span>
+      <span className={`vehicle-hud__tag vehicle-hud__tag--wide vehicle-hud__drive ${allWheelDrive ? 'is-on' : ''}`} title="All-wheel drive">
+        AWD
+      </span>
+      <span className={`vehicle-hud__tag vehicle-hud__drive ${diffLock ? 'is-on' : ''}`} title="Diff lock">
+        DL
+      </span>
+      <span ref={lowRef} className="vehicle-hud__tag vehicle-hud__drive" title="Low range">
+        LO
+      </span>
     </div>
   )
 }

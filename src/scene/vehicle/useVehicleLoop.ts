@@ -71,8 +71,13 @@ export const useVehicleLoop = (
     const isActive = active === id
     // Driving keys only reach the active vehicle, and only while its camera is on.
     const axes = isActive && useDebugStore.getState().cameraMode === 'player' ? inputManager.readAxes() : NEUTRAL_AXES
-    const { handbrake } = vehicles[id]
-    s.step({ throttle: axes.forward, steer: axes.strafe, handbrake }, useDebugStore.getState().vehicle[id], world.timestep)
+    const toggles = vehicles[id]
+    const { handbrake } = toggles
+    s.step(
+      { throttle: axes.forward, steer: axes.strafe, handbrake, drivetrain: toggles },
+      useDebugStore.getState().vehicle[id],
+      world.timestep,
+    )
     if (isActive) writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE)
   })
 

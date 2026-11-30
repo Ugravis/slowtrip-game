@@ -2,6 +2,7 @@ import type { RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
+import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
 import { springAccel, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
@@ -58,6 +59,7 @@ export class IndependentVehicle implements VehicleSim {
   private readonly spin: number[]
   private readonly hold: StandstillHold
   private steer = 0
+  readonly drivetrain: Drivetrain
 
   constructor(
     world: World,
@@ -78,6 +80,7 @@ export class IndependentVehicle implements VehicleSim {
     this.supports = this.wheels.map(() => null)
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
+    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length)
   }
 
   applyTuning(): void {
@@ -90,7 +93,12 @@ export class IndependentVehicle implements VehicleSim {
 
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
     const { spec, chassis, wheels, wheelStates, hits } = this
-    const cmd = computeDrive(input, this.forwardSpeed(), this.steer, tuning, dt)
+    const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
+    const speed = this.forwardSpeed()
+    this.drivetrain.update(drive, input.throttle, speed, forwardGrade(chassis.rotation()), dt)
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.lowRange)
+    this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
+    const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
     const cp = chassis.translation()
@@ -182,11 +190,9 @@ export class IndependentVehicle implements VehicleSim {
     // Grip once every wheel carries its load: it then cancels all the sliding the supports caused,
     // instead of leaving the later wheels' share to creep on.
     for (let i = 0; i < wheels.length; i++) {
-      const w = wheels[i]!
       const s = wheelStates[i]!
       const support = this.supports[i]
       if (!hits[i] || !support) continue
-      const driving = w.driven && cmd.engineForce !== 0
       const vLong = applyGrip(
         chassis,
         {
@@ -195,8 +201,8 @@ export class IndependentVehicle implements VehicleSim {
           carrier: cq,
           steer: s.steer,
           load: support.load,
-          driveForce: driving ? cmd.engineForce : 0,
-          brake: driving ? 0 : cmd.brake,
+          driveForce: wheelForce[i]!,
+          brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
           hold: this.hold.target(i, support.point),
         },
         massShare,

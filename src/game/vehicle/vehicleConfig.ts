@@ -58,6 +58,7 @@ export interface AxleLayout {
   z: number
   /** Share of the steering angle this axle takes: 0 fixed, 1 full (a second steered axle takes less). */
   steer: number
+  /** Driven in 2WD; with all-wheel drive engaged every axle is. */
   driven: boolean
 }
 
@@ -77,6 +78,7 @@ export interface WheelSpec {
   side: -1 | 1
   /** Share of the steering angle, 0 = not steered. */
   steer: number
+  /** Driven in 2WD (see `AxleLayout.driven`). */
   driven: boolean
   /** Axle index, from 0 at the front. */
   axle: number
@@ -107,12 +109,14 @@ export interface VehicleTuning {
   frictionSlip: number
   /** Lateral grip multiplier. */
   sideFriction: number
-  /** Engine force per driven wheel, in newtons. */
+  /** Engine force per wheel with every wheel driven, in newtons: the total is this × wheel count. */
   engineForce: number
   /** Speed where the engine force fades out, in m/s. */
   maxSpeed: number
   /** Reverse force relative to engineForce. */
   reverseRatio: number
+  /** Low range reduction: force × ratio, top speed ÷ ratio. */
+  lowRangeRatio: number
   /** Brake impulse caps per wheel and per physics step. */
   brake: number
   handbrake: number
@@ -137,7 +141,7 @@ const SHARED_BODY = {
     { halfExtents: { x: 0.89, y: 0.35, z: 0.875 }, center: { x: 0, y: 1.05, z: 0.05 } },
   ],
   wheelBase: 2.9,
-  // Rear-wheel drive for now.
+  // Rear-wheel drive; the front axle joins with all-wheel drive.
   axles: [
     { z: -1.45, steer: 1, driven: false },
     { z: 1.45, steer: 0, driven: true },
@@ -150,9 +154,11 @@ const SHARED_BODY = {
 const SHARED_DRIVE = {
   frictionSlip: 1.3,
   sideFriction: 1,
-  engineForce: 3200,
+  // 6400 N in all: 3200 per rear wheel in 2WD.
+  engineForce: 1600,
   maxSpeed: 22,
   reverseRatio: 0.6,
+  lowRangeRatio: 2.6,
   brake: 60,
   handbrake: 140,
   coastBrake: 4,
@@ -236,9 +242,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       ],
       // Front axle to the middle of the rear tandem.
       wheelBase: 4.1,
-      // Steered front axle, tandem rear bogie; all six wheels driven.
+      // Steered front axle, tandem rear bogie: 6x4, all six wheels with all-wheel drive.
       axles: [
-        { z: -2.1, steer: 1, driven: true },
+        { z: -2.1, steer: 1, driven: false },
         { z: 1.3, steer: 0, driven: true },
         { z: 2.7, steer: 0, driven: true },
       ],
@@ -266,7 +272,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       maxTravel: 0.3,
       antiRoll: 25,
       rollCenter: 0.55,
-      // Per wheel, six of them, for about 7.3 t.
+      // Per wheel with all six driven (four share it in 6x4), for about 7.3 t.
       engineForce: 3200,
       maxSpeed: 18,
       brake: 180,
@@ -293,10 +299,10 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Front axle to the middle axle of the rear group.
       wheelBase: 6.5,
       // Two steered axles up front (the second turns less, as on real multi-axle steering), three
-      // behind; all ten wheels driven.
+      // behind: the rear three driven, all ten with all-wheel drive.
       axles: [
-        { z: -4.0, steer: 1, driven: true },
-        { z: -2.4, steer: 0.6, driven: true },
+        { z: -4.0, steer: 1, driven: false },
+        { z: -2.4, steer: 0.6, driven: false },
         { z: 0.9, steer: 0, driven: true },
         { z: 2.5, steer: 0, driven: true },
         { z: 4.1, steer: 0, driven: true },
@@ -324,7 +330,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       maxTravel: 0.32,
       antiRoll: 25,
       rollCenter: 0.65,
-      // Per wheel, ten of them, for about 21.5 t.
+      // Per wheel with all ten driven (six share it in 2WD), for about 21.5 t.
       engineForce: 3900,
       maxSpeed: 16,
       brake: 530,

@@ -52,6 +52,18 @@
   border-color: #e8c040;
   color: #222;
 }
+/* Drivetrain tags: the driveline's driven color. */
+.vehicle-hud__tag--wide {
+  width: 34px;
+}
+.vehicle-hud__drive {
+  font-size: 10px;
+}
+.vehicle-hud__drive.is-on {
+  background: #2a6fdb;
+  border-color: #2a6fdb;
+  color: #fff;
+}
 /* Throttle pressed against the parking brake. */
 .vehicle-hud.is-blocked .vehicle-hud__brake {
   animation: vehicle-hud-blink 0.5s steps(2) infinite;

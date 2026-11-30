@@ -1,6 +1,7 @@
 import { blockHeightAt } from './blocks'
 import { laneChange, skidPad, straight } from './courseStations'
 import { forestTrail, rockGarden } from './natureStations'
+import { hardGround } from './hardGround'
 import { roughGround } from './roughGround'
 import type { StationOut } from './stationKit'
 import { continuousRamp, crossAxle, ditches, jumps, sideSlope, speedHumps, steppedRamp, steps, washboard } from './stations'
@@ -31,6 +32,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     speedHumps(60),
     jumps(75),
     roughGround(90),
+    hardGround(105),
     skidPad(110),
     straight(270, -340, 340),
   ]
