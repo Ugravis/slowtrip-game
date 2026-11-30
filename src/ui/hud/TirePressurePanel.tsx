@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useT, type MessageKey } from '@/i18n'
 import { MAX_PRESSURE, MIN_PRESSURE, NOMINAL_PRESSURE, PRESSURE_PRESETS, ROAD_ROLLING, tireEffect } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
@@ -7,6 +8,15 @@ const STEP = 0.05
 /** Readout tolerance: the tires count as at target within it. */
 const SETTLED = 0.01
 const ROAD = tireEffect(NOMINAL_PRESSURE)
+
+/** Preset label (game data, English) to its message keys. */
+const PRESET_KEYS: Record<string, { label: MessageKey; hint: MessageKey }> = {
+  Road: { label: 'tires.preset.road', hint: 'tires.preset.roadHint' },
+  Gravel: { label: 'tires.preset.gravel', hint: 'tires.preset.gravelHint' },
+  Mud: { label: 'tires.preset.mud', hint: 'tires.preset.mudHint' },
+  Rock: { label: 'tires.preset.rock', hint: 'tires.preset.rockHint' },
+  Sand: { label: 'tires.preset.sand', hint: 'tires.preset.sandHint' },
+}
 
 const percentOf = (bar: number): number => ((bar - MIN_PRESSURE) / (MAX_PRESSURE - MIN_PRESSURE)) * 100
 
@@ -18,6 +28,7 @@ const release = (e: { currentTarget: HTMLElement }) => e.currentTarget.blur()
  * pressure, and its grip and rolling drag next to road pressure, are polled from the physics.
  */
 export const TirePressurePanel = () => {
+  const t = useT()
   const target = useVehicleStore((s) => s.vehicles[s.active].tirePressure)
   const setTirePressure = useVehicleStore((s) => s.setTirePressure)
   const actualRef = useRef<HTMLSpanElement>(null)
@@ -31,7 +42,7 @@ export const TirePressurePanel = () => {
     if (actualRef.current) actualRef.current.textContent = p.toFixed(2)
     if (stateRef.current) {
       const gap = target - p
-      stateRef.current.textContent = Math.abs(gap) < SETTLED ? '' : gap > 0 ? 'inflating' : 'deflating'
+      stateRef.current.textContent = Math.abs(gap) < SETTLED ? '' : gap > 0 ? t('tires.inflating') : t('tires.deflating')
     }
     const grip = Math.round((fx.grip / ROAD.grip - 1) * 100)
     if (gripRef.current) gripRef.current.textContent = `${grip >= 0 ? '+' : ''}${grip}%`
@@ -39,7 +50,7 @@ export const TirePressurePanel = () => {
   }, true)
 
   return (
-    <HudPanel title="Tire pressure" className="tires">
+    <HudPanel title={t('tires.title')} className="tires">
       <div className="tires__readout">
         <span>
           <span ref={actualRef} className="tires__value">
@@ -56,7 +67,7 @@ export const TirePressurePanel = () => {
           max={MAX_PRESSURE}
           step={STEP}
           value={target}
-          aria-label="Target tire pressure (bar)"
+          aria-label={t('tires.aria')}
           onChange={(e) => setTirePressure(Number(e.currentTarget.value))}
           onPointerUp={release}
         />
@@ -71,22 +82,22 @@ export const TirePressurePanel = () => {
           <button
             key={p.label}
             className={`tires__preset ${Math.abs(target - p.pressure) < STEP / 2 ? 'is-on' : ''}`}
-            title={`${p.hint} (${p.pressure.toFixed(1)} bar)`}
+            title={`${PRESET_KEYS[p.label] ? t(PRESET_KEYS[p.label]!.hint) : p.hint} (${p.pressure.toFixed(1)} bar)`}
             onClick={(e) => {
               setTirePressure(p.pressure)
               release(e)
             }}
           >
-            {p.label}
+            {PRESET_KEYS[p.label] ? t(PRESET_KEYS[p.label]!.label) : p.label}
           </button>
         ))}
       </div>
-      <div className="tires__effects" title="Compared with road pressure">
+      <div className="tires__effects" title={t('tires.compare')}>
         <span>
-          Grip <span ref={gripRef}>+0%</span>
+          {t('tires.grip')} <span ref={gripRef}>+0%</span>
         </span>
         <span>
-          Drag <span ref={dragRef}>×1.0</span>
+          {t('tires.drag')} <span ref={dragRef}>×1.0</span>
         </span>
       </div>
     </HudPanel>

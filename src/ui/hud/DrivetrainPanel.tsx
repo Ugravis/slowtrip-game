@@ -1,21 +1,17 @@
 import { useRef } from 'react'
+import { useT, type MessageKey } from '@/i18n'
 import { REAR_STEER_LOCK_SPEED, VEHICLES, type DrivetrainState } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
 
 type Key = Exclude<keyof DrivetrainState, 'lowRange'>
 
-const OPTIONS: { key: Key; label: string; hint: string; missing: string }[] = [
-  { key: 'allWheelDrive', label: 'All-wheel drive', hint: 'Off: only the main driven axles are', missing: 'No all-wheel drive on this vehicle' },
-  {
-    key: 'diffLock',
-    label: 'Diff lock',
-    hint: 'Both wheels of an axle turn together: a lifted wheel no longer steals the torque',
-    missing: 'Open differentials only on this vehicle',
-  },
+const OPTIONS: { key: Key; label: MessageKey; hint: MessageKey; missing: MessageKey }[] = [
+  { key: 'allWheelDrive', label: 'hud.allWheelDrive', hint: 'drivetrain.awdHint', missing: 'drivetrain.awdMissing' },
+  { key: 'diffLock', label: 'hud.diffLock', hint: 'drivetrain.diffLockHint', missing: 'drivetrain.diffLockMissing' },
 ]
 
-const REAR_STEER_HINT = `Rear axles counter-steer for tighter turns; locked above ${Math.round(REAR_STEER_LOCK_SPEED * 3.6)} km/h`
+const REAR_STEER_LOCK_KMH = Math.round(REAR_STEER_LOCK_SPEED * 3.6)
 
 /**
  * Drivetrain settings of the active vehicle (low range lives in the Gearbox panel), greyed out
@@ -23,6 +19,7 @@ const REAR_STEER_HINT = `Rear axles counter-steer for tighter turns; locked abov
  * Rear steering shows only on vehicles that have it, tagged while the speed lock holds it centered.
  */
 export const DrivetrainPanel = () => {
+  const t = useT()
   const toggles = useVehicleStore((s) => s.vehicles[s.active])
   const setDrivetrain = useVehicleStore((s) => s.setDrivetrain)
   const setRearSteer = useVehicleStore((s) => s.setRearSteer)
@@ -35,9 +32,9 @@ export const DrivetrainPanel = () => {
   }, hasRearSteer && toggles.rearSteer)
 
   return (
-    <HudPanel title="Drivetrain" className="drivetrain">
+    <HudPanel title={t('drivetrain.title')} className="drivetrain">
       {OPTIONS.map(({ key, label, hint, missing }) => (
-        <label key={key} className={`drivetrain__option ${driveline[key] ? '' : 'is-auto'}`} title={driveline[key] ? hint : missing}>
+        <label key={key} className={`drivetrain__option ${driveline[key] ? '' : 'is-auto'}`} title={t(driveline[key] ? hint : missing)}>
           <input
             type="checkbox"
             checked={driveline[key] && toggles[key]}
@@ -48,11 +45,11 @@ export const DrivetrainPanel = () => {
               e.currentTarget.blur()
             }}
           />
-          {label}
+          {t(label)}
         </label>
       ))}
       {hasRearSteer && (
-        <label className="drivetrain__option" title={REAR_STEER_HINT}>
+        <label className="drivetrain__option" title={t('drivetrain.rearSteerHint', { speed: REAR_STEER_LOCK_KMH })}>
           <input
             type="checkbox"
             checked={toggles.rearSteer}
@@ -61,10 +58,10 @@ export const DrivetrainPanel = () => {
               e.currentTarget.blur()
             }}
           />
-          Rear steering
+          {t('drivetrain.rearSteer')}
           {toggles.rearSteer && (
             <span ref={lockRef} className="drivetrain__auto" hidden>
-              locked
+              {t('drivetrain.locked')}
             </span>
           )}
         </label>

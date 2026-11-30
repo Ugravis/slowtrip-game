@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { useT, type MessageKey } from '@/i18n'
 import { VEHICLES, loadColor, rgbToCss, type AxleLayout } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
@@ -74,11 +75,11 @@ const axleLabels = (axles: AxleLayout[]): string[] => {
 const signed = (n: number): string => `${Math.round(n) >= 0 ? '+' : '−'}${Math.abs(Math.round(n))}°`
 
 /** Legend of the tire colors: short label, hint, load ratio, in contact. */
-const LOAD_SCALE: [string, string, number, boolean][] = [
-  ['light', 'Lighter than its static share', 0.3, true],
-  ['ok', 'About its static share', 1, true],
-  ['high', 'Twice its static share or more', 2, true],
-  ['air', 'Not touching the ground', 0, false],
+const LOAD_SCALE: [MessageKey, MessageKey, number, boolean][] = [
+  ['wheels.legend.light', 'wheels.legend.lightHint', 0.3, true],
+  ['wheels.legend.ok', 'wheels.legend.okHint', 1, true],
+  ['wheels.legend.high', 'wheels.legend.highHint', 2, true],
+  ['wheels.legend.air', 'wheels.legend.airHint', 0, false],
 ]
 
 /**
@@ -87,6 +88,7 @@ const LOAD_SCALE: [string, string, number, boolean][] = [
  * per axle, its tilt against the chassis. Front and rear axle groups are set apart.
  */
 export const WheelsPanel = ({ touch }: { touch: boolean }) => {
+  const t = useT()
   const tires = useRef<(SVGRectElement | null)[]>([])
   const loads = useRef<(SVGTextElement | null)[]>([])
   const angles = useRef<(SVGTextElement | null)[]>([])
@@ -99,8 +101,8 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
   )
 
   usePolling(() => {
-    const t = vehicleTelemetry
-    t.wheels.slice(0, t.axleCount * 2).forEach((w, i) => {
+    const tele = vehicleTelemetry
+    tele.wheels.slice(0, tele.axleCount * 2).forEach((w, i) => {
       const c = wheels[i]
       if (!c) return
       const tire = tires.current[i]
@@ -109,7 +111,7 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
         tire.setAttribute('transform', `rotate(${(w.steer * RAD_TO_DEG).toFixed(1)} ${c.x} ${c.y})`)
       }
       const load = loads.current[i]
-      if (load) load.textContent = w.inContact ? `${(w.load / 1000).toFixed(1)} kN` : 'in air'
+      if (load) load.textContent = w.inContact ? `${(w.load / 1000).toFixed(1)} kN` : t('wheels.inAir')
       const angle = angles.current[i]
       if (angle) angle.textContent = signed(w.steer * RAD_TO_DEG)
       const bar = travels.current[i]
@@ -120,28 +122,28 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
         bar.setAttribute('class', w.travel > 0.95 || w.travel < 0.05 ? 'wheels__travel is-limit' : 'wheels__travel')
       }
     })
-    t.articulation.slice(0, t.axleCount).forEach((a, i) => {
+    tele.articulation.slice(0, tele.axleCount).forEach((a, i) => {
       const el = tilts.current[i]
       if (el) el.textContent = signed(a * RAD_TO_DEG)
     })
   }, true)
 
   return (
-    <HudPanel title="Wheels" className="wheels" startCollapsed={touch}>
+    <HudPanel title={t('wheels.title')} className="wheels" startCollapsed={touch}>
       <svg
         className="wheels__top"
         viewBox={`0 0 ${VIEW_W} ${height}`}
         role="img"
-        aria-label="Tire vertical loads, steering angles, suspension travel and axle tilt"
+        aria-label={t('wheels.aria')}
       >
         {/* Column headers, colored like the values under them. */}
         {wheels.slice(0, 2).map((c) => (
           <text key={c.anchor} x={c.textX} y="9" textAnchor={c.anchor} className="wheels__head">
-            load <tspan className="wheels__head-steer">steer</tspan>
+            {t('wheels.head.load')} <tspan className="wheels__head-steer">{t('wheels.head.steer')}</tspan>
           </text>
         ))}
         <text x={CENTER_X} y="9" textAnchor="middle" className="wheels__head">
-          FRONT
+          {t('wheels.front')}
         </text>
         <rect
           x={CENTER_X - FRAME_HALF}
@@ -158,7 +160,7 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
           <g key={y}>
             <line x1={CENTER_X - TIRE_DX} y1={y} x2={CENTER_X + TIRE_DX} y2={y} className="wheels__axle" />
             <text x={CENTER_X} y={y - 3} textAnchor="middle" className="wheels__axle-name">
-              {labels[a]}
+              {(labels[a]![0] === 'F' ? t('wheels.axle.front') : t('wheels.axle.rear')) + labels[a]!.slice(1)}
             </text>
             <text
               ref={(e) => void (tilts.current[a] = e)}
@@ -204,20 +206,20 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
         ))}
       </svg>
       <div className="wheels__legend">
-        <span>Tire load</span>
+        <span>{t('wheels.legend.title')}</span>
         {LOAD_SCALE.map(([name, hint, ratio, contact]) => (
-          <span key={name} className="wheels__swatch" title={hint}>
+          <span key={name} className="wheels__swatch" title={t(hint)}>
             <i style={{ background: rgbToCss(loadColor(ratio, contact)) }} />
-            {name}
+            {t(name)}
           </span>
         ))}
       </div>
       <div className="wheels__legend">
         <span>
-          <i className="wheels__key wheels__key--travel" /> travel
+          <i className="wheels__key wheels__key--travel" /> {t('wheels.legend.travel')}
         </span>
         <span>
-          <b className="wheels__tilt-key">±°</b> axle tilt, + left up
+          <b className="wheels__tilt-key">±°</b> {t('wheels.legend.tilt')}
         </span>
       </div>
     </HudPanel>

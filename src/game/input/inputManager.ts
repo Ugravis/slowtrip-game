@@ -22,6 +22,8 @@ export type InputAction =
   | 'toggleLights'
   | 'resetVehicle'
   | 'switchVehicle'
+  /** Previous vehicle (Shift+Tab). */
+  | 'previousVehicle'
   /** Get in the nearest vehicle, or out of the driven one. */
   | 'interact'
   /** Fly camera on / off. */

@@ -38,7 +38,7 @@ export const currentPointerMode = (): PointerMode =>
 export const isDriving = (): boolean =>
   usePlayerStore.getState().mode === 'driving' && useDebugStore.getState().cameraMode === 'player'
 
-inputManager.onAction((action) => {
+const offAction = inputManager.onAction((action) => {
   if (action === 'toggleFly') {
     const { cameraMode, setCameraMode } = useDebugStore.getState()
     setCameraMode(cameraMode === 'fly' ? 'player' : 'fly')
@@ -46,3 +46,5 @@ inputManager.onAction((action) => {
     usePlayerStore.getState().toggleView()
   }
 })
+// A hot update registers a fresh listener: drop this one, or F and V would toggle twice.
+import.meta.hot?.dispose(offAction)

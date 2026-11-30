@@ -27,7 +27,6 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
   const lights = useVehicleStore((s) => s.vehicles[id].lights)
-  const active = useVehicleStore((s) => s.active === id)
 
   useEffect(() => {
     const body = bodyRef.current
@@ -50,7 +49,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
       ))}
       <group ref={chassisRef}>
         <BodyShell spec={spec} />
-        <Headlights spec={spec} on={lights} beams={active} />
+        <Headlights spec={spec} on={lights} />
         <IndependentRig spec={spec} sim={sim} />
         <Driveline spec={spec} sim={sim} chassisRef={chassisRef} />
       </group>

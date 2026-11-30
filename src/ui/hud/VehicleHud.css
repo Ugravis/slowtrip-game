@@ -3,7 +3,7 @@
   --hud-space: 8px;
   position: absolute;
   left: 50%;
-  top: max(12px, env(safe-area-inset-top));
+  bottom: max(12px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -17,6 +17,7 @@
 }
 .vehicle-hud__name {
   opacity: 0.75;
+  white-space: nowrap;
   padding-right: var(--hud-space);
   border-right: 1px solid rgb(255 255 255 / 0.25);
 }
@@ -71,5 +72,11 @@
 @keyframes vehicle-hud-blink {
   50% {
     opacity: 0.3;
+  }
+}
+/* Touch, portrait: no room between the joystick and the button grid (4 rows of 56px): sit above them. */
+@media (max-width: 640px) {
+  .vehicle-hud--touch {
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + 4 * 56px + 3 * 12px + 12px);
   }
 }

@@ -120,8 +120,12 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           <button className="touch-btn" onPointerDown={trigger('toggleFly')}>
             ✈
           </button>
+          {/* Right to left grid: next vehicle on the right, previous on the left. */}
           <button className="touch-btn" onPointerDown={trigger('switchVehicle')}>
-            ⇄
+            ⇉
+          </button>
+          <button className="touch-btn" onPointerDown={trigger('previousVehicle')}>
+            ⇇
           </button>
         </div>
       )}
