@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
-import { VEHICLE_IDS, createTelemetry, type VehicleId } from '@/game/vehicle'
+import { DEFAULT_DRIVETRAIN, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId } from '@/game/vehicle'
 
-export interface VehicleToggles {
+/** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
+export interface VehicleToggles extends DrivetrainState {
   /** Parking brake: engaged at start, toggled with P, forced on when leaving the vehicle. */
   handbrake: boolean
   /** Headlights, toggled with L. */
@@ -19,6 +20,7 @@ interface VehicleState {
   teleport: { token: number; x: number; z: number; yaw: number }
   toggleHandbrake: () => void
   toggleLights: () => void
+  setDrivetrain: (patch: Partial<DrivetrainState>) => void
   /** Next vehicle (Tab); the one left behind gets its parking brake. */
   switchVehicle: () => void
   requestUpright: () => void
@@ -31,7 +33,7 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
   active: VEHICLE_IDS[0]!,
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false }])) as Record<
+  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, ...DEFAULT_DRIVETRAIN }])) as Record<
     VehicleId,
     VehicleToggles
   >,
@@ -39,6 +41,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
   teleport: { token: 0, x: 0, z: 0, yaw: 0 },
   toggleHandbrake: () => set((s) => patchActive(s, (v) => ({ handbrake: !v.handbrake }))),
   toggleLights: () => set((s) => patchActive(s, (v) => ({ lights: !v.lights }))),
+  setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
   switchVehicle: () =>
     set((s) => {
       const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + 1) % VEHICLE_IDS.length]!

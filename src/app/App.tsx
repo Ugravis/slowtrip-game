@@ -8,6 +8,7 @@ import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
 import { SuspensionPanel } from '@/ui/hud/SuspensionPanel'
+import { DrivetrainPanel } from '@/ui/hud/DrivetrainPanel'
 import { StationBar } from '@/ui/hud/StationBar'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
 
@@ -26,6 +27,7 @@ export const App = () => {
         <HudStack touch={isTouch}>
           <AttitudePanel touch={isTouch} />
           <SuspensionPanel touch={isTouch} />
+          <DrivetrainPanel />
         </HudStack>
       )}
       <BiomeLegend />
