@@ -38,7 +38,7 @@ export const SolidAxleAssembly = ({
     },
     [assets],
   )
-  const handles = useWheelHandles(wheels.length)
+  const handles = useWheelHandles(wheels.length, spec.wheelRadius, spec.wheelWidth)
   const staticLoad = (totalMass(spec) * 9.81) / (spec.axles.length * 2)
   const h = spec.housingHalfExtents
 
