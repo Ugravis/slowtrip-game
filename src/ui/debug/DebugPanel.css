@@ -1,0 +1,23 @@
+/* Top-right column: the debug panel at leva's own width, then whatever stacks under it (controls hint). */
+.debug-column {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 280px;
+  max-height: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The panel scrolls inside the column; what follows it stays in view. */
+.debug-column__panel {
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 10px;
+}
+.debug-column > :not(.debug-column__panel) {
+  flex: none;
+}
+.debug-column__title {
+  color: #fff;
+}

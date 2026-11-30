@@ -1,14 +1,16 @@
+import { useT, type MessageKey } from '@/i18n'
 import { BIOME_DEBUG_COLORS } from '@/game/world/terrain'
 import { useDebugStore } from '@/state/debugStore'
 import './BiomeLegend.css'
 
 const ENTRIES = [
-  ['Lakes', BIOME_DEBUG_COLORS.lakes],
-  ['Plains', BIOME_DEBUG_COLORS.plains],
-  ['Mountains', BIOME_DEBUG_COLORS.mountains],
-] as const
+  ['biome.lakes', BIOME_DEBUG_COLORS.lakes],
+  ['biome.plains', BIOME_DEBUG_COLORS.plains],
+  ['biome.mountains', BIOME_DEBUG_COLORS.mountains],
+] as const satisfies readonly (readonly [MessageKey, string])[]
 
 export const BiomeLegend = () => {
+  const t = useT()
   const view = useDebugStore((s) => s.biomeView)
   if (view === 'off') return null
   return (
@@ -21,7 +23,7 @@ export const BiomeLegend = () => {
           />
           <ul className="biome-legend__labels">
             {ENTRIES.map(([label]) => (
-              <li key={label}>{label}</li>
+              <li key={label}>{t(label)}</li>
             ))}
           </ul>
         </>
@@ -30,7 +32,7 @@ export const BiomeLegend = () => {
           {ENTRIES.map(([label, color]) => (
             <li key={label}>
               <span className="biome-legend__swatch" style={{ background: color }} />
-              {label}
+              {t(label)}
             </li>
           ))}
         </ul>

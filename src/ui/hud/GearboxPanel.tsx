@@ -1,10 +1,8 @@
 import { useRef } from 'react'
+import { useT } from '@/i18n'
 import { REVERSE, VEHICLES } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
-
-const LOW_HINT = 'Transfer case low range: more torque, lower top speed'
-const NO_LOW_HINT = 'No transfer case low range on this vehicle'
 
 /**
  * Automatic gearbox of the active vehicle: engine speed, gear in use, engine load,
@@ -12,6 +10,7 @@ const NO_LOW_HINT = 'No transfer case low range on this vehicle'
  * Readouts are polled, the bars are clipped instead of re-rendered.
  */
 export const GearboxPanel = () => {
+  const t = useT()
   const gearbox = useVehicleStore((s) => VEHICLES[s.active].spec.gearbox)
   const lowRange = useVehicleStore((s) => s.vehicles[s.active].lowRange)
   const setDrivetrain = useVehicleStore((s) => s.setDrivetrain)
@@ -37,7 +36,7 @@ export const GearboxPanel = () => {
   const gradient = `linear-gradient(90deg, #3aa85a 0%, #8cc84b ${peak * 0.8}%, #e8b030 ${peak}%, #e03a2a 100%)`
 
   return (
-    <HudPanel title="Gearbox" badge="Auto" className="gearbox">
+    <HudPanel title={t('gearbox.title')} badge={t('gearbox.badge')} className="gearbox">
       <div className="gearbox__readout">
         <span>
           <span ref={rpmRef} className="gearbox__rpm">
@@ -45,15 +44,15 @@ export const GearboxPanel = () => {
           </span>{' '}
           rpm
         </span>
-        <span className="gearbox__gear" title="Gear in use / gears">
+        <span className="gearbox__gear" title={t('gearbox.gearHint')}>
           <span ref={gearRef}>1</span> / {gearbox.ratios.length}
         </span>
       </div>
       <div className="gearbox__bar">
         <div ref={fillRef} className="gearbox__fill" style={{ background: gradient, clipPath: 'inset(0 100% 0 0)' }} />
       </div>
-      <div className="gearbox__readout gearbox__readout--small" title="Share of the engine's push spent against resistance">
-        <span>Load</span>
+      <div className="gearbox__readout gearbox__readout--small" title={t('gearbox.loadHint')}>
+        <span>{t('gearbox.load')}</span>
         <span>
           <span ref={loadRef}>0</span> %
         </span>
@@ -63,7 +62,7 @@ export const GearboxPanel = () => {
       </div>
       <label
         className={`drivetrain__option ${gearbox.lowRange ? '' : 'is-auto'}`}
-        title={gearbox.lowRange ? LOW_HINT : NO_LOW_HINT}
+        title={t(gearbox.lowRange ? 'gearbox.lowHint' : 'gearbox.noLowHint')}
       >
         <input
           type="checkbox"
@@ -75,7 +74,7 @@ export const GearboxPanel = () => {
             e.currentTarget.blur()
           }}
         />
-        Low range
+        {t('hud.lowRange')}
       </label>
     </HudPanel>
   )
