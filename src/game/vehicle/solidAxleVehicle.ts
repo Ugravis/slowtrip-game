@@ -18,6 +18,7 @@ import {
   type VehicleTuning,
   type WheelSpec,
 } from './vehicleConfig'
+import { ImpactAbsorber } from './impactAbsorber'
 import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 
 /** The Rapier classes this module instantiates, injected so it never initializes the WASM itself. */
@@ -68,6 +69,7 @@ export class SolidAxleVehicle implements VehicleSim {
   private readonly probe: WheelProbe
   private readonly spin: number[]
   private readonly hold: StandstillHold
+  private readonly impacts: ImpactAbsorber[]
   private steer = 0
   readonly drivetrain: Drivetrain
   readonly steering: Steering
@@ -107,6 +109,8 @@ export class SolidAxleVehicle implements VehicleSim {
     this.hold = new StandstillHold(this.wheels.length)
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec))
     this.steering = new Steering(this.spec, this.wheels)
+    // Body panels crumple on crashes; the steel axle housings are only made inelastic.
+    this.impacts = [new ImpactAbsorber(chassis, true), ...axles.map((a) => new ImpactAbsorber(a, false))]
   }
 
   applyTuning(t: VehicleTuning): void {
@@ -145,7 +149,7 @@ export class SolidAxleVehicle implements VehicleSim {
       const rate = dot(sub(chassis.velocityAtPoint(mount as Vector), axle.velocityAtPoint(seat as Vector)), up)
       // Explicit damping on the light axle (bump stops especially) must not overshoot: cap it to what
       // cancels the relative speed, with the axle as the reduced mass.
-      const elastic = springAccel(length, 0, tuning) * spec.mass * dt
+      const elastic = springAccel(length, 0, tuning, false, rate) * spec.mass * dt
       const maxDamping = Math.abs(rate) * spec.axleMass * 0.5
       const impulse = elastic + clamp((springAccel(length, rate, tuning) * spec.mass * dt) - elastic, -maxDamping, maxDamping)
       chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
@@ -233,6 +237,11 @@ export class SolidAxleVehicle implements VehicleSim {
     }
 
     this.axles.forEach((a, i) => (this.articulation[i] = -relativeRoll(cq, a.rotation())))
+    for (const impacts of this.impacts) impacts.capture(this.world, dt)
+  }
+
+  afterStep(): void {
+    for (const impacts of this.impacts) impacts.apply(this.world)
   }
 
   resetPose(position: Vec3, yaw: number): void {

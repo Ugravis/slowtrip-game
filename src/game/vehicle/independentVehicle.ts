@@ -11,6 +11,7 @@ import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import { boxInertia, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleTuning, type WheelSpec } from './vehicleConfig'
 import { WheelProbe, onPlane, restOnPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
+import { ImpactAbsorber } from './impactAbsorber'
 
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
 const ZERO = { x: 0, y: 0, z: 0 }
@@ -61,12 +62,13 @@ export class IndependentVehicle implements VehicleSim {
   private readonly spin: number[]
   private readonly hold: StandstillHold
   private steer = 0
+  private readonly impacts: ImpactAbsorber
   readonly drivetrain: Drivetrain
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
 
   constructor(
-    world: World,
+    private readonly world: World,
     rapier: WheelProbeApi,
     readonly chassis: RigidBody,
     readonly spec: IndependentSpec,
@@ -86,6 +88,7 @@ export class IndependentVehicle implements VehicleSim {
     this.hold = new StandstillHold(this.wheels.length)
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec))
     this.steering = new Steering(this.spec, this.wheels)
+    this.impacts = new ImpactAbsorber(chassis, true)
   }
 
   applyTuning(): void {
@@ -245,6 +248,11 @@ export class IndependentVehicle implements VehicleSim {
       const right = wheelStates[a * 2 + 1]!.suspensionLength
       this.articulation[a] = Math.atan2(right - left, spec.track)
     }
+    this.impacts.capture(this.world, dt)
+  }
+
+  afterStep(): void {
+    this.impacts.apply(this.world)
   }
 
   /**

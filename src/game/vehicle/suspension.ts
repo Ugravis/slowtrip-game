@@ -5,6 +5,13 @@ import type { VehicleTuning } from './vehicleConfig'
 const STOP_STIFFNESS_RATIO = 8
 const STOP_DAMPING = 6
 /**
+ * Hydraulic bump stops: full force while compressing, only this share of it on the way back, so a
+ * hard hit is spent instead of thrown back at the body. Blended in over `STOP_REBOUND_SPEED` (m/s)
+ * of extension so a body resting on the stops does not chatter.
+ */
+const STOP_REBOUND = 0.25
+const STOP_REBOUND_SPEED = 0.1
+/**
  * Digressive damping, like a real damper's blow-off valves: full rate up to the knee speed, then a
  * fraction of it. Sharp hits then kick the body far less than a linear damper would. Used by the
  * massless independent wheels; the solid axles' own mass already softens hits.
@@ -18,16 +25,21 @@ const digressive = (rate: number): number => {
   return a <= DAMPER_KNEE ? rate : Math.sign(rate) * (DAMPER_KNEE + (a - DAMPER_KNEE) * DAMPER_HIGH_SPEED_RATIO)
 }
 
+/** Bump stop force share at this stroke speed: 1 while compressing, `STOP_REBOUND` once extending. */
+const stopShare = (extension: number): number =>
+  extension <= 0 ? 1 : 1 - (1 - STOP_REBOUND) * Math.min(1, extension / STOP_REBOUND_SPEED)
+
 /**
  * Coil-over force per unit of chassis mass (m/s²), positive pushes chassis and axle apart.
- * `rate` is dLength/dt: negative while compressing.
+ * `rate` is dLength/dt: negative while compressing. `extension` is the stroke speed the bump stop
+ * reacts to (defaults to `rate`; the solid axle passes it while asking for the elastic part alone).
  */
-export const springAccel = (length: number, rate: number, t: VehicleTuning, blowOff = false): number => {
+export const springAccel = (length: number, rate: number, t: VehicleTuning, blowOff = false, extension = rate): number => {
   const damperRate = blowOff ? digressive(rate) : rate
   let a = t.stiffness * (t.restLength - length) - (rate < 0 ? t.compression : t.relaxation) * damperRate
   const min = t.restLength - t.maxTravel
   const max = t.restLength + t.maxTravel
-  if (length < min) a += STOP_STIFFNESS_RATIO * t.stiffness * (min - length) - STOP_DAMPING * Math.min(rate, 0)
+  if (length < min) a += STOP_STIFFNESS_RATIO * t.stiffness * (min - length) * stopShare(extension) - STOP_DAMPING * Math.min(rate, 0)
   else if (length > max) a -= STOP_STIFFNESS_RATIO * t.stiffness * (length - max) + STOP_DAMPING * Math.max(rate, 0)
   return a
 }
