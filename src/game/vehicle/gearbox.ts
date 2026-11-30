@@ -18,7 +18,7 @@ export interface GearboxSpec {
   converterRatio: number
 }
 
-export type GearTuning = Pick<VehicleTuning, 'maxSpeed' | 'reverseRatio' | 'lowRangeRatio'>
+export type GearTuning = Pick<VehicleTuning, 'maxSpeed' | 'reverseRatio' | 'reverseSpeed' | 'lowRangeRatio'>
 
 /** Gear index of reverse; forward gears count from 0. */
 export const REVERSE = -1
@@ -54,7 +54,7 @@ export const torqueFactor = (rpm: number, spec: GearboxSpec): number =>
 /** Ground speed at `maxRpm` in `gear`, in m/s. */
 export const gearTopSpeed = (gear: number, spec: GearboxSpec, tuning: GearTuning, low: boolean): number => {
   const range = low ? tuning.lowRangeRatio : 1
-  if (gear === REVERSE) return (tuning.maxSpeed * tuning.reverseRatio) / range
+  if (gear === REVERSE) return tuning.reverseSpeed / range
   return (tuning.maxSpeed * spec.ratios[spec.ratios.length - 1]!) / spec.ratios[gear]! / range
 }
 

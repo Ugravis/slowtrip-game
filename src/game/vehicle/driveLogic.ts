@@ -67,7 +67,7 @@ export const steerToward = (
   tuning: VehicleTuning,
   dt: number,
 ): number => {
-  const speedFactor = clamp(Math.abs(forwardSpeed) / tuning.maxSpeed, 0, 1)
+  const speedFactor = clamp(Math.abs(forwardSpeed) / tuning.steerFadeSpeed, 0, 1)
   const target = clamp(steerInput, -1, 1) * tuning.maxSteer * lerp(1, tuning.highSpeedSteer, speedFactor)
   const maxStep = tuning.steerRate * dt
   return current + clamp(target - current, -maxStep, maxStep)
