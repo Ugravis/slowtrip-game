@@ -78,6 +78,8 @@ export const IndependentRig = ({ spec, sim }: Props) => {
     const spindles = spindlesRef.current
     const arms = armsRef.current
     if (!s || !springs || !spindles || !arms) return
+    // Parked and asleep: nothing moved since the last frame.
+    if (s.chassis.isSleeping()) return
     const { dummy, hub, seat, top, bottom, pivot } = tmp
     const set = (mesh: InstancedMesh, i: number, a: Vector3, b: Vector3, radius: number): void => {
       placeBetween(a, b, radius, dummy)

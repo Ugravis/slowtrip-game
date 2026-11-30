@@ -12,6 +12,17 @@ export interface DrivetrainState {
   lowRange: boolean
 }
 
+/** Driveline hardware: without it, the matching driver setting has no effect (see `GearboxSpec.lowRange`). */
+export interface DrivelineSpec {
+  /** Transfer case able to drive every axle. */
+  allWheelDrive: boolean
+  /** Lockable cross-axle differentials. */
+  diffLock: boolean
+}
+
+/** Off-road driveline: all-wheel drive and lockers. */
+export const FULL_DRIVELINE: DrivelineSpec = { allWheelDrive: true, diffLock: true }
+
 export const DEFAULT_DRIVETRAIN: DrivetrainState = {
   allWheelDrive: false,
   diffLock: false,
@@ -124,6 +135,8 @@ export class Drivetrain {
   private readonly target: number[]
   /** Eased force per wheel: kept through braking steps, so the pedal logic flipping does not reset it. */
   private readonly eased: number[]
+  /** Driver settings the hardware honors, as of the last `update`. */
+  private readonly effective: DrivetrainState = { ...DEFAULT_DRIVETRAIN }
 
   constructor(
     private readonly wheels: readonly WheelSpec[],
@@ -131,6 +144,7 @@ export class Drivetrain {
     gearbox: GearboxSpec,
     /** Total vehicle mass, in kg. */
     private readonly mass: number,
+    private readonly driveline: DrivelineSpec = FULL_DRIVELINE,
   ) {
     this.gearbox = new Gearbox(gearbox)
     this.force = wheels.map(() => 0)
@@ -143,31 +157,34 @@ export class Drivetrain {
   /** Settles the range, gear and driven wheels; call before `computeDrive`, with `gearbox.traction`. */
   update(state: DrivetrainState, throttle: number, forwardSpeed: number, tuning: GearTuning, dt: number): void {
     this.lowRange = state.lowRange && this.gearbox.spec.lowRange
+    this.effective.allWheelDrive = state.allWheelDrive && this.driveline.allWheelDrive
+    this.effective.diffLock = state.diffLock && this.driveline.diffLock
+    this.effective.lowRange = this.lowRange
     this.gearbox.update(throttle, forwardSpeed, this.lowRange, tuning, dt)
     if (!Number.isNaN(this.speed)) {
       const a = (forwardSpeed - this.speed) / dt
       this.accel += (a - this.accel) * (1 - Math.exp(-dt / ACCEL_TAU))
     }
     this.speed = forwardSpeed
-    this.diffLock = state.diffLock
-    for (let i = 0; i < this.wheels.length; i++) this.driven[i] = isAxleDriven(this.wheels[i]!, state.allWheelDrive)
+    this.diffLock = this.effective.diffLock
+    for (let i = 0; i < this.wheels.length; i++) this.driven[i] = isAxleDriven(this.wheels[i]!, this.effective.allWheelDrive)
   }
 
   /**
    * Splits `total` using the last step's tire loads (one step of lag, unnoticeable at 60 Hz).
    * Each wheel's force then eases toward its share (driveline inertia), so a tire whose load
    * bounces does not pulse the torque; lifting off the throttle drops it at once.
+   * Uses the settings of the last `update`, as far as the hardware honors them.
    */
   split(
     total: number,
-    state: DrivetrainState,
     wheelLoads: readonly { load: number }[],
     tuning: Pick<VehicleTuning, 'frictionSlip' | 'lowRangeRatio' | 'engineForce'>,
     dt: number,
   ): void {
     this.rangeRatio = this.lowRange ? tuning.lowRangeRatio : 1
     for (let i = 0; i < wheelLoads.length; i++) this.loads[i] = wheelLoads[i]!.load
-    distributeDrive(total, this.wheels, this.loads, this.axleCount, state, tuning.frictionSlip, this.target)
+    distributeDrive(total, this.wheels, this.loads, this.axleCount, this.effective, tuning.frictionSlip, this.target)
     const k = 1 - Math.exp(-dt / (total === 0 ? IDLE_TAU : FORCE_TAU))
     for (let i = 0; i < this.force.length; i++) {
       const e = this.eased[i]!

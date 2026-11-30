@@ -16,6 +16,11 @@ describe('spawn layout', () => {
     })
   })
 
+  it('parks the race car leftmost, then the sedan, then the rest', () => {
+    const ids = [...FLEET_SPAWN.slots].sort((a, b) => a.center.x - b.center.x).map((s) => s.id)
+    expect(ids.slice(0, 2)).toEqual(['gt3', 'sedan'])
+  })
+
   it('sizes the slots on the largest vehicle and the zone on the fleet', () => {
     const one = buildSpawnLayout(['independent'])
     const all = buildSpawnLayout()

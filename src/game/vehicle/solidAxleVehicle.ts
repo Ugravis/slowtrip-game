@@ -4,7 +4,7 @@ import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat }
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { springAccel, tireLoad, travelRatio } from './suspension'
+import { axleSpringScales, springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
@@ -75,6 +75,9 @@ export class SolidAxleVehicle implements VehicleSim {
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
   private tuning: VehicleTuning
+  readonly bodies: readonly RigidBody[]
+  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
+  private readonly springScale: number[]
 
   constructor(
     private readonly world: World,
@@ -85,6 +88,8 @@ export class SolidAxleVehicle implements VehicleSim {
     tuning: VehicleTuning,
   ) {
     this.tuning = tuning
+    this.bodies = [chassis, ...axles]
+    this.springScale = axleSpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Rapier applies additional mass at the next world step: the first spring impulses would hit
     // near-massless bodies and blow the vehicle apart. Apply it now.
@@ -107,7 +112,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
-    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec))
+    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec), this.spec.driveline)
     this.steering = new Steering(this.spec, this.wheels)
     // Body panels crumple on crashes; the steel axle housings are only made inelastic.
     this.impacts = [new ImpactAbsorber(chassis, true), ...axles.map((a) => new ImpactAbsorber(a, false))]
@@ -128,7 +133,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt)
     const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
-    this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
+    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
@@ -149,9 +154,10 @@ export class SolidAxleVehicle implements VehicleSim {
       const rate = dot(sub(chassis.velocityAtPoint(mount as Vector), axle.velocityAtPoint(seat as Vector)), up)
       // Explicit damping on the light axle (bump stops especially) must not overshoot: cap it to what
       // cancels the relative speed, with the axle as the reduced mass.
-      const elastic = springAccel(length, 0, tuning, false, rate) * spec.mass * dt
+      const sprung = spec.mass * this.springScale[w.axle]! * dt
+      const elastic = springAccel(length, 0, tuning, false, rate) * sprung
       const maxDamping = Math.abs(rate) * spec.axleMass * 0.5
-      const impulse = elastic + clamp((springAccel(length, rate, tuning) * spec.mass * dt) - elastic, -maxDamping, maxDamping)
+      const impulse = elastic + clamp(springAccel(length, rate, tuning) * sprung - elastic, -maxDamping, maxDamping)
       chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
       axle.applyImpulseAtPoint(scale(up, -impulse), seat, true)
       const s = wheelStates[i]!

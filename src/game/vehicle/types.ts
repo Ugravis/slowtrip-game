@@ -25,6 +25,8 @@ export interface WheelState {
 export interface VehicleSim {
   readonly spec: VehicleSpec
   readonly chassis: RigidBody
+  /** Every rigid body of the vehicle, the chassis first. */
+  readonly bodies: readonly RigidBody[]
   readonly wheels: WheelSpec[]
   readonly wheelStates: WheelState[]
   /** Left-minus-right wheel height angle per axle (front to back), in radians: positive left side up. */

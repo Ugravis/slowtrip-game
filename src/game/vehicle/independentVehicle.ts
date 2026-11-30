@@ -4,7 +4,7 @@ import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { springAccel, travelRatio } from './suspension'
+import { axleSpringScales, springAccel, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './tirePressure'
@@ -66,6 +66,9 @@ export class IndependentVehicle implements VehicleSim {
   readonly drivetrain: Drivetrain
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
+  readonly bodies: readonly RigidBody[]
+  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
+  private readonly springScale: number[]
 
   constructor(
     private readonly world: World,
@@ -74,6 +77,8 @@ export class IndependentVehicle implements VehicleSim {
     readonly spec: IndependentSpec,
     tuning: VehicleTuning,
   ) {
+    this.bodies = [chassis]
+    this.springScale = axleSpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Otherwise only applied at the next world step.
     chassis.recomputeMassPropertiesFromColliders()
@@ -86,7 +91,7 @@ export class IndependentVehicle implements VehicleSim {
     this.supports = this.wheels.map(() => null)
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
-    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec))
+    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec), this.spec.driveline)
     this.steering = new Steering(this.spec, this.wheels)
     this.impacts = new ImpactAbsorber(chassis, true)
   }
@@ -105,7 +110,7 @@ export class IndependentVehicle implements VehicleSim {
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt)
     const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
-    this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
+    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
@@ -179,7 +184,7 @@ export class IndependentVehicle implements VehicleSim {
       const other = wheelStates[i ^ 1]!.suspensionLength
       // Anti-roll bar: shifts load toward the compressed side of the axle.
       const bar = (tuning.antiRoll * Math.atan2(other - length, spec.track)) / spec.track
-      const springLoad = Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) + bar) * spec.mass
+      const springLoad = Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) * this.springScale[w.axle]! + bar) * spec.mass
 
       // The ground pushes along its normal; the arms carry what the spring does not. On a plane that
       // is the plane's normal: the chassis axis, tilted by any pitch, would push the body sideways.

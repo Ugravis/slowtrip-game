@@ -45,6 +45,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
   const lights = useVehicleStore((s) => s.vehicles[id].lights)
+  const active = useVehicleStore((s) => s.active === id)
 
   useEffect(() => {
     const chassis = chassisBody.current
@@ -66,14 +67,14 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
 
   return (
     <>
-      <RigidBody ref={chassisBody} colliders={false} position={[p.x, p.y, p.z]} canSleep={false} ccd>
+      <RigidBody ref={chassisBody} colliders={false} position={[p.x, p.y, p.z]} ccd>
         {bodyColliders.map((c, i) => (
           <CuboidCollider key={i} args={c.args} position={c.position} density={0} friction={0.6} collisionGroups={CHASSIS_GROUPS} />
         ))}
         <group ref={chassisRef}>
           <BodyShell spec={spec} />
           <ChassisFrame spec={spec} anchors={springTops} />
-          <Headlights spec={spec} on={lights} />
+          <Headlights spec={spec} on={lights} beams={active} />
           <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
         </group>
       </RigidBody>
@@ -85,7 +86,6 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
             ref={(b) => void (axleBodies.current[axle] = b)}
             colliders={false}
             position={[p.x + off.x, p.y + off.y, p.z + off.z]}
-            canSleep={false}
           >
             {/* Housing and differential can hit rocks; the wheels are swept probes. */}
             <CuboidCollider args={[h.x, h.y, h.z]} density={0} collisionGroups={AXLE_GROUPS} />
@@ -96,7 +96,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           </RigidBody>
         )
       })}
-      <SolidAxleSprings spec={spec} chassisRef={chassisRef} axleRefs={axleGroups} />
+      <SolidAxleSprings spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
     </>
   )
 }

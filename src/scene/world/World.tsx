@@ -26,12 +26,14 @@ interface ActorsProps {
 /** Everything that lives on any map: vehicles, input and cameras. */
 const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
+  const gt3Ref = useRef<Group>(null)
+  const sedanRef = useRef<Group>(null)
   const independentRef = useRef<Group>(null)
   const solidAxleRef = useRef<Group>(null)
   const truckRef = useRef<Group>(null)
   const militaryRef = useRef<Group>(null)
   const chassisRefs = useMemo(
-    () => ({ independent: independentRef, solidAxle: solidAxleRef, truck: truckRef, military: militaryRef }),
+    () => ({ gt3: gt3Ref, sedan: sedanRef, independent: independentRef, solidAxle: solidAxleRef, truck: truckRef, military: militaryRef }),
     [],
   )
 

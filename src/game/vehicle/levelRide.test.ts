@@ -1,0 +1,43 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { axleSpringScales } from './suspension'
+import { IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck, run } from './testBench'
+import { VEHICLES, type VehicleId } from './vehicleConfig'
+
+beforeAll(async () => {
+  await RAPIER.init()
+})
+
+describe('axleSpringScales', () => {
+  it('follows the lever rule on two axles and averages 1', () => {
+    const k = axleSpringScales({ axles: [{ z: -1, steer: 1, driven: true }, { z: 2, steer: 0, driven: false }], centerOfMass: { x: 0, y: 0, z: 0 } })
+    // Two thirds of the weight on the front axle.
+    expect(k[0]! / (k[0]! + k[1]!)).toBeCloseTo(2 / 3)
+    expect((k[0]! + k[1]!) / 2).toBeCloseTo(1)
+  })
+
+  it('leaves a centered vehicle alone', () => {
+    expect(axleSpringScales(VEHICLES.independent.spec)).toEqual([1, 1])
+  })
+})
+
+const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createIndependent> | ReturnType<typeof createSolid>> = {
+  gt3: (w) => createIndependent(w, 1.2, undefined, 'gt3'),
+  sedan: (w) => createIndependent(w, 1.2, undefined, 'sedan'),
+  independent: (w) => createIndependent(w),
+  solidAxle: (w) => createSolid(w),
+  truck: (w) => createTruck(w),
+  military: (w) => createMilitary(w),
+}
+
+describe('level ride', () => {
+  for (const id of Object.keys(MAKERS) as VehicleId[])
+    it(`${id} sits level at rest`, () => {
+      const world = createFlatWorld()
+      const sim = MAKERS[id](world)
+      run(world, sim, VEHICLES[id].tuning, 4, { ...IDLE, handbrake: true })
+      const q = sim.chassis.rotation()
+      const pitch = Math.asin(2 * (q.w * q.x - q.y * q.z))
+      expect(Math.abs(pitch) * (180 / Math.PI), id).toBeLessThan(0.3)
+    })
+})

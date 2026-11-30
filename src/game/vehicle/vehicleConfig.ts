@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
+import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { GearboxSpec } from './gearbox'
 
 /**
@@ -30,6 +31,16 @@ interface VehicleSpecBase {
   springSpacing: number
   /** Engine and automatic gearbox; `lowRange` says whether a transfer case offers a low range. */
   gearbox: GearboxSpec
+  /** Whether the driver's all-wheel drive and diff lock exist on this vehicle. */
+  driveline: DrivelineSpec
+  /**
+   * Road car: a unibody, engine and gearbox in one block at the driven axle, no transfer case.
+   * `transverse`: across, over the front axle; `mid`: lengthwise, ahead of the rear axle.
+   * Absent: ladder frame, engine up front and a transfer case. Rendering only.
+   */
+  roadLayout?: 'transverse' | 'mid'
+  /** Headlight height in chassis space; defaults to the 4x4's. */
+  lampY?: number
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -99,7 +110,10 @@ export interface WheelSpec {
 
 /** Live-tunable parameters, applied without rebuilding the vehicle. */
 export interface VehicleTuning {
-  /** Spring stiffness per unit of chassis mass (1/s²). Static sag ≈ 9.81 / (4 · stiffness). */
+  /**
+   * Spring stiffness per unit of chassis mass (1/s²), on average: each axle's springs are rated for its
+   * static load (see `axleSpringScales`), so every wheel sags ≈ 9.81 / (wheel count · stiffness).
+   */
   stiffness: number
   /** Damping while compressing / extending, per unit of chassis mass (1/s). Ratio ≈ damping / √stiffness. */
   compression: number
@@ -146,7 +160,7 @@ export interface VehicleTuning {
   steerRate: number
 }
 
-export type VehicleId = 'independent' | 'solidAxle' | 'truck' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'truck' | 'military'
 
 const SHARED_BODY = {
   centerOfMass: { x: 0, y: 0.05, z: 0 },
@@ -165,6 +179,7 @@ const SHARED_BODY = {
   track: 1.75,
   wheelRadius: 0.46,
   wheelWidth: 0.34,
+  driveline: FULL_DRIVELINE,
 }
 
 const SHARED_DRIVE = {
@@ -188,7 +203,121 @@ export interface VehicleDefinition {
   tuning: VehicleTuning
 }
 
+/** Road cars: one driven axle, open differentials, no transfer case. */
+const ROAD_DRIVELINE: DrivelineSpec = { allWheelDrive: false, diffLock: false }
+
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
+  // Listed in spawn order, left to right (see `buildSpawnLayout`).
+  gt3: {
+    spec: {
+      kind: 'independent',
+      name: 'GT3 race car',
+      mass: 1300,
+      // Flat-six revving to 9000 rpm, close-ratio box. A racing clutch rather than a converter:
+      // little multiplication at launch.
+      gearbox: { ratios: [2.9, 2.2, 1.75, 1.45, 1.2, 1], idleRpm: 1200, peakRpm: 7000, maxRpm: 9000, lowRange: false, converterRatio: 1.5 },
+      driveline: ROAD_DRIVELINE,
+      // About 0.4 m above the ground, behind the middle: the engine sits ahead of the rear axle.
+      centerOfMass: { x: 0, y: -0.35, z: 0.12 },
+      body: [
+        // Lower body, splitter to diffuser: 8 cm off the ground.
+        { halfExtents: { x: 1.02, y: 0.335, z: 2.3 }, center: { x: 0, y: -0.33, z: -0.05 } },
+        // Low cockpit, set back.
+        { halfExtents: { x: 0.75, y: 0.25, z: 1.0 }, center: { x: 0, y: 0.255, z: 0.2 } },
+        // Rear wing.
+        { halfExtents: { x: 0.85, y: 0.04, z: 0.18 }, center: { x: 0, y: 0.47, z: 2.05 } },
+      ],
+      wheelBase: 2.6,
+      // Rear-wheel drive.
+      axles: [
+        { z: -1.3, steer: 1, driven: false },
+        { z: 1.3, steer: 0, driven: true },
+      ],
+      track: 1.7,
+      wheelRadius: 0.345,
+      // Slicks.
+      wheelWidth: 0.31,
+      mountHeight: 0,
+      springSpacing: 0.55,
+      lampY: -0.25,
+      roadLayout: 'mid',
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // About 2.6 Hz with a 4 cm static sag; damping ratio ≈ 0.45 / 0.65.
+      stiffness: 65,
+      compression: 3.6,
+      relaxation: 5.2,
+      restLength: 0.44,
+      maxTravel: 0.09,
+      antiRoll: 60,
+      rollCenter: 0.08,
+      frictionSlip: 1.7,
+      sideFriction: 1.1,
+      // 9600 N in all, on the rear slicks: they spin at launch on full throttle.
+      engineForce: 2400,
+      maxSpeed: 77,
+      reverseRatio: 0.25,
+      brake: 75,
+      handbrake: 130,
+      coastBrake: 3.5,
+      maxSteer: 0.45,
+      highSpeedSteer: 0.12,
+      steerRate: 2.2,
+    },
+  },
+  sedan: {
+    spec: {
+      kind: 'independent',
+      name: 'Compact sedan',
+      mass: 1300,
+      // Small turbo petrol engine; 6th reaches the top speed at the governed speed (no air drag).
+      gearbox: { ratios: [3.6, 2.3, 1.65, 1.3, 1.12, 1], idleRpm: 750, peakRpm: 4800, maxRpm: 6500, lowRange: false, converterRatio: 2 },
+      driveline: ROAD_DRIVELINE,
+      // About 0.5 m above the ground, nose-heavy (transverse engine up front).
+      centerOfMass: { x: 0, y: -0.16, z: -0.26 },
+      body: [
+        // Lower body, bumper to bumper: 17 cm off the ground.
+        { halfExtents: { x: 0.89, y: 0.36, z: 2.25 }, center: { x: 0, y: -0.18, z: 0.025 } },
+        // Cabin.
+        { halfExtents: { x: 0.72, y: 0.295, z: 1.25 }, center: { x: 0, y: 0.475, z: 0.15 } },
+      ],
+      wheelBase: 2.65,
+      // Front-wheel drive.
+      axles: [
+        { z: -1.325, steer: 1, driven: true },
+        { z: 1.325, steer: 0, driven: false },
+      ],
+      track: 1.54,
+      wheelRadius: 0.32,
+      wheelWidth: 0.21,
+      mountHeight: 0,
+      springSpacing: 0.5,
+      lampY: 0,
+      roadLayout: 'transverse',
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // About 1.4 Hz with a 12 cm static sag; damping ratio ≈ 0.3 / 0.45.
+      stiffness: 20,
+      compression: 1.4,
+      relaxation: 2,
+      restLength: 0.51,
+      maxTravel: 0.21,
+      antiRoll: 20,
+      rollCenter: 0.12,
+      frictionSlip: 1.2,
+      // 5600 N in all, on the front wheels.
+      engineForce: 1400,
+      maxSpeed: 52,
+      reverseRatio: 0.35,
+      brake: 45,
+      handbrake: 100,
+      coastBrake: 3,
+      maxSteer: 0.6,
+      highSpeedSteer: 0.2,
+    },
+  },
   independent: {
     spec: {
       ...SHARED_BODY,
@@ -248,6 +377,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
+      driveline: FULL_DRIVELINE,
       mass: 5200,
       // Diesel: narrow rev band, so more, closer gears.
       gearbox: { ratios: [3.2, 2.65, 2.2, 1.85, 1.55, 1.3, 1.13, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
@@ -306,6 +436,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',
+      driveline: FULL_DRIVELINE,
       mass: 16000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less
       // multiplication, so a 20° slope still needs low range.

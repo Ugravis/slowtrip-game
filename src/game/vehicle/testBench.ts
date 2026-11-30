@@ -67,7 +67,7 @@ export const createBumpyWorld = (amplitude = 0.08): World => {
 
 const createChassis = (world: World, y: number, id: VehicleId): RigidBody => {
   const spec = VEHICLES[id].spec
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, y, 0).setCanSleep(false))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, y, 0).setCanSleep(true))
   for (const { halfExtents: h, center: o } of spec.body) {
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(o.x, o.y, o.z).setDensity(0).setCollisionGroups((0b10 << 16) | 0xffff),
@@ -77,10 +77,15 @@ const createChassis = (world: World, y: number, id: VehicleId): RigidBody => {
   return body
 }
 
-export const createIndependent = (world: World, y = 1.2, tuning = VEHICLES.independent.tuning): IndependentVehicle => {
-  const { spec } = VEHICLES.independent
+export const createIndependent = (
+  world: World,
+  y = 1.2,
+  tuning?: VehicleTuning,
+  id: 'independent' | 'sedan' | 'gt3' = 'independent',
+): IndependentVehicle => {
+  const { spec } = VEHICLES[id]
   if (spec.kind !== 'independent') throw new Error('spec')
-  return new IndependentVehicle(world, RAPIER, createChassis(world, y, 'independent'), spec, tuning)
+  return new IndependentVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
 }
 
 /** Same bodies, colliders and collision groups as the scene. */
@@ -96,7 +101,7 @@ export const createSolid = (
   const axleGroups = (0b100 << 16) | 0b101
   const axles = spec.axles.map((_, i) => {
     const o = axleRestOffset(spec, t, i)
-    const axle = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, y + o.y, o.z).setCanSleep(false))
+    const axle = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, y + o.y, o.z).setCanSleep(true))
     const h = spec.housingHalfExtents
     world.createCollider(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setDensity(0).setCollisionGroups(axleGroups), axle)
     world.createCollider(RAPIER.ColliderDesc.ball(spec.diffRadius).setDensity(0).setCollisionGroups(axleGroups), axle)

@@ -39,7 +39,7 @@ const schema = (id: VehicleId) => {
       {
         engineForce: num('engineForce', 500, 10000, 100, 'N per wheel (AWD)'),
         lowRangeRatio: num('lowRangeRatio', 1, 5, 0.1, 'low range'),
-        maxSpeed: num('maxSpeed', 5, 40, 1, 'max m/s'),
+        maxSpeed: num('maxSpeed', 5, 90, 1, 'max m/s'),
         brake: num('brake', 5, 300, 5),
         handbrake: num('handbrake', 20, 500, 10),
         maxSteer: num('maxSteer', 0.2, 0.9, 0.01, 'steer rad'),
