@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { isDriving } from './playerStore'
-import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId } from '@/game/vehicle'
+import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId, type VehicleTelemetry } from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
 export interface VehicleToggles extends DrivetrainState {
@@ -66,10 +66,14 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
   requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { token: s.teleport.token + 1, x, z, yaw } })),
 }))
 
-/** Readouts of the active vehicle, written every physics step; polled by the HUD outside React renders. */
-export const vehicleTelemetry = createTelemetry()
+/**
+ * Readouts of the active vehicle, written every physics step; polled by the HUD outside React renders.
+ * Kept across hot updates: modules still holding the previous object would freeze the readouts.
+ */
+export const vehicleTelemetry: VehicleTelemetry = import.meta.hot?.data.telemetry ?? createTelemetry()
+if (import.meta.hot) import.meta.hot.data.telemetry = vehicleTelemetry
 
-inputManager.onAction((action) => {
+const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.
   if (!isDriving()) return
   const s = useVehicleStore.getState()
@@ -78,3 +82,5 @@ inputManager.onAction((action) => {
   else if (action === 'switchVehicle') s.switchVehicle()
   else if (action === 'resetVehicle') s.requestUpright()
 })
+// A hot update registers a fresh listener: drop this one, or every key would toggle twice.
+import.meta.hot?.dispose(offAction)
