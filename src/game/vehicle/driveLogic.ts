@@ -8,7 +8,7 @@ export interface DriveInput {
   /** -1 full left, 1 full right. */
   steer: number
   handbrake: boolean
-  /** Driver's drivetrain settings; defaults to 2WD, open diffs, auto gearbox. */
+  /** Driver's drivetrain settings; defaults to 2WD, open diffs, high range. */
   drivetrain?: DrivetrainState
   /** Driver's target tire pressure, in bar; defaults to road pressure. */
   tirePressure?: number
@@ -35,7 +35,7 @@ const INPUT_DEADZONE = 0.05
  * The parking brake cuts the engine and locks every wheel.
  * `forwardSpeed` is the chassis velocity along its forward axis, in m/s.
  * `wheelCount` sizes the total force (`engineForce` is per wheel with all of them driven);
- * low range multiplies it by `lowRangeRatio` and divides the top speed by it.
+ * `traction` scales it for the gear, range and engine torque (`Gearbox.traction`, 1 = 1st gear at full torque).
  */
 export const computeDrive = (
   input: DriveInput,
@@ -44,7 +44,7 @@ export const computeDrive = (
   tuning: VehicleTuning,
   dt: number,
   wheelCount = 4,
-  lowRange = false,
+  traction = 1,
 ): DriveCommand => {
   const steer = steerToward(input.steer, forwardSpeed, currentSteer, tuning, dt)
   if (input.handbrake) return { engineForce: 0, brake: tuning.handbrake, steer }
@@ -56,12 +56,7 @@ export const computeDrive = (
   const movingAgainst = wantsForward ? forwardSpeed < -DIRECTION_SWITCH_SPEED : forwardSpeed > DIRECTION_SWITCH_SPEED
   if (movingAgainst) return { engineForce: 0, brake: tuning.brake * Math.abs(t), steer }
 
-  const ratio = wantsForward ? 1 : tuning.reverseRatio
-  const range = lowRange ? tuning.lowRangeRatio : 1
-  const maxSpeed = (tuning.maxSpeed * ratio) / range
-  // Linear torque fade: full force at standstill, none at max speed.
-  const fade = clamp(1 - Math.abs(forwardSpeed) / maxSpeed, 0, 1)
-  return { engineForce: tuning.engineForce * wheelCount * range * ratio * t * fade, brake: 0, steer }
+  return { engineForce: tuning.engineForce * wheelCount * traction * t, brake: 0, steer }
 }
 
 /** Speed-sensitive steering, rate-limited so the wheels never snap. */

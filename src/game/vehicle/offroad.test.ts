@@ -90,11 +90,22 @@ describe('off-road: muddy climb', () => {
     return z0 - sim.chassis.translation().z
   }
 
+  it('2WD on the mud slope reads as a grip limit, not a power one', () => {
+    const tuning = { ...VEHICLES.solidAxle.tuning, frictionSlip: 0.6 }
+    const world = createFlatWorld(deg(20))
+    const sim = createSolid(world, 1.0, tuning)
+    sim.resetPose({ x: 0, y: 1.0, z: 0 }, 0)
+    run(world, sim, tuning, 2, { throttle: 0, steer: 0, handbrake: true })
+    run(world, sim, tuning, 2, go({ lowRange: true }))
+    expect(sim.drivetrain.limit).toBe('grip')
+  })
+
   // Grip needed: tan 20° = 0.36. The rear tires carry about 55 % of the weight on the climb:
-  // 0.6 · 0.55 = 0.33 in 2WD, 0.6 with every wheel driven.
+  // 0.6 · 0.55 = 0.33 in 2WD, 0.6 with every wheel driven. Low range: 1st gear in high range
+  // (6400 N) cannot lift 2 t up 20° (6.7 kN), so grip alone decides.
   it('2WD slides back on a 20° mud slope, all-wheel drive climbs it', () => {
-    expect(climb(20, {})).toBeLessThan(1)
-    expect(climb(20, { allWheelDrive: true })).toBeGreaterThan(10)
+    expect(climb(20, { lowRange: true })).toBeLessThan(1)
+    expect(climb(20, { allWheelDrive: true, lowRange: true })).toBeGreaterThan(10)
   })
 })
 
@@ -107,17 +118,17 @@ describe('off-road: heavy climb', () => {
     run(world, sim, tuning, 2, { throttle: 0, steer: 0, handbrake: true })
     const z0 = sim.chassis.translation().z
     run(world, sim, tuning, 8, go(d))
-    return { distance: z0 - sim.chassis.translation().z, low: sim.drivetrain.lowRange }
+    return { distance: z0 - sim.chassis.translation().z, limit: sim.drivetrain.limit, load: sim.drivetrain.load }
   }
 
-  it('the 10x10 stalls on a 20° slope in high range', () => {
-    expect(climb({ allWheelDrive: true, autoGearbox: false }).distance).toBeLessThan(1)
+  it('the 10x10 stalls on a 20° slope in high range: a power limit, engine fully loaded', () => {
+    const r = climb({ allWheelDrive: true })
+    expect(r.distance).toBeLessThan(1)
+    expect(r.limit).toBe('power')
+    expect(r.load).toBeGreaterThan(0.8)
   })
 
-  it('low range climbs it, picked by hand or by the auto gearbox', () => {
-    expect(climb({ allWheelDrive: true, autoGearbox: false, lowRange: true }).distance).toBeGreaterThan(5)
-    const auto = climb({ allWheelDrive: true })
-    expect(auto.low).toBe(true)
-    expect(auto.distance).toBeGreaterThan(5)
+  it('low range climbs it', () => {
+    expect(climb({ allWheelDrive: true, lowRange: true }).distance).toBeGreaterThan(5)
   })
 })

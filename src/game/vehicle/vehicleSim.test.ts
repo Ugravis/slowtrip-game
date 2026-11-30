@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { DriveInput } from './driveLogic'
-import { DEFAULT_DRIVETRAIN, forwardGrade } from './drivetrain'
+import { DEFAULT_DRIVETRAIN } from './drivetrain'
+import { REVERSE } from './gearbox'
 import {
   G,
   IDLE,
@@ -130,16 +131,17 @@ describe('drivetrain', () => {
     expect(sim.drivetrain.driven).toEqual([true, true, true, true])
   })
 
-  it('auto gearbox engages low range crawling up a 20° slope, manual follows the driver', () => {
-    const world = createWorld((20 * Math.PI) / 180)
-    const sim = createSolid(world, 1.0)
-    run(world, sim, 2, { throttle: 0, steer: 0, handbrake: true })
-    const uphill = forwardGrade(sim.chassis.rotation()) > 0 ? 1 : -1
-    // The gearbox waits for the slope to settle and the shift delay.
-    run(world, sim, 1.5, { ...go({ allWheelDrive: true }), throttle: uphill })
-    expect(sim.drivetrain.lowRange).toBe(true)
-    run(world, sim, 0.2, { ...go({ allWheelDrive: true, autoGearbox: false }), throttle: uphill })
-    expect(sim.drivetrain.lowRange).toBe(false)
+  it('the automatic gearbox upshifts under way, drops back to 1st once stopped and selects reverse', () => {
+    const world = createWorld()
+    const sim = createSolid(world)
+    run(world, sim, 2)
+    run(world, sim, 6, go({}))
+    expect(sim.drivetrain.gearbox.gear).toBeGreaterThan(1)
+    run(world, sim, 6, { throttle: -1, steer: 0, handbrake: false })
+    expect(sim.drivetrain.gearbox.gear).toBe(REVERSE)
+    run(world, sim, 3, { throttle: 0, steer: 0, handbrake: true })
+    run(world, sim, 0.1, go({}))
+    expect(sim.drivetrain.gearbox.gear).toBe(0)
   })
 })
 
@@ -276,7 +278,8 @@ describe('ride', () => {
     let world = createWorld()
     let sim = make(world)
     run(world, sim, 2, IDLE, id)
-    run(world, sim, 3, { throttle: 0.6, steer: 0, handbrake: false }, id)
+    // About 5 m/s into the turn (the converter's launch boost makes a lighter pedal enough).
+    run(world, sim, 3, { throttle: 0.45, steer: 0, handbrake: false }, id)
     const corner = measureRide(world, sim, VEHICLES[id].tuning, 3, { throttle: 0.3, steer: 0.7, handbrake: false })
     run(world, sim, 1, { throttle: 1, steer: 0, handbrake: false }, id)
     const brake = measureRide(world, sim, VEHICLES[id].tuning, 2, { throttle: -1, steer: 0, handbrake: false })

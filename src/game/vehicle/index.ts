@@ -14,7 +14,8 @@ export {
   type WheelSpec,
 } from './vehicleConfig'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
-export { DEFAULT_DRIVETRAIN, Drivetrain, distributeDrive, isAxleDriven, type DrivetrainState } from './drivetrain'
+export { DEFAULT_DRIVETRAIN, Drivetrain, distributeDrive, isAxleDriven, type DriveLimit, type DrivetrainState } from './drivetrain'
+export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
 export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'

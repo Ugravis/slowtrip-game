@@ -1,5 +1,6 @@
 import { lerp, type Vec3 } from '@/game/core/math'
 import { attitudeOf } from './attitude'
+import type { DriveLimit } from './drivetrain'
 import { NOMINAL_PRESSURE } from './tirePressure'
 import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
@@ -37,8 +38,16 @@ export interface VehicleTelemetry {
   wheels: WheelTelemetry[]
   /** Throttle pressed while the parking brake holds the vehicle. */
   blockedByHandbrake: boolean
-  /** Low range in use, whoever chose it (driver or auto gearbox). */
+  /** Low range in use (driver's choice, on vehicles with a transfer case). */
   lowRange: boolean
+  /** Engine speed, in rpm. */
+  rpm: number
+  /** Gear in use: forward index from 0, or `REVERSE`. */
+  gear: number
+  /** Engine load, 0 to 1 (see `Drivetrain.load`). */
+  engineLoad: number
+  /** What holds the vehicle back, if anything: tire grip or engine power. */
+  driveLimit: DriveLimit
   /** Actual tire pressure, in bar (may still be moving toward the driver's target). */
   tirePressure: number
 }
@@ -55,6 +64,10 @@ export const createTelemetry = (): VehicleTelemetry => ({
   wheels: Array.from({ length: MAX_AXLES * 2 }, () => ({ load: 0, loadRatio: 0, travel: 0.5, inContact: false, steer: 0 })),
   blockedByHandbrake: false,
   lowRange: false,
+  rpm: 0,
+  gear: 0,
+  engineLoad: 0,
+  driveLimit: null,
   tirePressure: NOMINAL_PRESSURE,
 })
 
@@ -79,6 +92,10 @@ export const writeTelemetry = (
   sim.articulation.forEach((a, i) => (t.articulation[i] = a))
   t.blockedByHandbrake = blockedByHandbrake
   t.lowRange = sim.drivetrain.lowRange
+  t.rpm = sim.drivetrain.gearbox.rpm
+  t.gear = sim.drivetrain.gearbox.gear
+  t.engineLoad = sim.drivetrain.load
+  t.driveLimit = sim.drivetrain.limit
   t.tirePressure = sim.tirePressure
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]

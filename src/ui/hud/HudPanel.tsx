@@ -17,6 +17,8 @@ export const usePolling = (update: () => void, enabled: boolean): void => {
 
 interface Props {
   title: string
+  /** Small tag next to the title. */
+  badge?: string
   startCollapsed?: boolean
   className?: string
   /** Rendered only while expanded, so collapsed panels cost nothing. */
@@ -24,12 +26,12 @@ interface Props {
 }
 
 /** Dark card with a collapsible title bar. */
-export const HudPanel = ({ title, startCollapsed = false, className = '', children }: Props) => {
+export const HudPanel = ({ title, badge, startCollapsed = false, className = '', children }: Props) => {
   const [collapsed, setCollapsed] = useState(startCollapsed)
   return (
     <div className={`hud-panel ${className} ${collapsed ? 'is-collapsed' : ''}`}>
       <button className="hud-panel__header" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed}>
-        {title} {collapsed ? '▸' : '▾'}
+        {title} {badge && <span className="hud-panel__badge">{badge}</span>} {collapsed ? '▸' : '▾'}
       </button>
       {!collapsed && children}
     </div>

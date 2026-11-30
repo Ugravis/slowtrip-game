@@ -108,7 +108,7 @@ describe('tire pressure: driving', () => {
     expect(speedAfter(SAND)).toBeLessThan(speedAfter(NOMINAL_PRESSURE) - 1)
   })
 
-  // Grip needed: tan 28° = 0.53. Road pressure: 0.5. Sand pressure: 0.5 · 1.29 = 0.65, less its rolling drag.
+  // Grip needed: tan 28° = 0.53. Road pressure: 0.5. Sand pressure: 0.5 · 1.29 = 0.65, less its rolling drag. Low range: grip alone decides.
   it('sand pressure climbs a 28° mud slope that road pressure slides back on', () => {
     const climb = (pressure: number) => {
       const tuning = { ...VEHICLES.solidAxle.tuning, frictionSlip: 0.5 }
@@ -118,7 +118,7 @@ describe('tire pressure: driving', () => {
       // Parked with dry grip: the handbrake could not hold the vehicle on the mud.
       settle(sim, VEHICLES.solidAxle.tuning, world, pressure)
       const z0 = sim.chassis.translation().z
-      const drivetrain = { ...DEFAULT_DRIVETRAIN, allWheelDrive: true }
+      const drivetrain = { ...DEFAULT_DRIVETRAIN, allWheelDrive: true, lowRange: true }
       run(world, sim, tuning, 6, { throttle: 1, steer: 0, handbrake: false, drivetrain, tirePressure: pressure })
       return z0 - sim.chassis.translation().z
     }

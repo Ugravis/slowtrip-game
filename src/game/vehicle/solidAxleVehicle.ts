@@ -2,7 +2,7 @@ import type { ImpulseJoint, JointData, RigidBody, Vector, World } from '@dimforg
 import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
-import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
+import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
 import { springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
@@ -105,7 +105,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
-    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length)
+    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec))
     this.steering = new Steering(this.spec, this.wheels)
   }
 
@@ -122,8 +122,8 @@ export class SolidAxleVehicle implements VehicleSim {
     const { spec, chassis, wheels, wheelStates } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
-    this.drivetrain.update(drive, input.throttle, speed, forwardGrade(chassis.rotation()), dt)
-    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.lowRange)
+    this.drivetrain.update(drive, input.throttle, speed, tuning, dt)
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
     this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer

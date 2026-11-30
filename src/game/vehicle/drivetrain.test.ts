@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_DRIVETRAIN, Drivetrain, distributeDrive, updateAutoRange, type DrivetrainState } from './drivetrain'
+import { DEFAULT_DRIVETRAIN, Drivetrain, distributeDrive, type DrivetrainState } from './drivetrain'
+import type { GearboxSpec } from './gearbox'
 import { VEHICLES, buildWheelSpecs } from './vehicleConfig'
 
 const MU = 1
 const pickup = buildWheelSpecs(VEHICLES.independent.spec)
 const truck = buildWheelSpecs(VEHICLES.truck.spec)
+const { tuning: T } = VEHICLES.solidAxle
 
 const split = (wheels: typeof pickup, total: number, loads: number[], state: Partial<DrivetrainState> = {}) => {
   const out = wheels.map(() => 0)
@@ -50,55 +52,12 @@ describe('distributeDrive', () => {
   })
 })
 
-describe('updateAutoRange', () => {
-  it('engages crawling uphill, not on the flat', () => {
-    expect(updateAutoRange(false, 1, 0.3, 1)).toBe(true)
-    expect(updateAutoRange(false, 1, 0.02, 1)).toBe(false)
-  })
-
-  it('uses the drive direction: reversing down the same slope is not a climb', () => {
-    expect(updateAutoRange(false, -1, 0.3, -1)).toBe(false)
-    expect(updateAutoRange(false, -1, -0.3, -1)).toBe(true)
-  })
-
-  it('rolling back against the throttle counts as stalling, not speed', () => {
-    expect(updateAutoRange(false, -5, 0.3, 1)).toBe(true)
-  })
-
-  it('holds between the engage and release thresholds', () => {
-    expect(updateAutoRange(true, 4, 0.12, 1)).toBe(true)
-    expect(updateAutoRange(true, 7, 0.3, 1)).toBe(false)
-    expect(updateAutoRange(true, 2, 0.02, 1)).toBe(false)
-  })
-})
-
-// Bumps rock the chassis nose up and down: judged step by step, the auto gearbox used to hunt
-// between ranges and pulse the wheel force by the low range ratio, throwing the vehicle about.
-describe('Drivetrain auto gearbox', () => {
+describe('Drivetrain', () => {
   const DT = 1 / 60
-  const tuning = { frictionSlip: 1, lowRangeRatio: 2.6 }
-  const drive = (grade: (t: number) => number, seconds: number) => {
-    const dt = new Drivetrain(pickup, 2)
-    let shifts = 0
-    let was = false
-    for (let i = 0; i < seconds / DT; i++) {
-      dt.update(DEFAULT_DRIVETRAIN, 1, 1.5, grade(i * DT), DT)
-      if (dt.lowRange !== was) shifts++
-      was = dt.lowRange
-    }
-    return { shifts, low: dt.lowRange }
-  }
-
-  it('does not hunt over bumps on the flat', () => {
-    expect(drive((t) => 0.45 * Math.sin(2 * Math.PI * 1.5 * t), 10).shifts).toBe(0)
-  })
-
-  it('engages once on a real climb', () => {
-    expect(drive(() => 0.3, 3)).toEqual({ shifts: 1, low: true })
-  })
+  const tuning = { frictionSlip: 1, lowRangeRatio: 2.6, engineForce: 1000 }
 
   it('eases the wheel force instead of stepping it, and drops it at once off the throttle', () => {
-    const dt = new Drivetrain(pickup, 2)
+    const dt = new Drivetrain(pickup, 2, VEHICLES.independent.spec.gearbox, 2000)
     const loads = [5000, 5000, 5000, 5000].map((load) => ({ load }))
     dt.split(4000, DEFAULT_DRIVETRAIN, loads, tuning, DT)
     expect(dt.force[2]).toBeGreaterThan(0)
@@ -107,5 +66,54 @@ describe('Drivetrain auto gearbox', () => {
     expect(dt.force[2]).toBeCloseTo(2000, 0)
     dt.split(0, DEFAULT_DRIVETRAIN, loads, tuning, DT)
     expect(dt.force[2]).toBe(0)
+  })
+})
+
+describe('Drivetrain low range', () => {
+  const range = (gearbox: GearboxSpec) => {
+    const dt = new Drivetrain(pickup, 2, gearbox, 2000)
+    dt.update({ ...DEFAULT_DRIVETRAIN, lowRange: true }, 1, 0, T, 1 / 60)
+    return dt.lowRange
+  }
+
+  it('engages only with a transfer case', () => {
+    const { gearbox } = VEHICLES.independent.spec
+    expect(range(gearbox)).toBe(true)
+    expect(range({ ...gearbox, lowRange: false })).toBe(false)
+  })
+})
+
+describe('Drivetrain load and limit', () => {
+  const DT = 1 / 60
+  const MASS = 2000
+  /** Full throttle for 1 s; `mu` sets the grip. Held: the vehicle stays put; free: the push alone moves it. */
+  const push = (mu: number, free = false) => {
+    const dt = new Drivetrain(pickup, 2, VEHICLES.independent.spec.gearbox, MASS)
+    const state = { ...DEFAULT_DRIVETRAIN, allWheelDrive: true }
+    const loads = [5000, 5000, 5000, 5000].map((load) => ({ load }))
+    let v = 0
+    for (let i = 0; i < 60; i++) {
+      dt.update(state, 1, v, T, DT)
+      const total = T.engineForce * 4 * dt.gearbox.traction
+      dt.split(total, state, loads, { ...T, frictionSlip: mu }, DT)
+      if (free) v += (dt.force.reduce((a, f) => a + f, 0) / MASS) * DT
+    }
+    return dt
+  }
+
+  it('held still with good grip: full load, power-limited', () => {
+    const dt = push(2)
+    expect(dt.load).toBeGreaterThan(0.9)
+    expect(dt.limit).toBe('power')
+  })
+
+  it('held still on ice: grip-limited', () => {
+    expect(push(0.1).limit).toBe('grip')
+  })
+
+  it('accelerating freely: light load, no limit', () => {
+    const dt = push(2, true)
+    expect(dt.load).toBeLessThan(0.3)
+    expect(dt.limit).toBe(null)
   })
 })
