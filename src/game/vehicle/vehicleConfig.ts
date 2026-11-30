@@ -143,8 +143,10 @@ export interface VehicleTuning {
   engineForce: number
   /** Top-gear speed at the governed engine speed, in m/s. */
   maxSpeed: number
-  /** Reverse gear: force relative to 1st gear, top speed relative to `maxSpeed`. */
+  /** Reverse gear force relative to 1st gear. */
   reverseRatio: number
+  /** Reverse gear speed at the governed engine speed (high range), in m/s. */
+  reverseSpeed: number
   /** Low range reduction: force × ratio, top speed ÷ ratio. */
   lowRangeRatio: number
   /** Brake impulse caps per wheel and per physics step. */
@@ -154,8 +156,10 @@ export interface VehicleTuning {
   coastBrake: number
   /** Max lead-axle angle at standstill, in radians (centerline: the inner wheel turns a little more). */
   maxSteer: number
-  /** Max angle multiplier at full speed. */
+  /** Max angle multiplier, reached at `steerFadeSpeed`. */
   highSpeedSteer: number
+  /** Speed at which the steering angle has faded to `highSpeedSteer`, in m/s. */
+  steerFadeSpeed: number
   /** Steering speed, in radians per second. */
   steerRate: number
 }
@@ -187,14 +191,16 @@ const SHARED_DRIVE = {
   sideFriction: 1,
   // 6400 N in all: 3200 per rear wheel in 2WD.
   engineForce: 1600,
-  maxSpeed: 22,
+  maxSpeed: 44,
   reverseRatio: 0.6,
+  reverseSpeed: 8.3,
   lowRangeRatio: 2.6,
   brake: 60,
   handbrake: 140,
   coastBrake: 4,
   maxSteer: 0.6,
   highSpeedSteer: 0.35,
+  steerFadeSpeed: 22,
   steerRate: 1.8,
 }
 
@@ -258,6 +264,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       engineForce: 2400,
       maxSpeed: 77,
       reverseRatio: 0.25,
+      reverseSpeed: 8.3,
+      steerFadeSpeed: 77,
       brake: 75,
       handbrake: 130,
       coastBrake: 3.5,
@@ -311,6 +319,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       engineForce: 1400,
       maxSpeed: 52,
       reverseRatio: 0.35,
+      reverseSpeed: 9.7,
+      steerFadeSpeed: 52,
       brake: 45,
       handbrake: 100,
       coastBrake: 3,
@@ -324,7 +334,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'independent',
       name: 'Independent 4x4',
       mass: 1800,
-      gearbox: { ratios: [2.9, 2.2, 1.7, 1.35, 1.12, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
+      gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       // Engine and gearbox sit low between the arms, under the frame rails.
       centerOfMass: { x: 0, y: -0.05, z: 0 },
       mountHeight: 0,
@@ -349,7 +359,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
       mass: 1600,
-      gearbox: { ratios: [2.9, 2.2, 1.7, 1.35, 1.12, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
+      gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       axleMass: 200,
       springSpacing: 0.62,
       springTopY: 0.1,
@@ -380,7 +390,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       driveline: FULL_DRIVELINE,
       mass: 5200,
       // Diesel: narrow rev band, so more, closer gears.
-      gearbox: { ratios: [3.2, 2.65, 2.2, 1.85, 1.55, 1.3, 1.13, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
+      gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.15, z: 0.2 },
       body: [
         // Frame rails and lower body, bumper to tail.
@@ -424,7 +434,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollCenter: 0.55,
       // Per wheel with all six driven (four share it in 6x4), for about 7.3 t.
       engineForce: 3200,
-      maxSpeed: 18,
+      maxSpeed: 28,
+      reverseSpeed: 6.9,
+      steerFadeSpeed: 18,
       brake: 180,
       handbrake: 450,
       coastBrake: 12,
@@ -440,7 +452,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mass: 16000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less
       // multiplication, so a 20° slope still needs low range.
-      gearbox: { ratios: [3.3, 2.96, 2.66, 2.38, 2.14, 1.92, 1.72, 1.54, 1.38, 1.24, 1.11, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },
+      gearbox: { ratios: [5.16, 4.63, 4.16, 3.72, 3.34, 3, 2.5, 2.08, 1.73, 1.44, 1.2, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },
       centerOfMass: { x: 0, y: 0.2, z: 0.3 },
       body: [
         // Armored lower hull, bumper to tail.
@@ -489,7 +501,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollCenter: 0.65,
       // Per wheel with all ten driven (six share it in 2WD), for about 21.5 t.
       engineForce: 3900,
-      maxSpeed: 16,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      steerFadeSpeed: 16,
       brake: 530,
       handbrake: 1300,
       coastBrake: 35,

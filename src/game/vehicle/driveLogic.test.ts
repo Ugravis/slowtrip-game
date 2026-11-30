@@ -48,7 +48,7 @@ describe('steerToward', () => {
     for (let i = 0; i < 120; i++) a = steerToward(1, 0, a, T, DT)
     expect(a).toBeCloseTo(T.maxSteer)
     let b = 0
-    for (let i = 0; i < 120; i++) b = steerToward(1, T.maxSpeed, b, T, DT)
+    for (let i = 0; i < 120; i++) b = steerToward(1, T.steerFadeSpeed, b, T, DT)
     expect(b).toBeCloseTo(T.maxSteer * T.highSpeedSteer)
   })
 })
