@@ -14,6 +14,7 @@ import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
+import { Driveline } from './Driveline'
 import { Headlights } from './Headlights'
 import { ChassisFrame } from './ChassisFrame'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from './SolidAxleRig'
@@ -73,6 +74,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <BodyShell spec={spec} />
           <ChassisFrame spec={spec} anchors={springTops} />
           <Headlights spec={spec} on={lights} />
+          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
         </group>
       </RigidBody>
       {spec.axles.map((_, axle) => {

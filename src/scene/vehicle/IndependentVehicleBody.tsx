@@ -7,6 +7,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
+import { Driveline } from './Driveline'
 import { Headlights } from './Headlights'
 import { IndependentRig } from './IndependentRig'
 
@@ -51,6 +52,7 @@ export const IndependentVehicleBody = ({ spawn, groundAt, chassisRef }: Props) =
         <BodyShell spec={SPEC} />
         <Headlights spec={SPEC} on={lights} />
         <IndependentRig spec={SPEC} sim={sim} />
+        <Driveline spec={SPEC} sim={sim} chassisRef={chassisRef} />
       </group>
     </RigidBody>
   )
