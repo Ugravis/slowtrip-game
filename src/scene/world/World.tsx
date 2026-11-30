@@ -13,6 +13,7 @@ import { MapCamera } from '@/scene/player/MapCamera'
 import { Walker } from '@/scene/player/Walker'
 import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
 import { useDebugStore } from '@/state/debugStore'
+import { ParkingSigns } from './ParkingSigns'
 import { SpawnMarker } from './SpawnMarker'
 import { Terrain } from './Terrain'
 import { TestLab } from './testLab/TestLab'
@@ -42,6 +43,7 @@ const Actors = ({ spawn, groundAt, size }: ActorsProps) => {
   return (
     <>
       <SpawnMarker center={spawn} layout={FLEET_SPAWN} />
+      <ParkingSigns center={spawn} layout={FLEET_SPAWN} />
       <HumanSilhouette position={[spawn.x + FLEET_SPAWN.silhouette.x, spawn.y, spawn.z + FLEET_SPAWN.silhouette.z]} />
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} />
       <InputBinding />
