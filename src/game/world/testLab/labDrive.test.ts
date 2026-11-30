@@ -32,7 +32,7 @@ const labWorld = () => {
 describe('test lab drive-through', () => {
   for (const id of ['independent', 'solidAxle', 'truck', 'military'] as const)
     it(`${id} crosses every lane without falling through or blowing up`, () => {
-      for (const x of [-90, -75, -60, -45, -30, -15, 15, 30, 45, 60, 75, 90]) {
+      for (const x of [-90, -75, -60, -45, -30, -15, 15, 30, 45, 60, 75, 90, 105]) {
         const world = labWorld()
         const sim = id === 'military' ? createMilitary(world) : id === 'truck' ? createTruck(world) : id === 'solidAxle' ? createSolid(world) : createIndependent(world)
         sim.resetPose({ x: x === -60 ? -61.5 : x, y: 1.4, z: -20 }, 0)
@@ -67,3 +67,4 @@ describe('forest trail logs', () => {
     world.free()
   })
 })
+

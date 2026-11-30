@@ -55,7 +55,7 @@ describe('test lab layout', () => {
     const mesh = buildBlockMesh(layout.blocks)
     const n = mesh.positions.length / 3
     expect(mesh.indices.length % 3).toBe(0)
-    expect(Math.max(...mesh.indices)).toBeLessThan(n)
+    expect(mesh.indices.reduce((m, i) => Math.max(m, i), 0)).toBeLessThan(n)
     for (const v of mesh.positions) expect(Number.isFinite(v)).toBe(true)
     for (let i = 1; i < mesh.positions.length; i += 3) expect(mesh.positions[i]!).toBeGreaterThanOrEqual(0)
   })
