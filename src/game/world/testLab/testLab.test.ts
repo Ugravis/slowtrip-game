@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FLEET_SPAWN } from '@/game/vehicle'
 import { buildBlockMesh } from './blocks'
 import { buildTestLab, labHeightAt, stationAt } from './layout'
+import { sampleRoute } from './mountainRoad'
 import { woodRotation } from './natureStations'
 import { LANE_START_Z } from './stationKit'
 
@@ -49,6 +50,21 @@ describe('test lab layout', () => {
     expect(stationAt(layout, -90, LANE_START_Z - 20)?.id).toBe('ramp-stepped')
     expect(stationAt(layout, 45, LANE_START_Z - 100)?.id).toBe('forest')
     for (const st of layout.stations) expect(stationAt(layout, st.start.x, st.start.z)?.id).toBe(st.id)
+  })
+
+  it('lays a flat mountain road on the floor, clear of itself and of the other stations', () => {
+    const { samples } = sampleRoute(-130, -40, 0)
+    const half = layout.size / 2
+    for (const { x, z } of samples) {
+      expect(Math.abs(x)).toBeLessThan(half - 10)
+      expect(Math.abs(z)).toBeLessThan(half - 10)
+      expect(labHeightAt(layout, x, z)).toBe(0)
+      expect(stationAt(layout, x, z)?.id).toBe('mountain-road')
+    }
+    // Two 7 m lanes: centers farther apart than 1.5 widths wherever the road folds back (hairpins).
+    for (let i = 0; i < samples.length; i += 2)
+      for (let j = i + 60; j < samples.length; j += 2)
+        expect(Math.hypot(samples[i]!.x - samples[j]!.x, samples[i]!.z - samples[j]!.z)).toBeGreaterThan(10.5)
   })
 
   it('builds a trimesh-safe mesh', () => {

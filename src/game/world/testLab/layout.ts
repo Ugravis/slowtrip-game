@@ -2,6 +2,7 @@ import { blockHeightAt } from './blocks'
 import { laneChange, skidPad, straight } from './courseStations'
 import { forestTrail, rockGarden } from './natureStations'
 import { hardGround } from './hardGround'
+import { mountainRoad } from './mountainRoad'
 import { roughGround } from './roughGround'
 import type { StationOut } from './stationKit'
 import { continuousRamp, crossAxle, ditches, jumps, sideSlope, speedHumps, steppedRamp, steps, washboard } from './stations'
@@ -16,7 +17,10 @@ export interface LabVehicleSize {
   width: number
 }
 
-/** Fixed greybox map: lanes 15 m apart running north from the spawn, open areas to the south. Deterministic. */
+/**
+ * Fixed greybox map: lanes 15 m apart running north from the spawn, a mountain road west of them,
+ * open areas to the south. Deterministic.
+ */
 export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   const out: StationOut[] = [
     steppedRamp(-90),
@@ -35,6 +39,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     hardGround(105),
     skidPad(110),
     straight(270, -340, 340),
+    mountainRoad(-130, -40),
   ]
   return {
     size: SIZE,
