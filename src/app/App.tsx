@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
@@ -15,9 +16,12 @@ import { GearboxPanel } from '@/ui/hud/GearboxPanel'
 import { TirePressurePanel } from '@/ui/hud/TirePressurePanel'
 import { StationBar } from '@/ui/hud/StationBar'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
+import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
 
 export const App = () => {
   const isTouch = useIsTouchDevice()
+  const [welcome, setWelcome] = useState(true)
+  const closeWelcome = useCallback(() => setWelcome(false), [])
   // Orbit controls need the raw touches in map view.
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const map = useDebugStore((s) => s.map)
@@ -42,6 +46,7 @@ export const App = () => {
       )}
       <BiomeLegend />
       <DebugPanel>{!isTouch && <ControlsHint />}</DebugPanel>
+      {welcome && <WelcomePopup touch={isTouch} onClose={closeWelcome} />}
     </div>
   )
 }
