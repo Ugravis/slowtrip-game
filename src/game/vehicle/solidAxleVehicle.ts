@@ -2,6 +2,7 @@ import type { ImpulseJoint, JointData, RigidBody, Vector, World } from '@dimforg
 import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
+import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
 import { springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
@@ -66,6 +67,7 @@ export class SolidAxleVehicle implements VehicleSim {
   private readonly spin: number[]
   private readonly hold: StandstillHold
   private steer = 0
+  readonly drivetrain: Drivetrain
   private tuning: VehicleTuning
 
   constructor(
@@ -99,6 +101,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
+    this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length)
   }
 
   applyTuning(t: VehicleTuning): void {
@@ -112,7 +115,12 @@ export class SolidAxleVehicle implements VehicleSim {
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
     this.tuning = tuning
     const { spec, chassis, wheels, wheelStates } = this
-    const cmd = computeDrive(input, this.forwardSpeed(), this.steer, tuning, dt)
+    const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
+    const speed = this.forwardSpeed()
+    this.drivetrain.update(drive, input.throttle, speed, forwardGrade(chassis.rotation()), dt)
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.lowRange)
+    this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
+    const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
 
@@ -189,7 +197,6 @@ export class SolidAxleVehicle implements VehicleSim {
       // Grip goes straight to the chassis: axle fore/aft and lateral motion is locked to it, and
       // pushing the light axle would leave the joint solver to relay an impulse sized for the whole
       // vehicle, which it does poorly (lateral drift, 20 Hz oscillation).
-      const driving = w.driven && cmd.engineForce !== 0
       const vLong = applyGrip(
         chassis,
         {
@@ -198,8 +205,8 @@ export class SolidAxleVehicle implements VehicleSim {
           carrier: aq,
           steer: s.steer,
           load,
-          driveForce: driving ? cmd.engineForce : 0,
-          brake: driving ? 0 : cmd.brake,
+          driveForce: wheelForce[i]!,
+          brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
           hold: this.hold.target(i, main.point),
         },
         massShare,
