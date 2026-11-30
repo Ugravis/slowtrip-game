@@ -6,6 +6,7 @@ import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
 import { springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
+import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import {
   axleRestOffset,
@@ -68,6 +69,7 @@ export class SolidAxleVehicle implements VehicleSim {
   private readonly hold: StandstillHold
   private steer = 0
   readonly drivetrain: Drivetrain
+  tirePressure = NOMINAL_PRESSURE
   private tuning: VehicleTuning
 
   constructor(
@@ -151,6 +153,8 @@ export class SolidAxleVehicle implements VehicleSim {
 
     const massShare = totalMass(spec) / wheels.length
     const r = spec.wheelRadius
+    this.tirePressure = approachPressure(this.tirePressure, input.tirePressure ?? NOMINAL_PRESSURE, dt)
+    const tire = tireEffect(this.tirePressure)
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
       const s = wheelStates[i]!
@@ -179,7 +183,7 @@ export class SolidAxleVehicle implements VehicleSim {
       let main: TireContact | null = null
       for (const c of [edge, floor]) {
         if (!c) continue
-        const l = this.pushTire(axle, c, spec, dt)
+        const l = this.pushTire(axle, c, spec, tire, dt)
         if (l > load) {
           load = l
           main = c
@@ -188,6 +192,7 @@ export class SolidAxleVehicle implements VehicleSim {
       if (!main) {
         s.inContact = false
         s.load = 0
+        s.deflection = 0
         this.hold.release(i)
         this.spin[i]! *= AIR_SPIN_DECAY
         s.rotation -= this.spin[i]! * dt
@@ -208,6 +213,7 @@ export class SolidAxleVehicle implements VehicleSim {
           driveForce: wheelForce[i]!,
           brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
           hold: this.hold.target(i, main.point),
+          tire,
         },
         massShare,
         tuning,
@@ -216,8 +222,9 @@ export class SolidAxleVehicle implements VehicleSim {
 
       s.inContact = true
       s.load = load
-      // Locked by the parking brake, otherwise rolling with the ground.
-      this.spin[i] = input.handbrake ? 0 : vLong / r
+      s.deflection = Math.min(main.squash, MAX_SQUASH)
+      // Locked by the parking brake, otherwise rolling with the ground (radius shortened by the squash).
+      this.spin[i] = input.handbrake ? 0 : vLong / (r - s.deflection)
       s.rotation -= this.spin[i]! * dt
     }
 
@@ -258,10 +265,11 @@ export class SolidAxleVehicle implements VehicleSim {
     return c.distance < r ? { point: c.point, normal: c.normal, squash: r - c.distance } : null
   }
 
-  /** Tire spring-damper on the axle, along the contact normal. Returns the load, in N. */
-  private pushTire(axle: RigidBody, c: TireContact, spec: SolidAxleSpec, dt: number): number {
+  /** Tire spring-damper on the axle, along the contact normal; softer when deflated. Returns the load, in N. */
+  private pushTire(axle: RigidBody, c: TireContact, spec: SolidAxleSpec, tire: TireEffect, dt: number): number {
     const vn = dot(axle.velocityAtPoint(c.point as Vector), c.normal)
-    const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness, spec.tireDamping)
+    // Damping follows √stiffness: the same damping ratio at every pressure.
+    const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness * tire.stiffness, spec.tireDamping * Math.sqrt(tire.stiffness))
     // Bottomed out: stop the approach without springing back (no launch off tall edges).
     const rim = c.squash > MAX_SQUASH ? Math.max(0, -vn) * spec.axleMass : 0
     axle.applyImpulseAtPoint(scale(c.normal, load * dt + rim), c.point, true)

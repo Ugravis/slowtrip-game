@@ -57,6 +57,8 @@ export interface GripInput {
   massShare: number
   frictionSlip: number
   sideFriction: number
+  /** Rolling resistance coefficient (drag force / load); 0 or absent: none. */
+  rolling?: number
   dt: number
 }
 
@@ -72,10 +74,12 @@ export interface GripOutput {
  * friction circle (μ · load).
  */
 export const solveGrip = (i: GripInput): GripOutput => {
+  // Rolling resistance slows the rolling, never reverses it: capped by what stops the wheel.
+  const roll = (i.rolling ?? 0) * i.load * i.dt
   let long =
     i.driveForce !== 0
-      ? i.driveForce * i.dt
-      : clamp(-(i.vLong + i.gLong * i.dt) * i.massShare, -i.brake, i.brake)
+      ? i.driveForce * i.dt - clamp(i.vLong * i.massShare, -roll, roll)
+      : clamp(-(i.vLong + i.gLong * i.dt) * i.massShare, -i.brake - roll, i.brake + roll)
   let lat = -(i.vLat + i.gLat * i.dt) * i.massShare * i.sideFriction
   const max = i.load * i.frictionSlip * i.dt
   const mag = Math.hypot(long, lat)

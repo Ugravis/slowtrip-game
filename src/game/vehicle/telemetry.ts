@@ -1,5 +1,6 @@
 import { lerp, type Vec3 } from '@/game/core/math'
 import { attitudeOf } from './attitude'
+import { NOMINAL_PRESSURE } from './tirePressure'
 import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
 
@@ -38,6 +39,8 @@ export interface VehicleTelemetry {
   blockedByHandbrake: boolean
   /** Low range in use, whoever chose it (driver or auto gearbox). */
   lowRange: boolean
+  /** Actual tire pressure, in bar (may still be moving toward the driver's target). */
+  tirePressure: number
 }
 
 export const createTelemetry = (): VehicleTelemetry => ({
@@ -52,6 +55,7 @@ export const createTelemetry = (): VehicleTelemetry => ({
   wheels: Array.from({ length: MAX_AXLES * 2 }, () => ({ load: 0, loadRatio: 0, travel: 0.5, inContact: false, steer: 0 })),
   blockedByHandbrake: false,
   lowRange: false,
+  tirePressure: NOMINAL_PRESSURE,
 })
 
 export const writeTelemetry = (
@@ -75,6 +79,7 @@ export const writeTelemetry = (
   sim.articulation.forEach((a, i) => (t.articulation[i] = a))
   t.blockedByHandbrake = blockedByHandbrake
   t.lowRange = sim.drivetrain.lowRange
+  t.tirePressure = sim.tirePressure
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]
     if (!w) return

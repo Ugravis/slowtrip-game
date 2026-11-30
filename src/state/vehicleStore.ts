@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
-import { DEFAULT_DRIVETRAIN, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId } from '@/game/vehicle'
+import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId } from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
 export interface VehicleToggles extends DrivetrainState {
@@ -8,6 +8,8 @@ export interface VehicleToggles extends DrivetrainState {
   handbrake: boolean
   /** Headlights, toggled with L. */
   lights: boolean
+  /** Target tire pressure, in bar, set from the Tire pressure panel; the tires reach it at the inflation rate. */
+  tirePressure: number
 }
 
 /** Driver-facing state: which vehicle is driven, and each vehicle's toggles. */
@@ -21,6 +23,7 @@ interface VehicleState {
   toggleHandbrake: () => void
   toggleLights: () => void
   setDrivetrain: (patch: Partial<DrivetrainState>) => void
+  setTirePressure: (bar: number) => void
   /** Next vehicle (Tab); the one left behind gets its parking brake. */
   switchVehicle: () => void
   requestUpright: () => void
@@ -33,7 +36,7 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
   active: VEHICLE_IDS[0]!,
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, ...DEFAULT_DRIVETRAIN }])) as Record<
+  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, ...DEFAULT_DRIVETRAIN }])) as Record<
     VehicleId,
     VehicleToggles
   >,
@@ -42,6 +45,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
   toggleHandbrake: () => set((s) => patchActive(s, (v) => ({ handbrake: !v.handbrake }))),
   toggleLights: () => set((s) => patchActive(s, (v) => ({ lights: !v.lights }))),
   setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
+  setTirePressure: (bar) => set((s) => patchActive(s, () => ({ tirePressure: bar }))),
   switchVehicle: () =>
     set((s) => {
       const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + 1) % VEHICLE_IDS.length]!

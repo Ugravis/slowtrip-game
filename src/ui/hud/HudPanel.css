@@ -174,3 +174,73 @@
   width: 18px;
   height: 18px;
 }
+
+/* Tire pressure */
+.tires__readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.tires__value {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tires__state {
+  font-size: 8px;
+  text-transform: uppercase;
+  color: #f2c14e;
+}
+.tires__slider {
+  position: relative;
+  margin: 2px 0 4px;
+}
+.tires__slider input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: #2a6fdb;
+  cursor: pointer;
+}
+/* Preset marks under the track; the thumb inset keeps them aligned with its center. */
+.tires__ticks {
+  position: relative;
+  height: 4px;
+  margin: 0 7px;
+}
+.tires__ticks span {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 4px;
+  background: rgb(255 255 255 / 0.5);
+}
+.tires__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.tires__preset {
+  all: unset;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 9px;
+  cursor: pointer;
+}
+.tires__preset.is-on {
+  background: #2a6fdb;
+}
+.tires__effects {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  opacity: 0.75;
+}
+/* Touch: finger-sized targets. */
+.hud-stack.is-touch .tires__slider input {
+  height: 28px;
+}
+.hud-stack.is-touch .tires__preset {
+  padding: 6px 7px;
+}

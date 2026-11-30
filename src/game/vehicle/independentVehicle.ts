@@ -6,6 +6,7 @@ import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
 import { springAccel, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
+import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './tirePressure'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import { boxInertia, buildWheelSpecs, type IndependentSpec, type VehicleTuning, type WheelSpec } from './vehicleConfig'
 import { WheelProbe, onPlane, restOnPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
@@ -60,6 +61,7 @@ export class IndependentVehicle implements VehicleSim {
   private readonly hold: StandstillHold
   private steer = 0
   readonly drivetrain: Drivetrain
+  tirePressure = NOMINAL_PRESSURE
 
   constructor(
     world: World,
@@ -109,6 +111,10 @@ export class IndependentVehicle implements VehicleSim {
     const shortest = tuning.restLength - tuning.maxTravel
     const r = spec.wheelRadius
     const massShare = spec.mass / wheels.length
+    this.tirePressure = approachPressure(this.tirePressure, input.tirePressure ?? NOMINAL_PRESSURE, dt)
+    const tire = tireEffect(this.tirePressure)
+    // The suspension is tuned on road tires: only the squash beyond theirs moves the hub (negative when harder).
+    const sink = tire.deflection - NOMINAL_TIRE.deflection
 
     // Sweep each wheel down its suspension axis; the hub stops where the tread first touches.
     for (let i = 0; i < wheels.length; i++) {
@@ -131,6 +137,8 @@ export class IndependentVehicle implements VehicleSim {
           contact = { length: restOnPlane(mount, down, floor, r) ?? contact.length, point: floor.point, normal: floor.normal, wall: null }
         }
 
+        // No tire spring here: the static squash lowers the hub on the ground (softer tires sit lower).
+        contact.length = Math.min(contact.length + sink, longest)
       }
       hits[i] = contact
       s.suspensionLength = contact ? contact.length : longest
@@ -143,6 +151,7 @@ export class IndependentVehicle implements VehicleSim {
       if (!hit) {
         s.inContact = false
         s.load = 0
+        s.deflection = 0
         this.hold.release(i)
         s.travel = 0
         this.prevLength[i] = null
@@ -183,6 +192,7 @@ export class IndependentVehicle implements VehicleSim {
       this.supports[i] = { point, normal, load }
       s.inContact = true
       s.load = load
+      s.deflection = Math.max(0, sink)
       s.suspensionLength = Math.max(length, shortest)
       s.travel = travelRatio(length, tuning)
     }
@@ -204,13 +214,15 @@ export class IndependentVehicle implements VehicleSim {
           driveForce: wheelForce[i]!,
           brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
           hold: this.hold.target(i, support.point),
+          tire,
         },
         massShare,
         tuning,
         dt,
       )
       // Locked by the parking brake, otherwise rolling with the ground.
-      this.spin[i] = input.handbrake ? 0 : vLong / r
+      // Rolling radius: the hub sits `sink` closer to the ground than on road tires.
+      this.spin[i] = input.handbrake ? 0 : vLong / (r - sink)
       s.rotation -= this.spin[i]! * dt
     }
 

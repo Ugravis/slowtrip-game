@@ -58,7 +58,7 @@ export const IndependentRig = ({ spec, sim }: Props) => {
   const springsRef = useRef<InstancedMesh>(null)
   const spindlesRef = useRef<InstancedMesh>(null)
   const armsRef = useRef<InstancedMesh>(null)
-  const handles = useWheelHandles(wheels.length)
+  const handles = useWheelHandles(wheels.length, spec.wheelRadius, spec.wheelWidth)
   const tmp = useMemo(
     () => ({
       dummy: new Object3D(),
