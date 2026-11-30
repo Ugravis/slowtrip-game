@@ -13,7 +13,8 @@
   top: max(56px, env(safe-area-inset-top));
 }
 .hud-panel {
-  width: 140px;
+  /* One width for every panel, sized for the widest (Wheels). */
+  width: 180px;
   padding: 5px 7px;
   border-radius: 6px;
   background: rgb(20 22 20 / 0.72);
@@ -22,10 +23,6 @@
   font-variant-numeric: tabular-nums;
   user-select: none;
   pointer-events: auto;
-}
-.hud-panel.is-collapsed {
-  width: auto;
-  align-self: flex-start;
 }
 .hud-panel__header {
   all: unset;
@@ -79,18 +76,6 @@
 .gearbox__fill--load {
   background: linear-gradient(90deg, #4a8fe0 0%, #e8b030 75%, #e03a2a 100%);
 }
-.gearbox__limit {
-  margin-bottom: 3px;
-  font-size: 8px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #f2c14e;
-}
-.gearbox__limit[data-limit='power'] {
-  color: #ff6a55;
-}
-
 /* Attitude */
 .attitude__row {
   display: grid;
@@ -136,63 +121,96 @@
   opacity: 0.6;
 }
 
-/* Suspension */
-.suspension__top {
+/* Wheels */
+.wheels__top {
   display: block;
   width: 100%;
   margin-top: 2px;
 }
-.suspension__frame {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.35);
+.wheels__head {
+  fill: rgb(255 255 255 / 0.6);
+  font-size: 7px;
+  letter-spacing: 0.06em;
 }
-.suspension__axle {
-  stroke: rgb(255 255 255 / 0.35);
+.wheels__head-steer {
+  fill: #9fd0ff;
+}
+.wheels__frame {
+  fill: rgb(255 255 255 / 0.04);
+  stroke: rgb(255 255 255 / 0.3);
+}
+.wheels__axle {
+  stroke: rgb(255 255 255 / 0.25);
   stroke-width: 2;
 }
-.suspension__tire {
+.wheels__axle-name {
+  fill: rgb(255 255 255 / 0.75);
+  font-size: 7px;
+  font-weight: 600;
+}
+.wheels__tilt {
+  fill: #f2c14e;
+  font-size: 7px;
+}
+.wheels__tire {
   stroke: rgb(0 0 0 / 0.5);
 }
-.suspension__travel-bg {
-  fill: rgb(255 255 255 / 0.12);
+.wheels__travel-bg {
+  fill: rgb(255 255 255 / 0.1);
 }
-.suspension__travel {
-  fill: #6fb6ff;
+.wheels__travel {
+  fill: rgb(255 255 255 / 0.65);
 }
-.suspension__travel.is-limit {
+.wheels__travel.is-limit {
   fill: #e03a2a;
 }
-.suspension__rest {
+.wheels__rest {
   stroke: #fff;
   stroke-width: 1;
 }
-.suspension__load {
+.wheels__load {
   fill: #fff;
-  font-size: 11px;
-}
-.suspension__small {
-  fill: rgb(255 255 255 / 0.55);
-  font-size: 7px;
-  letter-spacing: 0.08em;
-}
-.suspension__articulation {
-  white-space: nowrap;
   font-size: 9px;
-  opacity: 0.9;
+  font-weight: 600;
 }
-.suspension__legend {
+.wheels__steer {
+  fill: #9fd0ff;
+  font-size: 8px;
+}
+.wheels__group {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-dasharray: 3 3;
+}
+.wheels__legend {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   margin-top: 2px;
   font-size: 8px;
-  opacity: 0.75;
+  white-space: nowrap;
+  opacity: 0.8;
 }
-.suspension__legend span {
+.wheels__swatch,
+.wheels__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.wheels__legend i {
+  display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  margin-left: 3px;
+}
+.wheels__key--travel {
+  width: 4px !important;
+  height: 9px !important;
+  border-radius: 0 !important;
+  background: rgb(255 255 255 / 0.65);
+}
+.wheels__tilt-key {
+  color: #f2c14e;
+  font-weight: 600;
 }
 
 /* Drivetrain */

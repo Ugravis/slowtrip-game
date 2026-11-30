@@ -7,7 +7,7 @@ import { ControlsHint } from '@/ui/hud/ControlsHint'
 import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
-import { SuspensionPanel } from '@/ui/hud/SuspensionPanel'
+import { WheelsPanel } from '@/ui/hud/WheelsPanel'
 import { DrivetrainPanel } from '@/ui/hud/DrivetrainPanel'
 import { GearboxPanel } from '@/ui/hud/GearboxPanel'
 import { TirePressurePanel } from '@/ui/hud/TirePressurePanel'
@@ -28,7 +28,7 @@ export const App = () => {
       {cameraMode !== 'map' && (
         <HudStack touch={isTouch}>
           <AttitudePanel touch={isTouch} />
-          <SuspensionPanel touch={isTouch} />
+          <WheelsPanel touch={isTouch} />
           <DrivetrainPanel />
           <GearboxPanel />
           <TirePressurePanel />
