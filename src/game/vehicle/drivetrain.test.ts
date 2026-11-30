@@ -59,12 +59,12 @@ describe('Drivetrain', () => {
   it('eases the wheel force instead of stepping it, and drops it at once off the throttle', () => {
     const dt = new Drivetrain(pickup, 2, VEHICLES.independent.spec.gearbox, 2000)
     const loads = [5000, 5000, 5000, 5000].map((load) => ({ load }))
-    dt.split(4000, DEFAULT_DRIVETRAIN, loads, tuning, DT)
+    dt.split(4000, loads, tuning, DT)
     expect(dt.force[2]).toBeGreaterThan(0)
     expect(dt.force[2]).toBeLessThan(2000 * 0.3)
-    for (let i = 0; i < 60; i++) dt.split(4000, DEFAULT_DRIVETRAIN, loads, tuning, DT)
+    for (let i = 0; i < 60; i++) dt.split(4000, loads, tuning, DT)
     expect(dt.force[2]).toBeCloseTo(2000, 0)
-    dt.split(0, DEFAULT_DRIVETRAIN, loads, tuning, DT)
+    dt.split(0, loads, tuning, DT)
     expect(dt.force[2]).toBe(0)
   })
 })
@@ -95,7 +95,7 @@ describe('Drivetrain load and limit', () => {
     for (let i = 0; i < 60; i++) {
       dt.update(state, 1, v, T, DT)
       const total = T.engineForce * 4 * dt.gearbox.traction
-      dt.split(total, state, loads, { ...T, frictionSlip: mu }, DT)
+      dt.split(total, loads, { ...T, frictionSlip: mu }, DT)
       if (free) v += (dt.force.reduce((a, f) => a + f, 0) / MASS) * DT
     }
     return dt
@@ -115,5 +115,21 @@ describe('Drivetrain load and limit', () => {
     const dt = push(2, true)
     expect(dt.load).toBeLessThan(0.3)
     expect(dt.limit).toBe(null)
+  })
+})
+
+describe('Drivetrain hardware', () => {
+  it('ignores all-wheel drive and diff lock without the hardware', () => {
+    const wheels = buildWheelSpecs(VEHICLES.sedan.spec)
+    const { spec } = VEHICLES.sedan
+    const dt = new Drivetrain(wheels, 2, spec.gearbox, spec.mass, spec.driveline)
+    dt.update({ allWheelDrive: true, diffLock: true, lowRange: true }, 1, 0, T, 1 / 60)
+    // Front-wheel drive only, open diffs, no low range.
+    expect(dt.driven).toEqual([true, true, false, false])
+    expect(dt.diffLock).toBe(false)
+    expect(dt.lowRange).toBe(false)
+    // A lifted front wheel leaves the open axle with nothing.
+    for (let i = 0; i < 60; i++) dt.split(4000, [0, 5000, 5000, 5000].map((load) => ({ load })), { frictionSlip: 1, lowRangeRatio: 2.6, engineForce: 1000 }, 1 / 60)
+    expect(dt.force.every((f) => f === 0)).toBe(true)
   })
 })

@@ -14,8 +14,9 @@ export const VehicleHud = () => {
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
-  const allWheelDrive = useVehicleStore((s) => s.vehicles[s.active].allWheelDrive)
-  const diffLock = useVehicleStore((s) => s.vehicles[s.active].diffLock)
+  // Only what the driveline honors (see `DrivelineSpec`).
+  const allWheelDrive = useVehicleStore((s) => s.vehicles[s.active].allWheelDrive && VEHICLES[s.active].spec.driveline.allWheelDrive)
+  const diffLock = useVehicleStore((s) => s.vehicles[s.active].diffLock && VEHICLES[s.active].spec.driveline.diffLock)
   const lowRef = useRef<HTMLSpanElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)

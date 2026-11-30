@@ -2,7 +2,7 @@ import { useAfterPhysicsStep, useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import type { Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import { headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { Parking, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 
@@ -13,7 +13,8 @@ const THROTTLE_DEADZONE = 0.05
 /**
  * Shared per-vehicle plumbing: live tuning, respawn / upright requests, and the
  * fixed-step drive loop. Only the active vehicle gets the driver's input and
- * writes the telemetry; the others idle on their parking brake.
+ * writes the telemetry; the others idle on their parking brake and, once settled,
+ * sleep without being stepped (see `Parking`).
  * Call it after the effect that creates the simulation.
  */
 export const useVehicleLoop = (
@@ -28,6 +29,7 @@ export const useVehicleLoop = (
   const teleport = useVehicleStore((s) => s.teleport)
   const handledTeleport = useRef(teleport.token)
   const { chassis } = spawnSlot(id)
+  const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
 
   const spawnPosition = useCallback((): Vec3 => {
     const x = spawn.x + chassis.x
@@ -59,7 +61,10 @@ export const useVehicleLoop = (
   useEffect(
     () =>
       useDebugStore.subscribe((s, prev) => {
-        if (s.vehicle[id] !== prev.vehicle[id]) sim.current?.applyTuning(s.vehicle[id])
+        if (s.vehicle[id] === prev.vehicle[id]) return
+        sim.current?.applyTuning(s.vehicle[id])
+        // New springs or grip: let a parked vehicle settle on them.
+        for (const b of sim.current?.bodies ?? []) b.wakeUp()
       }),
     [id, sim],
   )
@@ -69,6 +74,8 @@ export const useVehicleLoop = (
     if (!s) return
     const { active, vehicles } = useVehicleStore.getState()
     const isActive = active === id
+    if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
+    if (!parking.current.parking.update(!isActive && vehicles[id].handbrake, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its camera is on.
     const axes = isActive && useDebugStore.getState().cameraMode === 'player' ? inputManager.readAxes() : NEUTRAL_AXES
     const toggles = vehicles[id]
@@ -81,7 +88,10 @@ export const useVehicleLoop = (
     if (isActive) writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE)
   })
 
-  useAfterPhysicsStep(() => sim.current?.afterStep())
+  useAfterPhysicsStep(() => {
+    const s = sim.current
+    if (s && !s.chassis.isSleeping()) s.afterStep()
+  })
 
   return spawnPosition
 }

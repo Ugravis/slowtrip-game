@@ -1,5 +1,5 @@
 import { clamp } from '@/game/core/math'
-import type { VehicleTuning } from './vehicleConfig'
+import type { VehicleSpec, VehicleTuning } from './vehicleConfig'
 
 /** Bump stops / limit straps: this many times stiffer than the spring, with extra damping. */
 const STOP_STIFFNESS_RATIO = 8
@@ -42,6 +42,25 @@ export const springAccel = (length: number, rate: number, t: VehicleTuning, blow
   if (length < min) a += STOP_STIFFNESS_RATIO * t.stiffness * (min - length) * stopShare(extension) - STOP_DAMPING * Math.min(rate, 0)
   else if (length > max) a -= STOP_STIFFNESS_RATIO * t.stiffness * (length - max) + STOP_DAMPING * Math.max(rate, 0)
   return a
+}
+
+/** No axle gets springs softer than this share of the average: keeps odd layouts sprung. */
+const MIN_SPRING_SCALE = 0.25
+
+/**
+ * Spring (and damper) rate of each axle relative to the tuning's, from front to back. Rated for the
+ * static load like a manufacturer would: every spring sags the same, so the body sits level however
+ * the sprung mass is spread. Rates follow a linear law along the chassis, the one set that balances
+ * both the weight and its moment about the center of mass for any axle count (the lever rule with
+ * two axles). Their average stays 1: the tuning's static sag holds for every wheel.
+ */
+export const axleSpringScales = (spec: Pick<VehicleSpec, 'axles' | 'centerOfMass'>): number[] => {
+  const rel = spec.axles.map((a) => a.z - spec.centerOfMass.z)
+  const s1 = rel.reduce((s, r) => s + r, 0)
+  const s2 = rel.reduce((s, r) => s + r * r, 0)
+  const raw = rel.map((r) => (s2 > 0 ? 1 - (r * s1) / s2 : 1))
+  const mean = raw.reduce((s, k) => s + k, 0) / raw.length
+  return raw.map((k) => Math.max(MIN_SPRING_SCALE, k / mean))
 }
 
 /** Position within the travel: 0 full droop, 0.5 rest length, 1 full bump. */

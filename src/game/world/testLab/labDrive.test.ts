@@ -30,21 +30,24 @@ const labWorld = () => {
 }
 
 describe('test lab drive-through', () => {
-  for (const id of ['independent', 'solidAxle', 'truck', 'military'] as const)
+  for (const id of ['gt3', 'sedan', 'independent', 'solidAxle', 'truck', 'military'] as const)
     it(`${id} crosses every lane without falling through or blowing up`, () => {
       for (const x of [-90, -75, -60, -45, -30, -15, 15, 30, 45, 60, 75, 90, 105]) {
         const world = labWorld()
-        const sim = id === 'military' ? createMilitary(world) : id === 'truck' ? createTruck(world) : id === 'solidAxle' ? createSolid(world) : createIndependent(world)
+        const sim = id === 'military' ? createMilitary(world) : id === 'truck' ? createTruck(world) : id === 'solidAxle' ? createSolid(world) : createIndependent(world, 1.2, undefined, id)
         sim.resetPose({ x: x === -60 ? -61.5 : x, y: 1.4, z: -20 }, 0)
         let maxSpeed = 0
         let minY = Infinity
         run(world, sim, VEHICLES[id].tuning, 10, { throttle: 0.8, steer: 0, handbrake: false }, () => {
+          // Fast cars run off the 200 m floor slab before the end: only the lane counts.
+          if (sim.chassis.translation().z < -195) return
           const v = sim.chassis.linvel()
           maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y, v.z))
           minY = Math.min(minY, sim.chassis.translation().y)
         })
         expect(minY, `lane ${x}`).toBeGreaterThan(0.2)
-        expect(maxSpeed, `lane ${x}`).toBeLessThan(30)
+        // Below the top speed with some margin: nothing flung the vehicle.
+        expect(maxSpeed, `lane ${x}`).toBeLessThan(Math.max(30, VEHICLES[id].tuning.maxSpeed + 8))
         world.free()
       }
     })

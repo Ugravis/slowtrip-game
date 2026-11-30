@@ -44,7 +44,8 @@ export const SolidAxleAssembly = ({
 
   useFrame(() => {
     const s = sim.current
-    if (!s) return
+    // Asleep: parked, nothing moved since the last frame.
+    if (!s || s.chassis.isSleeping()) return
     wheels.forEach((_, i) => updateWheel(handles[i]!, s.wheelStates[axle * 2 + i]!, staticLoad))
   })
 
@@ -115,10 +116,12 @@ const ghostLinks = (spec: SolidAxleSpec): GhostLink[] =>
 /** The coil-overs and the locating links, in world space: they span the chassis and an axle body. */
 export const SolidAxleSprings = ({
   spec,
+  sim,
   chassisRef,
   axleRefs,
 }: {
   spec: SolidAxleSpec
+  sim: RefObject<VehicleSim | null>
   chassisRef: RefObject<Group | null>
   axleRefs: RefObject<Group | null>[]
 }) => {
@@ -144,6 +147,8 @@ export const SolidAxleSprings = ({
     const mesh = meshRef.current
     const linkMesh = linksRef.current
     if (!chassis || axles.some((a) => !a) || !mesh || !linkMesh) return
+    // Parked and asleep: nothing moved since the last frame.
+    if (sim.current?.chassis.isSleeping()) return
     chassis.updateWorldMatrix(true, false)
     for (const a of axles) a!.updateWorldMatrix(true, false)
     anchors.forEach((s, i) => {

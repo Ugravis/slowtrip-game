@@ -14,7 +14,9 @@ interface Props {
 /** Every drivable vehicle; the active one is chosen in the vehicle store (Tab). */
 export const VehicleFleet = ({ spawn, groundAt, chassisRefs }: Props) => (
   <>
-    <IndependentVehicleBody spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.independent} />
+    <IndependentVehicleBody id="gt3" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.gt3} />
+    <IndependentVehicleBody id="sedan" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.sedan} />
+    <IndependentVehicleBody id="independent" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.independent} />
     <SolidAxleVehicleBody id="solidAxle" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
     <SolidAxleVehicleBody id="truck" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.truck} />
     <SolidAxleVehicleBody id="military" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.military} />
