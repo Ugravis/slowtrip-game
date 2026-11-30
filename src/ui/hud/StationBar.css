@@ -1,7 +1,7 @@
 .station-bar {
   position: absolute;
   left: 50%;
-  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  top: max(12px, env(safe-area-inset-top));
   transform: translateX(-50%);
   display: flex;
   gap: 6px;

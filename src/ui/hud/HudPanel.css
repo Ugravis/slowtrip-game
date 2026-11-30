@@ -183,11 +183,11 @@
 }
 .wheels__legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   margin-top: 2px;
   font-size: 8px;
-  white-space: nowrap;
   opacity: 0.8;
 }
 .wheels__swatch,
@@ -195,6 +195,10 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+/* Items wrap as a whole; only the longest label breaks inside. */
+.wheels__swatch {
+  white-space: nowrap;
 }
 .wheels__legend i {
   display: inline-block;

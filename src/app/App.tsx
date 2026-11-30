@@ -27,9 +27,9 @@ export const App = () => {
   return (
     <div className="app">
       <GameCanvas />
-      {isTouch ? cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} /> : <ControlsHint />}
+      {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {walking && <InteractPrompt touch={isTouch} />}
-      {!onFoot && <VehicleHud />}
+      {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
       {cameraMode !== 'map' && !onFoot && (
         <HudStack touch={isTouch}>
@@ -41,7 +41,7 @@ export const App = () => {
         </HudStack>
       )}
       <BiomeLegend />
-      <DebugPanel />
+      <DebugPanel>{!isTouch && <ControlsHint />}</DebugPanel>
     </div>
   )
 }
