@@ -15,11 +15,16 @@ export interface VehicleToggles extends DrivetrainState {
   rearSteer: boolean
 }
 
+/** Headlights stay on when the driver leaves; past this many lit vehicles, the oldest one goes dark (each casts two spot lights). */
+export const MAX_LIT_VEHICLES = 3
+
 /** Driver-facing state: which vehicle is driven, and each vehicle's toggles. */
 interface VehicleState {
   active: VehicleId
   vehicles: Record<VehicleId, VehicleToggles>
   /** Incremented to put the active vehicle back on its wheels where it stands (R). */
+  /** Vehicles with their headlights on, oldest first; at most `MAX_LIT_VEHICLES`. */
+  litOrder: VehicleId[]
   uprightToken: number
   /** Incremented with a target to move the active vehicle there (test lab station picker). */
   teleport: { token: number; x: number; z: number; yaw: number }
@@ -28,8 +33,8 @@ interface VehicleState {
   setDrivetrain: (patch: Partial<DrivetrainState>) => void
   setTirePressure: (bar: number) => void
   setRearSteer: (on: boolean) => void
-  /** Next vehicle (Tab); the one left behind gets its parking brake. */
-  switchVehicle: () => void
+  /** Next vehicle (Tab), or previous one (Shift+Tab, `step` -1); the one left behind gets its parking brake. */
+  switchVehicle: (step?: 1 | -1) => void
   /** Take the wheel of `id` (E); the one left behind gets its parking brake. */
   setActive: (id: VehicleId) => void
   /** Leaving the driver's seat (E): parking brake on. */
@@ -44,20 +49,33 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
   active: 'solidAxle',
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: false, ...DEFAULT_DRIVETRAIN }])) as Record<
+  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, ...DEFAULT_DRIVETRAIN }])) as Record<
     VehicleId,
     VehicleToggles
   >,
+  litOrder: [],
   uprightToken: 0,
   teleport: { token: 0, x: 0, z: 0, yaw: 0 },
   toggleHandbrake: () => set((s) => patchActive(s, (v) => ({ handbrake: !v.handbrake }))),
-  toggleLights: () => set((s) => patchActive(s, (v) => ({ lights: !v.lights }))),
+  toggleLights: () =>
+    set((s) => {
+      const on = !s.vehicles[s.active].lights
+      const vehicles = { ...s.vehicles, [s.active]: { ...s.vehicles[s.active], lights: on } }
+      const litOrder = s.litOrder.filter((id) => id !== s.active)
+      if (on) litOrder.push(s.active)
+      while (litOrder.length > MAX_LIT_VEHICLES) {
+        const oldest = litOrder.shift()!
+        vehicles[oldest] = { ...vehicles[oldest], lights: false }
+      }
+      return { vehicles, litOrder }
+    }),
   setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
   setTirePressure: (bar) => set((s) => patchActive(s, () => ({ tirePressure: bar }))),
   setRearSteer: (on) => set((s) => patchActive(s, () => ({ rearSteer: on }))),
-  switchVehicle: () =>
+  switchVehicle: (step = 1) =>
     set((s) => {
-      const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + 1) % VEHICLE_IDS.length]!
+      const n = VEHICLE_IDS.length
+      const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + step + n) % n]!
       return { ...patchActive(s, () => ({ handbrake: true })), active: next }
     }),
   setActive: (id) => set((s) => ({ ...patchActive(s, () => ({ handbrake: true })), active: id })),
@@ -80,6 +98,7 @@ const offAction = inputManager.onAction((action) => {
   if (action === 'toggleHandbrake') s.toggleHandbrake()
   else if (action === 'toggleLights') s.toggleLights()
   else if (action === 'switchVehicle') s.switchVehicle()
+  else if (action === 'previousVehicle') s.switchVehicle(-1)
   else if (action === 'resetVehicle') s.requestUpright()
 })
 // A hot update registers a fresh listener: drop this one, or every key would toggle twice.

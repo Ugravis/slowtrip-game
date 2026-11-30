@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import type { VehicleId } from '@/game/vehicle'
+import { HeadlightBeams } from './HeadlightBeams'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
 
@@ -20,5 +21,6 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs }: Props) => (
     <SolidAxleVehicleBody id="solidAxle" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
     <SolidAxleVehicleBody id="truck" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.truck} />
     <SolidAxleVehicleBody id="military" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.military} />
+    <HeadlightBeams chassisRefs={chassisRefs} />
   </>
 )
