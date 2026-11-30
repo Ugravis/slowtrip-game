@@ -12,6 +12,8 @@ export interface DriveInput {
   drivetrain?: DrivetrainState
   /** Driver's target tire pressure, in bar; defaults to road pressure. */
   tirePressure?: number
+  /** Rear axles counter-steer, on vehicles that have it (locks above `REAR_STEER_LOCK_SPEED`). */
+  rearSteer?: boolean
 }
 
 /** Per-axle commands; the controller dispatches them to the wheels. */
@@ -20,7 +22,7 @@ export interface DriveCommand {
   engineForce: number
   /** Brake impulse cap per wheel. */
   brake: number
-  /** Front wheel angle in radians; positive turns right. */
+  /** Lead axle angle in radians, positive turns right; `Steering` derives every wheel's own. */
   steer: number
 }
 

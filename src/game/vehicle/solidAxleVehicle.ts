@@ -3,6 +3,7 @@ import { clamp, type Vec3 } from '@/game/core/math'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain, forwardGrade } from './drivetrain'
+import { Steering } from './steering'
 import { springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
@@ -69,6 +70,7 @@ export class SolidAxleVehicle implements VehicleSim {
   private readonly hold: StandstillHold
   private steer = 0
   readonly drivetrain: Drivetrain
+  readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
   private tuning: VehicleTuning
 
@@ -104,6 +106,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length)
+    this.steering = new Steering(this.spec, this.wheels)
   }
 
   applyTuning(t: VehicleTuning): void {
@@ -124,6 +127,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.drivetrain.split(cmd.engineForce, drive, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
+    this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
     this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
 
     const cp = chassis.translation()
@@ -162,7 +166,7 @@ export class SolidAxleVehicle implements VehicleSim {
       const aq = axle.rotation()
       const hub = toWorld(axle.translation(), aq, w.mount)
       const down = rotate(aq, DOWN)
-      s.steer = w.steer * cmd.steer
+      s.steer = this.steering.angles[i]!
 
       const lift = PROBE_LIFT * r
       const axleUp = scale(down, -1)
@@ -242,6 +246,7 @@ export class SolidAxleVehicle implements VehicleSim {
     place(this.chassis, position)
     this.axles.forEach((axle, i) => place(axle, toWorld(position, q, axleRestOffset(this.spec, this.tuning, i))))
     this.steer = 0
+    this.steering.reset()
     this.hold.reset()
   }
 

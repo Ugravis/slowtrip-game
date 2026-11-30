@@ -2,6 +2,7 @@ import type { RigidBody } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import type { DriveInput } from './driveLogic'
 import type { Drivetrain } from './drivetrain'
+import type { Steering } from './steering'
 import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
 
 export interface WheelState {
@@ -30,6 +31,8 @@ export interface VehicleSim {
   readonly articulation: number[]
   /** Driven wheels, gearbox range and diff lock as of the last step. */
   readonly drivetrain: Drivetrain
+  /** Per-wheel Ackermann angles and rear steering engagement as of the last step. */
+  readonly steering: Steering
   /** Actual tire pressure, in bar: follows the driver's target at the inflation rate. */
   readonly tirePressure: number
   /** Call once per fixed physics step, before the world steps. */
