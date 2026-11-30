@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
+import type { GearboxSpec } from './gearbox'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -27,6 +28,8 @@ interface VehicleSpecBase {
   wheelWidth: number
   /** Lateral distance of each coil-over from the center line, in meters. */
   springSpacing: number
+  /** Engine and automatic gearbox; `lowRange` says whether a transfer case offers a low range. */
+  gearbox: GearboxSpec
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -119,11 +122,14 @@ export interface VehicleTuning {
   frictionSlip: number
   /** Lateral grip multiplier. */
   sideFriction: number
-  /** Engine force per wheel with every wheel driven, in newtons: the total is this × wheel count. */
+  /**
+   * Engine force per wheel in 1st gear at peak torque with every wheel driven, in newtons: the total
+   * is this × wheel count. The torque converter multiplies it at low speed (`GearboxSpec.converterRatio`).
+   */
   engineForce: number
-  /** Speed where the engine force fades out, in m/s. */
+  /** Top-gear speed at the governed engine speed, in m/s. */
   maxSpeed: number
-  /** Reverse force relative to engineForce. */
+  /** Reverse gear: force relative to 1st gear, top speed relative to `maxSpeed`. */
   reverseRatio: number
   /** Low range reduction: force × ratio, top speed ÷ ratio. */
   lowRangeRatio: number
@@ -189,6 +195,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'independent',
       name: 'Independent 4x4',
       mass: 1800,
+      gearbox: { ratios: [2.9, 2.2, 1.7, 1.35, 1.12, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       // Engine and gearbox sit low between the arms, under the frame rails.
       centerOfMass: { x: 0, y: -0.05, z: 0 },
       mountHeight: 0,
@@ -213,6 +220,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
       mass: 1600,
+      gearbox: { ratios: [2.9, 2.2, 1.7, 1.35, 1.12, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       axleMass: 200,
       springSpacing: 0.62,
       springTopY: 0.1,
@@ -241,6 +249,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'solidAxle',
       name: 'Truck 6x6',
       mass: 5200,
+      // Diesel: narrow rev band, so more, closer gears.
+      gearbox: { ratios: [3.2, 2.65, 2.2, 1.85, 1.55, 1.3, 1.13, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.15, z: 0.2 },
       body: [
         // Frame rails and lower body, bumper to tail.
@@ -297,6 +307,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'solidAxle',
       name: 'Military 10x10',
       mass: 16000,
+      // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less
+      // multiplication, so a 20° slope still needs low range.
+      gearbox: { ratios: [3.3, 2.96, 2.66, 2.38, 2.14, 1.92, 1.72, 1.54, 1.38, 1.24, 1.11, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },
       centerOfMass: { x: 0, y: 0.2, z: 0.3 },
       body: [
         // Armored lower hull, bumper to tail.

@@ -36,6 +36,60 @@
   text-transform: uppercase;
   opacity: 0.75;
 }
+.hud-panel__badge {
+  margin-left: 2px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #2a6fdb;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  vertical-align: 1px;
+}
+
+/* Gearbox */
+.gearbox__readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.gearbox__rpm,
+.gearbox__gear {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gearbox__bar {
+  height: 6px;
+  margin: 3px 0 4px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.gearbox__fill {
+  height: 100%;
+}
+.gearbox__readout--small {
+  margin-top: 0;
+  font-size: 9px;
+  opacity: 0.8;
+}
+.gearbox__bar--load {
+  height: 4px;
+}
+.gearbox__fill--load {
+  background: linear-gradient(90deg, #4a8fe0 0%, #e8b030 75%, #e03a2a 100%);
+}
+.gearbox__limit {
+  margin-bottom: 3px;
+  font-size: 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f2c14e;
+}
+.gearbox__limit[data-limit='power'] {
+  color: #ff6a55;
+}
 
 /* Attitude */
 .attitude__row {
