@@ -35,6 +35,14 @@ describe('vehicle store', () => {
     expect(s().active).toBe(VEHICLE_IDS[0])
   })
 
+  it('sets the parking brake of a vehicle not driven, the active one untouched', () => {
+    const s = () => useVehicleStore.getState()
+    s().setActive(VEHICLE_IDS[0]!)
+    s().setHandbrake(VEHICLE_IDS[1]!, false)
+    expect(s().vehicles[VEHICLE_IDS[1]!].handbrake).toBe(false)
+    expect(s().vehicles[VEHICLE_IDS[0]!].handbrake).toBe(true)
+  })
+
   it('rear steering is on by default', () => {
     for (const id of VEHICLE_IDS) expect(useVehicleStore.getState().vehicles[id].rearSteer).toBe(true)
   })

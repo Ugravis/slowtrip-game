@@ -4,12 +4,21 @@ import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
 import { Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
-import { stepVehicleWinch } from '@/game/winch'
+import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { useDebugStore } from '@/state/debugStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleFuel, vehicleTelemetry } from '@/state/vehicleStore'
-import { isSelected, publishWinch, useWinchStore, vehicleWinches } from '@/state/winchStore'
+import {
+  detachTowsOn,
+  isDriven,
+  tightestCable,
+  publishWinch,
+  towLinked,
+  vehicleChassis,
+  vehicleTowPoints,
+  vehicleWinches,
+} from '@/state/winchStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
@@ -55,6 +64,8 @@ export const useVehicleLoop = (
   const { chassis } = spawnSlot(id)
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
   const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
+  const towDriver = useRef(createTowDriver())
+  const pull = useRef<TowPull>({ slack: 0, direction: { x: 0, y: 0, z: 0 }, mount: { x: 0, y: 0, z: 0 } })
 
   const spawnPosition = useCallback((): Vec3 => {
     const x = spawn.x + chassis.x
@@ -62,9 +73,10 @@ export const useVehicleLoop = (
     return { x, y: groundAt(x, z) + DROP_HEIGHT, z }
   }, [spawn.x, spawn.z, chassis.x, chassis.z, groundAt])
 
-  // Every teleport unhooks the winches: the cables would span the map.
+  // Every teleport unhooks the winches, and the cables hooked to the vehicle: they would span the map.
   useEffect(() => {
     for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
     sim.current?.resetPose(spawnPosition(), 0)
   }, [id, sim, spawnPosition, respawnToken])
 
@@ -74,6 +86,7 @@ export const useVehicleLoop = (
     handledUpright.current = uprightToken
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
   }, [id, sim, uprightToken, groundAt])
@@ -84,6 +97,7 @@ export const useVehicleLoop = (
     handledTeleport.current = teleport.token
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
   }, [id, sim, teleport, groundAt])
 
@@ -98,16 +112,37 @@ export const useVehicleLoop = (
     [id, sim],
   )
 
+  // Gone from the scene: nothing left for a cable to pull.
+  useEffect(
+    () => () => {
+      vehicleChassis[id] = null
+      detachTowsOn(id)
+    },
+    [id],
+  )
+
   useBeforePhysicsStep((world) => {
     const s = sim.current
     if (!s) return
     const { active, vehicles } = useVehicleStore.getState()
     const isActive = active === id
+    // Tow points follow the chassis, asleep or not: other winches pick and pull them.
+    vehicleChassis[id] = s.chassis
+    for (const t of vehicleTowPoints[id]) placeTowAnchor(t, s.chassis)
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
-    if (!parking.current.parking.update(!isActive && vehicles[id].handbrake, world.timestep)) return
+    // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
+    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id)
+    if (!parking.current.parking.update(canPark, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
     const driving = isActive && isDriving()
     const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
+    // Nobody at the wheel of a vehicle on a cable: a driver steers it along the cable and brakes gently when it slackens.
+    let { forward: throttle, strafe: steer } = axes
+    if (!isActive && tightestCable(id, pull.current)) {
+      const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[id].maxSteer, s.forwardSpeed())
+      throttle = d.throttle
+      steer = d.steer
+    }
     const toggles = vehicles[id]
     const { handbrake } = toggles
     const fuel = vehicleFuel[id]
@@ -116,8 +151,8 @@ export const useVehicleLoop = (
     const { vehicle, fuelScale } = useDebugStore.getState()
     s.step(
       {
-        throttle: axes.forward,
-        steer: axes.strafe,
+        throttle,
+        steer,
         handbrake,
         drivetrain: toggles,
         tirePressure: toggles.tirePressure,
@@ -127,13 +162,19 @@ export const useVehicleLoop = (
       vehicle[id],
       world.timestep,
     )
-    // Y / H drive the selected winches; the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
+    // Y / H drive the winches selected in the menu, this vehicle's or, hooked to the driven one, remote;
+    // the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
     const winches = vehicleWinches[id]
-    const { selection } = useWinchStore.getState()
+    const remoteInput = !isActive && isDriving()
     for (let i = 0; i < winches.length; i++) {
       const winch = winches[i]!
-      const drive = driving && isSelected(selection, i) ? axes.winch : 0
-      if (isActive || winch.attached) stepVehicleWinch(winch, s.chassis, drive, world.timestep, groundAt)
+      if (!isActive && !winch.attached) continue
+      const drive = (driving || remoteInput) && isDriven(winch) ? (driving ? axes : inputManager.readAxes()).winch : 0
+      // Hooked to another vehicle's tow point: its chassis takes the pull back.
+      const carrier = winch.anchor?.carrier?.vehicle as VehicleId | undefined
+      const towed = carrier ? vehicleChassis[carrier] : null
+      if (carrier && !towed) winch.detach()
+      stepVehicleWinch(winch, s.chassis, drive, world.timestep, groundAt, towed)
     }
     if (running) burnFuel(fuel, s, running, world.timestep, fuelScale)
     // Engine off: nothing burned, the readout drops to 0 at its next refresh.

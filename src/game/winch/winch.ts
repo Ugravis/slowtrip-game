@@ -79,6 +79,8 @@ export class Winch {
   span = 0
   /** Unit vector from the fairlead toward the first bend (or the anchor), as of the last step. */
   readonly direction: Vec3 = { x: 0, y: 0, z: 0 }
+  /** Unit vector from the anchor end toward the last bend (or the fairlead): where the cable pulls the anchor. */
+  readonly endDirection: Vec3 = { x: 0, y: 0, z: 0 }
   /** Where the cable leaves the anchor, as of the last step. */
   readonly end: Vec3 = { x: 0, y: 0, z: 0 }
   /** Where the cable leaves the vehicle, world space, as of the last step: where anchors are reached from. */
@@ -86,15 +88,20 @@ export class Winch {
   /** Where the cable bends over the ground, fairlead to anchor: the first `bendCount` are valid. */
   readonly bends: Vec3[] = Array.from({ length: MAX_BENDS }, () => ({ x: 0, y: 0, z: 0 }))
   bendCount = 0
-  private readonly stiffness: number
-  private readonly damping: number
+  private stiffness = 0
+  private damping = 0
 
   constructor(
     readonly spec: WinchSpec,
     /** Mass pulled, in kg: sets the rating and the cable spring. */
-    mass: number,
+    private readonly mass: number,
   ) {
     this.capacity = RATING_FACTOR * mass * G
+    this.tune(mass)
+  }
+
+  /** Cable spring for `mass` on the far end: the vehicle's own, or both vehicles' reduced mass when it pulls another. */
+  private tune(mass: number): void {
     const w = 2 * Math.PI * CABLE_FREQUENCY
     this.stiffness = mass * w * w
     this.damping = 2 * CABLE_DAMPING * Math.sqrt(this.stiffness * mass)
@@ -120,6 +127,11 @@ export class Winch {
         this.direction.y = (q.y - py) / len
         this.direction.z = (q.z - pz) / len
       }
+      if (i === this.bendCount && len > 1e-6) {
+        this.endDirection.x = (px - q.x) / len
+        this.endDirection.y = (py - q.y) / len
+        this.endDirection.z = (pz - q.z) / len
+      }
       span += len
       px = q.x
       py = q.y
@@ -129,8 +141,11 @@ export class Winch {
     return span
   }
 
-  /** Hooks the cable to `anchor`, slightly slack. False when the cable path is longer than the cable. */
-  attach(anchor: Anchor, fairlead: Vec3, groundAt: GroundAt | null = null): boolean {
+  /**
+   * Hooks the cable to `anchor`, slightly slack. False when the cable path is longer than the cable.
+   * `anchorMass`: mass of the vehicle carrying a tow point, in kg; the two vehicles pull on each other.
+   */
+  attach(anchor: Anchor, fairlead: Vec3, groundAt: GroundAt | null = null, anchorMass: number | null = null): boolean {
     const previous = this.anchor
     this.anchor = anchor
     const span = this.trace(fairlead, groundAt)
@@ -139,6 +154,7 @@ export class Winch {
       return false
     }
     this.length = Math.min(this.cableLength, span + HOOK_SLACK)
+    this.tune(anchorMass ? (this.mass * anchorMass) / (this.mass + anchorMass) : this.mass)
     this.tension = 0
     this.stalled = false
     return true
@@ -153,10 +169,18 @@ export class Winch {
 
   /**
    * One fixed step. `drive`: +1 winds in, -1 pays out, 0 holds on the brake (any value between
-   * scales the speed). `fairleadVelocity` is the world velocity of the fairlead point.
-   * Returns the tension, in N; `direction` says where it pulls the vehicle.
+   * scales the speed). `fairleadVelocity` is the world velocity of the fairlead point;
+   * `anchorVelocity`, that of a moving anchor (a tow point) at the cable end.
+   * Returns the tension, in N; `direction` says where it pulls the vehicle, `endDirection` the anchor.
    */
-  step(drive: number, fairlead: Vec3, fairleadVelocity: Vec3, dt: number, groundAt: GroundAt | null = null): number {
+  step(
+    drive: number,
+    fairlead: Vec3,
+    fairleadVelocity: Vec3,
+    dt: number,
+    groundAt: GroundAt | null = null,
+    anchorVelocity: Vec3 | null = null,
+  ): number {
     if (!this.anchor) return 0
     const { capacity, cableLength } = this
     const span = this.trace(fairlead, groundAt)
@@ -172,14 +196,19 @@ export class Winch {
       this.length = Math.min(cableLength, this.length - drive * lerp(SLACK_SPEED, LOADED_OUT, loaded) * dt)
     }
 
-    // Cable: pulls only when stretched. Stretch rate: the fairlead moving away along the first span.
+    // Cable: pulls only when stretched. Stretch rate: the fairlead moving away along the first span,
+    // and a moving anchor along the last one.
     const stretch = span - this.length
     if (stretch <= 0) {
       this.tension = 0
       return 0
     }
     const dir = this.direction
-    const rate = -(fairleadVelocity.x * dir.x + fairleadVelocity.y * dir.y + fairleadVelocity.z * dir.z)
+    let rate = -(fairleadVelocity.x * dir.x + fairleadVelocity.y * dir.y + fairleadVelocity.z * dir.z)
+    if (anchorVelocity) {
+      const e = this.endDirection
+      rate -= anchorVelocity.x * e.x + anchorVelocity.y * e.y + anchorVelocity.z * e.z
+    }
     this.tension = clamp(this.stiffness * stretch + this.damping * rate, 0, capacity)
     // Past the rated pull the brake slips: the drum lets out cable so the spring stays at capacity.
     const maxStretch = capacity / this.stiffness

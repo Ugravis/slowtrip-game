@@ -2,7 +2,7 @@ import type { Vec3 } from '@/game/core/math'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
-import type { WinchSpec } from '@/game/winch'
+import type { TowPointSpec, WinchSpec } from '@/game/winch'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -50,6 +50,13 @@ interface VehicleSpecBase {
    * vehicle's weight (see `Winch`).
    */
   winches?: WinchSpec[]
+  /**
+   * Tow points, front, rear and on both sides: where another vehicle's winch cable hooks (never
+   * this vehicle's own). Recovery points on off-roaders, on the ladder frame (its ends, under the
+   * rails on the sides: rail bottom at chassis y -0.12); screw-in tow eyes in road cars' bumpers and
+   * sills. The front one sits on the center line, under the winch where there is one.
+   */
+  towPoints: TowPointSpec[]
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -176,6 +183,13 @@ export interface VehicleTuning {
 export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'truck' | 'military'
 
 const SHARED_BODY = {
+  // Recovery points on the frame ends (about 0.7 m up), side ones on the rock sliders between the axles.
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.12, z: -2.42 } },
+    { label: 'rear', mount: { x: 0, y: -0.12, z: 2.42 } },
+    { label: 'left', mount: { x: -0.98, y: -0.1, z: 0 } },
+    { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
+  ] satisfies TowPointSpec[],
   centerOfMass: { x: 0, y: 0.05, z: 0 },
   body: [
     // Lower body: hood, doors and bed sides.
@@ -243,6 +257,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'independent',
       name: 'GT3 race car',
+      // Screw-in tow eyes, low in the bumpers.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.45, z: -2.38 } },
+        { label: 'rear', mount: { x: 0.35, y: -0.4, z: 2.28 } },
+        { label: 'left', mount: { x: -1.05, y: -0.55, z: 0 } },
+        { label: 'right', mount: { x: 1.05, y: -0.55, z: 0 } },
+      ],
       mass: 1300,
       // Flat-six revving to 9000 rpm, close-ratio box. A racing clutch rather than a converter:
       // little multiplication at launch.
@@ -312,6 +333,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'independent',
       name: 'Compact sedan',
+      // Screw-in tow eyes, low in the bumpers.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.3, z: -2.25 } },
+        { label: 'rear', mount: { x: 0.35, y: -0.3, z: 2.3 } },
+        { label: 'left', mount: { x: -0.92, y: -0.45, z: 0 } },
+        { label: 'right', mount: { x: 0.92, y: -0.45, z: 0 } },
+      ],
       mass: 1300,
       // Small turbo petrol engine; 6th reaches the top speed at the governed speed (no air drag).
       gearbox: { ratios: [3.6, 2.3, 1.65, 1.3, 1.12, 1], idleRpm: 750, peakRpm: 4800, maxRpm: 6500, lowRange: false, converterRatio: 2 },
@@ -439,6 +467,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'front', mount: { x: 0, y: 0.3, z: -3.75 } },
         { label: 'rear', mount: { x: 0, y: 0.3, z: 3.55 } },
       ],
+      // Recovery points on the frame ends (about 0.85 m up), the rear one beside the winch; side ones between the front and middle axles.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
+        { label: 'rear', mount: { x: 0.7, y: -0.12, z: 3.47 } },
+        { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
+        { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
+      ],
       driveline: FULL_DRIVELINE,
       mass: 5200,
       // Diesel: narrow rev band, so more, closer gears.
@@ -511,6 +546,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       name: 'Military 10x10',
       // Recovery winch in the nose of the hull.
       winches: [{ label: 'front', mount: { x: 0, y: 0.4, z: -5.35 } }],
+      // Tow eyes on the hull's lower edge (about 1 m up), front one under the winch; side ones in the gap between the axle groups.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.12, z: -5.27 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 5.27 } },
+        { label: 'left', mount: { x: -1.28, y: -0.1, z: -0.75 } },
+        { label: 'right', mount: { x: 1.28, y: -0.1, z: -0.75 } },
+      ],
       driveline: FULL_DRIVELINE,
       mass: 16000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less

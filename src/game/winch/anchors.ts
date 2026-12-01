@@ -1,10 +1,18 @@
 import type { Vec3 } from '@/game/core/math'
 
-/** What holds the cable: a dedicated post, or a prop strong enough to pull on. */
-export type AnchorKind = 'bollard' | 'rock' | 'stump' | 'tree'
+/** What holds the cable: a dedicated post, a prop strong enough to pull on, or another vehicle's tow point. */
+export type AnchorKind = 'bollard' | 'rock' | 'stump' | 'tree' | 'towPoint'
+
+/** The vehicle a tow point belongs to, and where it sits on its chassis. */
+export interface AnchorCarrier {
+  vehicle: string
+  /** Tow point in chassis space. */
+  mount: Vec3
+}
 
 /**
- * A point the winch cable can be hooked to. Static: it holds whatever the pull.
+ * A point the winch cable can be hooked to. Static, it holds whatever the pull; on a vehicle
+ * (`carrier`), it moves with the chassis and the pull acts on it too.
  * The strap wraps around a vertical post of `radius` centered on `position`, or around `outline`.
  */
 export interface Anchor {
@@ -19,6 +27,8 @@ export interface Anchor {
    * in order around it, as flat [x, z] pairs relative to `position`.
    */
   outline?: readonly number[]
+  /** Tow point: the vehicle carrying it. `position` follows its chassis (see `placeTowAnchor`). */
+  carrier?: AnchorCarrier
 }
 
 /** Grid cell size, in meters: about a cable length, so a query touches a handful of cells. */
@@ -114,3 +124,20 @@ export const anchorPoint = (anchor: Anchor, from: Vec3, out: Vec3): Vec3 => {
   out.z = c.z + dz * k
   return out
 }
+
+/** A tow point on a vehicle: a recovery point or tow eye another vehicle's winch cable hooks to. */
+export interface TowPointSpec {
+  /** Which face of the vehicle it stands out of; left is -X. */
+  label: 'front' | 'rear' | 'left' | 'right'
+  /** Where the shackle hooks, in chassis space. */
+  mount: Vec3
+}
+
+/** The anchor of tow point `spec` on vehicle `vehicle`: a point, its position following the chassis. */
+export const towAnchor = (vehicle: string, spec: TowPointSpec): Anchor => ({
+  id: `tow-${vehicle}-${spec.label}`,
+  kind: 'towPoint',
+  position: { ...spec.mount },
+  radius: 0,
+  carrier: { vehicle, mount: spec.mount },
+})

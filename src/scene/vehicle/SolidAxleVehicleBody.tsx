@@ -17,6 +17,7 @@ import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
+import { TowPointView } from './TowPointView'
 import { WinchView } from './WinchView'
 import { ChassisFrame } from './ChassisFrame'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from './SolidAxleRig'
@@ -78,6 +79,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <Headlights spec={spec} on={lights} />
           <FuelTankView id={id} spec={spec} />
           {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
           <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
         </group>
       </RigidBody>

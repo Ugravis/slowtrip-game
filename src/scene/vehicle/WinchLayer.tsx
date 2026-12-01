@@ -4,6 +4,7 @@ import { CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereG
 import type { Vec3 } from '@/game/core/math'
 import type { VehicleId } from '@/game/vehicle'
 import { anchorPoint, type Anchor } from '@/game/winch'
+import { useVehicleStore } from '@/state/vehicleStore'
 import { reachableAnchors, selectedWinch, winchGround, useWinchStore } from '@/state/winchStore'
 import { WinchCables } from './WinchCables'
 
@@ -110,7 +111,7 @@ export const WinchLayer = ({ chassisRefs, groundAt }: Props) => {
     const now = clock.elapsedTime
     if (now >= nextReach.current) {
       nextReach.current = now + REACH_PERIOD
-      reachableAnchors(winch, inReach.current)
+      reachableAnchors(winch, useVehicleStore.getState().active, inReach.current)
     }
     const list = inReach.current
     const count = Math.min(list.length, MAX_MARKERS)
