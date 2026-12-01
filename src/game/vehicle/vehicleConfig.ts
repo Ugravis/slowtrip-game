@@ -81,7 +81,10 @@ export interface SolidAxleSpec extends VehicleSpecBase {
   /** Axle housing collider (half extents, centered on the axle) and differential ball radius. */
   housingHalfExtents: Vec3
   diffRadius: number
-  /** Tire vertical stiffness (N/m) and damping (N·s/m). */
+  /**
+   * Tire vertical stiffness (N/m) and damping (N·s/m). The damping stays light (ratio ≈ 0.1 on the
+   * axle): it pushes hardest the instant a tire meets a rock, which throws the light axle up.
+   */
   tireStiffness: number
   tireDamping: number
 }
@@ -442,7 +445,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       housingHalfExtents: { x: 0.575, y: 0.08, z: 0.08 },
       diffRadius: 0.17,
       tireStiffness: 120000,
-      tireDamping: 2500,
+      tireDamping: 1250,
     },
     // Softer and longer travel: solid axles are about articulation.
     tuning: {
@@ -507,7 +510,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       diffRadius: 0.2,
       // Stiffness and damping scaled with the axle mass: about the 4x4's tire frequency.
       tireStiffness: 400000,
-      tireDamping: 8000,
+      tireDamping: 4000,
       // 300 L aluminium saddle tank on the left rail, between the front axle and the rear bogie. Diesel.
       fuel: {
         capacity: 300,
@@ -592,7 +595,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       diffRadius: 0.24,
       // Same tire frequency as the other solid axles, for the axle mass.
       tireStiffness: 650000,
-      tireDamping: 13000,
+      tireDamping: 6500,
       // Two 340 L saddle tanks, one per side in the gap behind the steered axles, joined by a
       // crossover pipe: one filler, on the left. Diesel.
       fuel: {

@@ -13,8 +13,8 @@ const STOP_REBOUND = 0.25
 const STOP_REBOUND_SPEED = 0.1
 /**
  * Digressive damping, like a real damper's blow-off valves: full rate up to the knee speed, then a
- * fraction of it. Sharp hits then kick the body far less than a linear damper would. Used by the
- * massless independent wheels; the solid axles' own mass already softens hits.
+ * fraction of it. Sharp hits then kick the body far less than a linear damper would, and a light
+ * solid axle is not yanked off the ground after a rock.
  */
 const DAMPER_KNEE = 0.4
 const DAMPER_HIGH_SPEED_RATIO = 0.3
