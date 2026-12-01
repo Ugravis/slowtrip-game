@@ -24,15 +24,18 @@ export const SMALL_HIT_ENERGY = 4
  * m/s, at most `max`. Once per contact. Well above a resting contact's own approach (gravity over
  * one step, 0.16 m/s).
  */
-export const KNOCK = { speed: 0.25, perSpeed: 15, max: 50 } as const
+export const KNOCK = { speed: 0.8, perSpeed: 15, max: 50 } as const
 /** Seconds after a (re)spawn during which nothing counts: the drop onto the wheels. */
 export const SETTLE_TIME = 3
 /**
- * A hit that would break the engine leaves it here instead: one last chance to reach the workshop.
- * From there only a real hit, `BREAKING_HIT` points or more, breaks it: knocks never do.
+ * A hit that would break the engine leaves it one point short instead: one last chance to reach
+ * the workshop. From there only a real hit, `BREAKING_HIT` points or more, breaks it (knocks never
+ * do), and not within `LAST_CHANCE_TIME` seconds of reaching it: one accident lands several hits
+ * over a few steps (body, then bump stops), and the first must not be undone by the next.
  */
-export const LAST_CHANCE = 0.99
+export const LAST_CHANCE_POINTS = 1
 export const BREAKING_HIT = 60
+export const LAST_CHANCE_TIME = 1
 /**
  * Most one hit can cost, in points: hits ease toward it (see `VehicleDamage.add`), so a big crash
  * hurts but never wrecks a vehicle at once.
@@ -72,6 +75,8 @@ export class VehicleDamage {
   private bottomed = false
   /** Seconds left before hits count again (see `settle`). */
   private settleTime = 0
+  /** Seconds since the last chance was reached (see `LAST_CHANCE_TIME`). */
+  private lastChanceAge = 0
   /** Still touching since the last knock that counted. */
   private knocked = false
   /** Hits counted so far, and the points the last one cost: the HUD flashes a message on each. */
@@ -80,6 +85,11 @@ export class VehicleDamage {
 
   /** `capacity`: damage points the vehicle takes before its engine breaks. */
   constructor(readonly capacity = DEFAULT_CAPACITY) {}
+
+  /** Level a breaking hit leaves the vehicle at: `LAST_CHANCE_POINTS` short of its capacity. */
+  get lastChanceLevel(): number {
+    return 1 - LAST_CHANCE_POINTS / this.capacity
+  }
 
   /** Damage taken, in points. */
   get points(): number {
@@ -111,6 +121,7 @@ export class VehicleDamage {
   /** Call once per physics step, before the hits. */
   tick(dt: number): void {
     this.settleTime = Math.max(0, this.settleTime - dt)
+    this.lastChanceAge += dt
   }
 
   /** Adds the damage of `energy` J/kg of crash energy. */
@@ -151,8 +162,10 @@ export class VehicleDamage {
     const before = this.level
     const after = this.level + eased / this.capacity
     // Breaking takes a real hit from the last-chance level: a vehicle short of it, or hit lightly, stops there.
-    const breaks = after >= 1 && before >= LAST_CHANCE && eased >= BREAKING_HIT
-    this.level = breaks ? 1 : Math.min(after, Math.max(before, LAST_CHANCE))
+    const lastChance = this.lastChanceLevel
+    const breaks = after >= 1 && before >= lastChance && eased >= BREAKING_HIT && this.lastChanceAge >= LAST_CHANCE_TIME
+    if (!breaks && after >= lastChance && before < lastChance) this.lastChanceAge = 0
+    this.level = breaks ? 1 : Math.min(after, Math.max(before, lastChance))
     this.lastHit = (this.level - before) * this.capacity
     this.hits++
   }

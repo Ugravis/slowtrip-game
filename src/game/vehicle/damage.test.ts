@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOTTOM_OUT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_DAMAGE, KNOCK, LAST_CHANCE, MAX_HIT, SMALL_HIT_ENERGY, VehicleDamage } from './damage'
+import { BOTTOM_OUT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_DAMAGE, KNOCK, LAST_CHANCE_TIME, MAX_HIT, SMALL_HIT_ENERGY, VehicleDamage } from './damage'
 
 describe('VehicleDamage', () => {
   it('grows with crash energy, in points shared by every vehicle, capped at its capacity', () => {
@@ -11,7 +11,10 @@ describe('VehicleDamage', () => {
     expect(light.points).toBeCloseTo((SMALL_HIT_ENERGY / 2) * DAMAGE_PER_ENERGY, -1)
     expect(tough.points).toBeCloseTo(light.points)
     expect(tough.level).toBeCloseTo(light.level / 2)
-    for (let i = 0; i < 10; i++) light.hit(1000)
+    for (let i = 0; i < 10; i++) {
+      light.hit(1000)
+      light.tick(LAST_CHANCE_TIME)
+    }
     expect(light.level).toBe(1)
     expect(light.broken).toBe(true)
   })
@@ -42,16 +45,22 @@ describe('VehicleDamage', () => {
 
   it('stops a breaking hit at the last chance, the next one breaks', () => {
     const d = new VehicleDamage()
-    d.setShare(0.9)
+    d.setShare(0.8)
     d.hit(1000)
-    expect(d.level).toBe(LAST_CHANCE)
+    expect(d.points).toBeCloseTo(d.capacity - 1)
     expect(d.broken).toBe(false)
-    // Knocks never finish it off.
+    // The same accident's next hits, a step later, do not finish it off.
+    d.tick(1 / 60)
+    d.hit(1000)
+    d.bottomOut(100, 'independent')
+    expect(d.broken).toBe(false)
+    d.tick(LAST_CHANCE_TIME)
+    // Knocks never do.
     for (let i = 0; i < 20; i++) {
       d.knock(100)
       d.knock(0)
     }
-    expect(d.level).toBe(LAST_CHANCE)
+    expect(d.points).toBeCloseTo(d.capacity - 1)
     d.hit(1000)
     expect(d.broken).toBe(true)
   })
