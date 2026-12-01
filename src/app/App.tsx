@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
+import { loadHideWelcome } from '@/state/welcomeStorage'
 import { GameCanvas } from '@/scene/GameCanvas'
 import { DebugPanel } from '@/ui/debug/DebugPanel'
 import { BiomeLegend } from '@/ui/hud/BiomeLegend'
@@ -24,7 +25,7 @@ import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
 
 export const App = () => {
   const isTouch = useIsTouchDevice()
-  const [welcome, setWelcome] = useState(true)
+  const [welcome, setWelcome] = useState(() => !loadHideWelcome())
   const closeWelcome = useCallback(() => setWelcome(false), [])
   // Orbit controls need the raw touches in map view.
   const cameraMode = useDebugStore((s) => s.cameraMode)

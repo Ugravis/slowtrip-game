@@ -49,6 +49,7 @@ export const coreEn = {
   'welcome.touch': 'On touch screens: left joystick to move, buttons on the right for every action.',
   'welcome.language': 'Language',
   'welcome.start': 'Play',
+  'welcome.hide': 'Don’t show again',
 } as const
 
 export const coreFr: Record<keyof typeof coreEn, string> = {
@@ -102,4 +103,5 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.touch': 'Sur écran tactile : joystick à gauche pour se déplacer, boutons à droite pour chaque action.',
   'welcome.language': 'Langue',
   'welcome.start': 'Jouer',
+  'welcome.hide': 'Ne plus afficher',
 }
