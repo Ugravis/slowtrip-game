@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LANGS, useLangStore, useT, type Lang, type MessageKey } from '@/i18n'
+import { loadHideWelcome, saveHideWelcome } from '@/state/welcomeStorage'
 import './WelcomePopup.css'
 
 const FEATURES: MessageKey[] = [
@@ -34,12 +35,16 @@ const KEYS: { caps: Cap[][]; label: MessageKey }[] = [
   { caps: [['F']], label: 'welcome.key.fly' },
 ]
 
-/** What the prototype offers, shown on every page load; closed with its button, Esc or a click outside. */
+/**
+ * What the prototype offers, shown on every page load unless the player ticked "don't show again";
+ * closed with its button, Esc or a click outside.
+ */
 export const WelcomePopup = ({ touch, onClose }: { touch: boolean; onClose: () => void }) => {
   const t = useT()
   const lang = useLangStore((s) => s.lang)
   const setLang = useLangStore((s) => s.setLang)
   const start = useRef<HTMLButtonElement>(null)
+  const [hide, setHide] = useState(loadHideWelcome)
 
   useEffect(() => {
     start.current?.focus()
@@ -104,9 +109,22 @@ export const WelcomePopup = ({ touch, onClose }: { touch: boolean; onClose: () =
             ))}
           </dl>
         )}
-        <button ref={start} type="button" className="welcome__start" onClick={onClose}>
-          {t('welcome.start')}
-        </button>
+        <footer className="welcome__footer">
+          <label className="welcome__hide">
+            <input
+              type="checkbox"
+              checked={hide}
+              onChange={(e) => {
+                setHide(e.target.checked)
+                saveHideWelcome(e.target.checked)
+              }}
+            />
+            {t('welcome.hide')}
+          </label>
+          <button ref={start} type="button" className="welcome__start" onClick={onClose}>
+            {t('welcome.start')}
+          </button>
+        </footer>
       </div>
     </div>
   )

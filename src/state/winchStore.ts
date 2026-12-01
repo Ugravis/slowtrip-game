@@ -124,7 +124,8 @@ export const reachableAnchors = (winch: Winch, owner: VehicleId, out: Anchor[]):
   anchorRegistry.query(winch.fairlead, CABLE_LENGTH, out)
   const f = winch.fairlead
   for (const id of VEHICLE_IDS) {
-    if (id === owner) continue
+    // Not on the map (a map may mount only some vehicles): its tow points hold its last position.
+    if (id === owner || !vehicleChassis[id]) continue
     for (const t of vehicleTowPoints[id]) {
       const p = t.position
       if ((p.x - f.x) ** 2 + (p.y - f.y) ** 2 + (p.z - f.z) ** 2 <= CABLE_LENGTH * CABLE_LENGTH) out.push(t)

@@ -32,6 +32,8 @@ export const blockGeometry = (mesh: BlockMesh): BufferGeometry => {
 }
 
 export const rockGeometry = (rocks: LabRock[]): BufferGeometry => {
+  // mergeGeometries cannot merge nothing: a map without rocks gets an empty mesh.
+  if (rocks.length === 0) return new BufferGeometry()
   const parts = rocks.map(({ center, points }) => {
     const v: Vector3[] = []
     for (let i = 0; i < points.length; i += 3)

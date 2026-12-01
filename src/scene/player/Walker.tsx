@@ -59,6 +59,8 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       position: new Vector3(),
       quaternion: new Quaternion(),
       poses: VEHICLE_IDS.map((id) => ({ id, bounds: BOUNDS[id], pose: { position: { x: 0, y: 0, z: 0 }, heading: 0 } as VehiclePose })),
+      /** The poses of the vehicles on the map: a map may mount only some of them. */
+      mounted: [] as { id: VehicleId; bounds: Bounds; pose: VehiclePose }[],
     }),
     [],
   )
@@ -86,9 +88,11 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
 
   /** Fills `tmp.poses` from the interpolated chassis poses. */
   const readPoses = (): void => {
+    tmp.mounted.length = 0
     for (const p of tmp.poses) {
       const chassis = chassisRefs[p.id].current
       if (!chassis) continue
+      tmp.mounted.push(p)
       chassis.updateWorldMatrix(true, false)
       tmp.position.setFromMatrixPosition(chassis.matrixWorld)
       tmp.quaternion.setFromRotationMatrix(chassis.matrixWorld)
@@ -136,7 +140,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   const getIn = (): void => {
     readPoses()
     const p = state.current.position
-    const id = nearestInReach(tmp.poses, p.x, p.z)
+    const id = nearestInReach(tmp.mounted, p.x, p.z)
     if (!id) return
     useVehicleStore.getState().setActive(id)
     usePlayerStore.getState().setMode('driving')
@@ -186,7 +190,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
 
     readPoses()
-    const reach = nearestInReach(tmp.poses, p.x, p.z)
+    const reach = nearestInReach(tmp.mounted, p.x, p.z)
     if (reach !== nearby) setNearby(reach)
   })
 

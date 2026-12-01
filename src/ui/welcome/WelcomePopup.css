@@ -118,9 +118,30 @@
   background: #2a6fdb;
   border-color: #2a6fdb;
 }
+.welcome__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+.welcome__hide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.welcome__hide input {
+  width: 18px;
+  height: 18px;
+  accent-color: #2a6fdb;
+}
 .welcome__start {
   display: block;
-  margin: 20px 0 0 auto;
+  margin: 0 0 0 auto;
   padding: 8px 20px;
   min-height: 40px;
   background: #2a6fdb;

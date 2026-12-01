@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { RigidBody } from '@dimforge/rapier3d-compat'
 import type { VehicleId } from '@/game/vehicle'
 import type { Anchor } from '@/game/winch'
 import { useVehicleStore } from './vehicleStore'
@@ -9,6 +10,7 @@ import {
   reachableAnchors,
   towLinked,
   useWinchStore,
+  vehicleChassis,
   vehicleTowPoints,
   vehicleWinches,
   winchMenuOpen,
@@ -92,7 +94,12 @@ describe('winch menu', () => {
     vehicleTowPoints.truck.forEach((t) => place(t, -6))
     vehicleTowPoints.sedan.forEach((t) => place(t, -8))
     const out: Anchor[] = []
+    // Not on the map: its tow points stay where it was last seen, never offered.
     reachableAnchors(front, 'truck', out)
+    expect(out.some((a) => a.carrier?.vehicle === 'sedan')).toBe(false)
+    vehicleChassis.sedan = {} as RigidBody
+    reachableAnchors(front, 'truck', out)
+    vehicleChassis.sedan = null
     expect(out.some((a) => a.carrier?.vehicle === 'sedan')).toBe(true)
     expect(out.some((a) => a.carrier?.vehicle === 'truck')).toBe(false)
     store().toggle()
