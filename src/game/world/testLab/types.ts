@@ -57,6 +57,16 @@ export interface LabStation {
   bounds: LabBounds
 }
 
+/** Fuel pump on the floor, fed by an endless above-ground tank lying along Z. */
+export interface LabFuelPump {
+  id: string
+  /** Pump base center: also the hose reach center. */
+  position: Vec3
+  /** Delivery, in liters per minute (real time). */
+  rate: number
+  tank: { center: Vec3; diameter: number; length: number }
+}
+
 export interface TestLabLayout {
   /** Side of the square floor, centered on the origin. */
   size: number
@@ -70,4 +80,5 @@ export interface TestLabLayout {
   labels: LabLabel[]
   segments: LabSegment[]
   rings: LabRing[]
+  pumps: LabFuelPump[]
 }
