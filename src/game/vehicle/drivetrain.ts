@@ -138,6 +138,11 @@ export class Drivetrain {
   /** Driver settings the hardware honors, as of the last `update`. */
   private readonly effective: DrivetrainState = { ...DEFAULT_DRIVETRAIN }
 
+  /** Driver settings the hardware honors, as of the last `update`. */
+  get effectiveState(): Readonly<DrivetrainState> {
+    return this.effective
+  }
+
   constructor(
     private readonly wheels: readonly WheelSpec[],
     private readonly axleCount: number,
@@ -155,12 +160,12 @@ export class Drivetrain {
   }
 
   /** Settles the range, gear and driven wheels; call before `computeDrive`, with `gearbox.traction`. */
-  update(state: DrivetrainState, throttle: number, forwardSpeed: number, tuning: GearTuning, dt: number): void {
+  update(state: DrivetrainState, throttle: number, forwardSpeed: number, tuning: GearTuning, dt: number, running = true): void {
     this.lowRange = state.lowRange && this.gearbox.spec.lowRange
     this.effective.allWheelDrive = state.allWheelDrive && this.driveline.allWheelDrive
     this.effective.diffLock = state.diffLock && this.driveline.diffLock
     this.effective.lowRange = this.lowRange
-    this.gearbox.update(throttle, forwardSpeed, this.lowRange, tuning, dt)
+    this.gearbox.update(throttle, forwardSpeed, this.lowRange, tuning, dt, running)
     if (!Number.isNaN(this.speed)) {
       const a = (forwardSpeed - this.speed) / dt
       this.accel += (a - this.accel) * (1 - Math.exp(-dt / ACCEL_TAU))

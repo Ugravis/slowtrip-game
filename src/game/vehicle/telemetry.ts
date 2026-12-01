@@ -1,6 +1,7 @@
 import { lerp, type Vec3 } from '@/game/core/math'
 import { attitudeOf } from './attitude'
 import type { DriveLimit } from './drivetrain'
+import type { FuelTank } from './fuel'
 import { NOMINAL_PRESSURE } from './tirePressure'
 import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
@@ -50,6 +51,13 @@ export interface VehicleTelemetry {
   driveLimit: DriveLimit
   /** Actual tire pressure, in bar (may still be moving toward the driver's target). */
   tirePressure: number
+  /** Engine turning: driver seated and fuel left. */
+  engineRunning: boolean
+  /** Fuel left and tank capacity, in liters. */
+  fuelLevel: number
+  fuelCapacity: number
+  /** Current fuel draw, in game liters per minute. */
+  fuelFlow: number
 }
 
 export const createTelemetry = (): VehicleTelemetry => ({
@@ -69,6 +77,10 @@ export const createTelemetry = (): VehicleTelemetry => ({
   engineLoad: 0,
   driveLimit: null,
   tirePressure: NOMINAL_PRESSURE,
+  engineRunning: false,
+  fuelLevel: 0,
+  fuelCapacity: 1,
+  fuelFlow: 0,
 })
 
 export const writeTelemetry = (
@@ -76,6 +88,8 @@ export const writeTelemetry = (
   id: VehicleId,
   sim: VehicleSim,
   blockedByHandbrake: boolean,
+  fuel: FuelTank,
+  engineRunning: boolean,
 ): void => {
   const staticLoad = (totalMass(sim.spec) * G) / sim.wheels.length
   const att = attitudeOf(sim.chassis.rotation())
@@ -97,6 +111,10 @@ export const writeTelemetry = (
   t.engineLoad = sim.drivetrain.load
   t.driveLimit = sim.drivetrain.limit
   t.tirePressure = sim.tirePressure
+  t.engineRunning = engineRunning
+  t.fuelLevel = fuel.level
+  t.fuelCapacity = fuel.spec.capacity
+  t.fuelFlow = fuel.shownFlow
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]
     if (!w) return

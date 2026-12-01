@@ -8,6 +8,7 @@ import { useVehicleStore } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
+import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
 import { IndependentRig } from './IndependentRig'
 
@@ -50,6 +51,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
       <group ref={chassisRef}>
         <BodyShell spec={spec} />
         <Headlights spec={spec} on={lights} />
+        <FuelTankView id={id} spec={spec} />
         <IndependentRig spec={spec} sim={sim} />
         <Driveline spec={spec} sim={sim} chassisRef={chassisRef} />
       </group>
