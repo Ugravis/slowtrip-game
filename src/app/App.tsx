@@ -10,6 +10,8 @@ import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
+import { ZonePrompt } from '@/ui/hud/ZonePrompt'
+import { FuelPanel } from '@/ui/hud/FuelPanel'
 import { WheelsPanel } from '@/ui/hud/WheelsPanel'
 import { DrivetrainPanel } from '@/ui/hud/DrivetrainPanel'
 import { GearboxPanel } from '@/ui/hud/GearboxPanel'
@@ -33,6 +35,7 @@ export const App = () => {
       <GameCanvas />
       {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {walking && <InteractPrompt touch={isTouch} />}
+      {driving && <ZonePrompt touch={isTouch} />}
       {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
       {cameraMode !== 'map' && !onFoot && (
@@ -42,6 +45,7 @@ export const App = () => {
           <DrivetrainPanel />
           <GearboxPanel />
           <TirePressurePanel />
+          <FuelPanel />
         </HudStack>
       )}
       <BiomeLegend />

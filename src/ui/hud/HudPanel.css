@@ -320,3 +320,18 @@
 .hud-stack.is-touch .tires__preset {
   padding: 6px 7px;
 }
+/* Fuel */
+.fuel__fill {
+  background: linear-gradient(90deg, #d9a21b, #f0c64a);
+}
+.is-reserve .fuel__fill {
+  background: #e03a2a;
+}
+.fuel__state {
+  font-size: 9px;
+  opacity: 0.8;
+}
+.is-reserve .fuel__state {
+  color: #ff8a7a;
+  opacity: 1;
+}

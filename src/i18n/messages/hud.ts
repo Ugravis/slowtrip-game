@@ -82,6 +82,17 @@ export const hudEn = {
   'biome.mountains': 'Mountains',
   'interact.tapIn': 'Tap 🚙 to get in',
   'interact.getIn': 'Get in',
+  'interact.refuel': 'Hold to refuel',
+  'interact.refueling': 'Refueling…',
+  'interact.tankFull': 'Tank full',
+  'interact.stopToRefuel': 'Stop to refuel',
+  'station.fuel-station': 'Fuel station',
+  'fuel.title': 'Fuel',
+  'fuel.flow': 'Consumption',
+  'fuel.flowHint': 'Fuel drawn right now, in game time: idle, engine output, driveline options, speed and tires',
+  'fuel.running': 'engine on',
+  'fuel.off': 'engine off',
+  'fuel.empty': 'out of fuel',
 } as const
 
 export const hudFr: Record<keyof typeof hudEn, string> = {
@@ -167,4 +178,15 @@ export const hudFr: Record<keyof typeof hudEn, string> = {
   'biome.mountains': 'Montagnes',
   'interact.tapIn': 'Touchez 🚙 pour monter',
   'interact.getIn': 'Monter',
+  'interact.refuel': 'Maintenir pour faire le plein',
+  'interact.refueling': 'Plein en cours…',
+  'interact.tankFull': 'Réservoir plein',
+  'interact.stopToRefuel': 'Arrêtez-vous pour faire le plein',
+  'station.fuel-station': 'Station essence',
+  'fuel.title': 'Carburant',
+  'fuel.flow': 'Consommation',
+  'fuel.flowHint': 'Débit actuel, en temps de jeu : ralenti, puissance moteur, options de transmission, vitesse et pneus',
+  'fuel.running': 'moteur en marche',
+  'fuel.off': 'moteur coupé',
+  'fuel.empty': 'panne sèche',
 }
