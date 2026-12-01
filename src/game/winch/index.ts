@@ -1,4 +1,4 @@
-export { AnchorRegistry, anchorPoint, towAnchor, type Anchor, type AnchorCarrier, type AnchorKind, type TowPointSpec } from './anchors'
+export { AnchorRegistry, MAX_PROP_CHOICES, anchorPoint, nearestChoices, towAnchor, type Anchor, type AnchorCarrier, type AnchorKind, type TowPointSpec } from './anchors'
 export { MAX_BENDS, wrapOverGround, type GroundAt } from './cablePath'
 export { CABLE_LENGTH, RATING_FACTOR, Winch, cableSpan, type WinchLabel, type WinchSpec } from './winch'
 export { fairleadOf, placeTowAnchor, stepVehicleWinch } from './vehicleWinch'

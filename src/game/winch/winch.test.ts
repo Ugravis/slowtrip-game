@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AnchorRegistry, anchorPoint, towAnchor, type Anchor } from './anchors'
+import { AnchorRegistry, anchorPoint, nearestChoices, towAnchor, type Anchor } from './anchors'
 import { wrapOverGround } from './cablePath'
 import { MAX_CABLE_POINTS, cableShape } from './cableShape'
 import { convexSection, strapRing } from './strap'
@@ -32,6 +32,15 @@ describe('AnchorRegistry', () => {
     const out = anchorPoint({ ...post(0, 0), radius: 0.5 }, { x: 3, y: 0, z: 4 }, v3())
     expect(out.x).toBeCloseTo(0.3)
     expect(out.z).toBeCloseTo(0.4)
+  })
+})
+
+describe('nearestChoices', () => {
+  const at = (id: string, kind: Anchor['kind'], x: number): Anchor => ({ id, kind, position: { x, y: 0, z: 0 }, radius: 0.5 })
+  it('keeps every bollard and tow point, and only the nearest props', () => {
+    const list = [at('r9', 'rock', 9), at('b', 'bollard', 15), at('r1', 'rock', 1), at('t5', 'tree', 5), at('tow', 'towPoint', 12), at('s3', 'stump', 3)]
+    expect(nearestChoices(list, { x: 0, y: 0, z: 0 }, 2)).toBe(4)
+    expect(list.map((a) => a.id).sort()).toEqual(['b', 'r1', 's3', 'tow'])
   })
 })
 

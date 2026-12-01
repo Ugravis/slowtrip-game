@@ -88,6 +88,17 @@ describe('test lab layout', () => {
     expect(new Set(layout.anchors.map((a) => a.id)).size).toBe(layout.anchors.length)
   })
 
+  it('keeps boulder and stump anchors apart: one per cluster', () => {
+    const props = layout.anchors.filter((a) => a.kind !== 'bollard')
+    for (let i = 0; i < props.length; i++)
+      for (let j = i + 1; j < props.length; j++) {
+        if (props[i]!.kind === 'tree' && props[j]!.kind === 'tree') continue
+        const a = props[i]!.position
+        const b = props[j]!.position
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(4)
+      }
+  })
+
   it('builds a trimesh-safe mesh', () => {
     const mesh = buildBlockMesh(layout.blocks)
     const n = mesh.positions.length / 3

@@ -4,7 +4,7 @@ import { convexSection, type Anchor } from '@/game/winch'
 import { gridBlock, profileBlock, toWorld, type HeightBlock, type Placement } from './blocks'
 import { rock } from './natureStations'
 import { CONCRETE, EARTH, grade, label, rad, range, title, type StationOut } from './stationKit'
-import type { LabBollard, LabRock, LabStation, LabWood } from './types'
+import type { AnchorCandidate, LabBollard, LabRock, LabStation, LabWood } from './types'
 
 const SEED = 23
 /** Teleport target: this far before a lane, facing it: the first anchors are within a cable of it. */
@@ -20,6 +20,8 @@ const TREE = { length: 7, radius: 0.3 }
 /** Props too small to hold a vehicle are not anchors: stumps and trunks from this radius, rocks from this one. */
 const MIN_WOOD_RADIUS = 0.2
 const MIN_ROCK_RADIUS = 0.6
+/** Prop anchors closer than this, center to center on the ground, in meters, are one spot: only the biggest prop of a cluster is kept. */
+const PROP_ANCHOR_SPACING = 4
 /** An upright trunk this tall counts as a tree. */
 const TREE_HEIGHT = 2
 
@@ -67,7 +69,7 @@ const bollard = (out: Builder, id: string, x: number, y: number, z: number): voi
   out.anchors.push({ id, kind: 'bollard', position: { x, y: y + b.height - STRAP_DROP, z }, radius: b.radius })
 }
 
-/** Tree standing on the ground at `y`: an anchor through `propAnchors`. */
+/** Tree standing on the ground at `y`: an anchor through `propAnchorCandidates`. */
 const tree = (out: Builder, x: number, y: number, z: number): void => {
   out.wood.push({ center: { x, y: y + TREE.length / 2, z }, yaw: 0, upright: true, ...TREE })
 }
@@ -325,11 +327,13 @@ const rockRadius = (r: LabRock): number => {
 /** Strap height on a boulder, as a share of its top above its center: low enough to hold, high enough to show. */
 const ROCK_STRAP_HEIGHT = 0.35
 
-/** Props strong enough to winch from: big boulders, upright stumps and trunks. */
-export const propAnchors = (rocks: LabRock[], wood: LabWood[]): Anchor[] => {
-  const out: Anchor[] = []
+/**
+ * Every boulder and upright trunk the winch could hook to, each with its verdict: the kept ones are
+ * the props strong enough to winch from, one per cluster. Lying logs are no candidate.
+ */
+export const propAnchorCandidates = (rocks: LabRock[], wood: LabWood[]): AnchorCandidate[] => {
+  const out: AnchorCandidate[] = []
   rocks.forEach((r, i) => {
-    if (rockRadius(r) < MIN_ROCK_RADIUS) return
     // Strap around the boulder at that height, hugging its section.
     let top = 0
     for (let k = 1; k < r.points.length; k += 3) top = Math.max(top, r.points[k]!)
@@ -338,15 +342,29 @@ export const propAnchors = (rocks: LabRock[], wood: LabWood[]): Anchor[] => {
     if (!outline) return
     let radius = 0
     for (let k = 0; k < outline.length; k += 2) radius = Math.max(radius, Math.hypot(outline[k]!, outline[k + 1]!))
-    out.push({ id: `rock-${i}`, kind: 'rock', position: { x: r.center.x, y: r.center.y + y, z: r.center.z }, radius, outline })
+    const anchor: Anchor = { id: `rock-${i}`, kind: 'rock', position: { x: r.center.x, y: r.center.y + y, z: r.center.z }, radius, outline }
+    out.push({ anchor, status: rockRadius(r) < MIN_ROCK_RADIUS ? 'small' : 'kept' })
   })
   wood.forEach((w, i) => {
-    if (!w.upright || w.radius < MIN_WOOD_RADIUS) return
+    if (!w.upright) return
     const isTree = w.length >= TREE_HEIGHT
     const base = w.center.y - w.length / 2
     // Low on a tree (less leverage), near the top of a stump.
     const y = isTree ? base + 0.6 : base + w.length * 0.7
-    out.push({ id: `wood-${i}`, kind: isTree ? 'tree' : 'stump', position: { x: w.center.x, y, z: w.center.z }, radius: w.radius })
+    const anchor: Anchor = { id: `wood-${i}`, kind: isTree ? 'tree' : 'stump', position: { x: w.center.x, y, z: w.center.z }, radius: w.radius }
+    out.push({ anchor, status: w.radius < MIN_WOOD_RADIUS ? 'small' : 'kept' })
   })
+  // Thin out clusters: a heap of boulders is one anchor spot, not one per boulder. Trees are placed
+  // on purpose and always stay; then the biggest boulders and stumps, away from what is kept.
+  const isTree = (a: Anchor): boolean => a.kind === 'tree'
+  const big = out.filter((c) => c.status === 'kept')
+  big.sort((a, b) => (isTree(a.anchor) === isTree(b.anchor) ? b.anchor.radius - a.anchor.radius : isTree(a.anchor) ? -1 : 1))
+  const kept: Anchor[] = []
+  for (const c of big) {
+    const a = c.anchor
+    const near = kept.some((k) => Math.hypot(k.position.x - a.position.x, k.position.z - a.position.z) < PROP_ANCHOR_SPACING)
+    if (isTree(a) || !near) kept.push(a)
+    else c.status = 'cluster'
+  }
   return out
 }
