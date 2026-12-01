@@ -45,7 +45,7 @@ interface Props {
 
 /**
  * Every hooked cable: from the rendered fairlead, over the ground, sagging with its slack (see
- * `cableShape`), and at its end a strap hugging the anchor with a shackle. The cables and shackles
+ * `cableShape`), and at its end a strap hugging the anchor with a shackle (only the shackle on a tow point). The cables and shackles
  * are two instanced meshes; each strap is rebuilt only when its winch hooks another anchor.
  */
 export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
@@ -80,6 +80,7 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
       a: new Vector3(),
       dir: new Vector3(),
       mount: new Vector3(),
+      tow: new Vector3(),
       m: new Matrix4(),
       q: new Quaternion(),
       s: new Vector3(),
@@ -91,7 +92,7 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
     const mesh = cables.current
     const shackleMesh = shackles.current
     if (!mesh || !shackleMesh) return
-    const { pts, end, a, dir, mount, m, q, s } = scratch
+    const { pts, end, a, dir, mount, tow, m, q, s } = scratch
     let n = 0
     let hooks = 0
     slots.forEach(({ id, index }, slot) => {
@@ -99,21 +100,29 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
       const chassis = chassisRefs[id].current
       const anchor = winch?.anchor ?? null
       const strap = straps.current[slot]
-      // Strap: rebuilt when the cable moves to another anchor, hidden while unhooked.
+      const carrier = anchor?.carrier
+      // Strap: rebuilt when the cable moves to another anchor, hidden while unhooked or on a tow point (the shackle takes it).
       if (strap && strapOf.current[slot] !== anchor) {
         strapOf.current[slot] = anchor
         strap.geometry.dispose()
-        if (anchor) {
+        if (anchor && !carrier) {
           strap.geometry = strapGeometry(anchor)
           strap.position.set(anchor.position.x, anchor.position.y, anchor.position.z)
         }
-        strap.visible = anchor !== null
+        strap.visible = anchor !== null && !carrier
       }
       if (!winch || !anchor || !chassis) return
       const { x, y, z } = winch.spec.mount
       // Rendered chassis pose (interpolated), not the physics one: the cable stays on the bumper.
       const from = chassis.localToWorld(mount.set(x, y, z))
-      anchorPoint(anchor, from, end)
+      // On a tow point: the towed vehicle's rendered pose too, so the shackle stays in its ring.
+      const towed = carrier ? chassisRefs[carrier.vehicle as VehicleId]?.current : null
+      if (carrier && towed) {
+        towed.localToWorld(tow.set(carrier.mount.x, carrier.mount.y, carrier.mount.z))
+        end.x = tow.x
+        end.y = tow.y
+        end.z = tow.z
+      } else anchorPoint(anchor, from, end)
       const count = cableShape(from, end, winch.length, groundAt, pts)
       for (let i = 0; i < count - 1; i++) {
         const p0 = pts[i]!

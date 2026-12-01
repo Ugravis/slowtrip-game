@@ -1,7 +1,8 @@
+import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { VEHICLES, VEHICLE_IDS, totalMass, type VehicleId } from '@/game/vehicle'
-import { AnchorRegistry, CABLE_LENGTH, Winch, cableSpan, type Anchor, type GroundAt } from '@/game/winch'
+import { AnchorRegistry, CABLE_LENGTH, Winch, cableSpan, towAnchor, type Anchor, type GroundAt, type TowPull } from '@/game/winch'
 import { useDebugStore } from './debugStore'
 import { isDriving, usePlayerStore } from './playerStore'
 import { useVehicleStore } from './vehicleStore'
@@ -21,7 +22,75 @@ export const vehicleWinches: Record<VehicleId, Winch[]> =
   ) as Record<VehicleId, Winch[]>)
 if (import.meta.hot) import.meta.hot.data.winches = vehicleWinches
 
-export const activeWinches = (): Winch[] => vehicleWinches[useVehicleStore.getState().active]
+/** Each vehicle's tow points as anchors, their positions following the chassis. Kept across hot updates: hooked winches hold them. */
+export const vehicleTowPoints: Record<VehicleId, Anchor[]> =
+  import.meta.hot?.data.towPoints ??
+  (Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].spec.towPoints.map((t) => towAnchor(id, t))])) as Record<VehicleId, Anchor[]>)
+if (import.meta.hot) import.meta.hot.data.towPoints = vehicleTowPoints
+
+/** Each vehicle's chassis, set by its physics loop: what a cable hooked to its tow point pulls. */
+export const vehicleChassis: Record<VehicleId, RigidBody | null> = Object.fromEntries(VEHICLE_IDS.map((id) => [id, null])) as Record<
+  VehicleId,
+  RigidBody | null
+>
+
+/** The vehicle carrying `anchor`, when it is a tow point. */
+const carrierOf = (anchor: Anchor | null): VehicleId | null => (anchor?.carrier?.vehicle as VehicleId | undefined) ?? null
+
+/** Whether vehicle `id` is tied to another by a cable: one of its winches hooked to a tow point, or a winch hooked to one of its own. */
+export const towLinked = (id: VehicleId): boolean => {
+  for (const other of VEHICLE_IDS)
+    for (const w of vehicleWinches[other]) {
+      const carrier = carrierOf(w.anchor)
+      if (carrier && (other === id || carrier === id)) return true
+    }
+  return false
+}
+
+/**
+ * The tightest cable on vehicle `id` (its own winches, on any anchor, and others' on its tow
+ * points), written into `out`: its slack, the direction it pulls the vehicle and where it is
+ * fastened on it. Returns whether any cable is hooked.
+ */
+export const tightestCable = (id: VehicleId, out: TowPull): boolean => {
+  let hooked = false
+  for (const other of VEHICLE_IDS)
+    for (const w of vehicleWinches[other]) {
+      const own = other === id && w.attached
+      const carrier = w.anchor?.carrier
+      if (!own && carrier?.vehicle !== id) continue
+      const slack = w.length - w.span
+      if (hooked && slack >= out.slack) continue
+      hooked = true
+      out.slack = slack
+      Object.assign(out.direction, own ? w.direction : w.endDirection)
+      Object.assign(out.mount, own ? w.spec.mount : carrier!.mount)
+    }
+  return hooked
+}
+
+/** Unhooks every cable hooked to one of vehicle `id`'s tow points: it is being moved away. */
+export const detachTowsOn = (id: VehicleId): void => {
+  for (const other of VEHICLE_IDS) for (const w of vehicleWinches[other]) if (carrierOf(w.anchor) === id) w.detach()
+}
+
+/** The vehicle carrying each winch. */
+const ownerOf = new Map<Winch, VehicleId>(VEHICLE_IDS.flatMap((id) => vehicleWinches[id].map((w) => [w, id] as const)))
+export const winchOwner = (winch: Winch): VehicleId => ownerOf.get(winch)!
+
+const rows: Winch[] = []
+/**
+ * The winch menu's rows: the active vehicle's winches in spec order, then the other vehicles'
+ * winches hooked to its tow points, in fleet order. Remote ones are driven and unhooked from
+ * here like its own. Rebuilt on each call into one shared array: read it at once.
+ */
+export const activeWinches = (): readonly Winch[] => {
+  const active = useVehicleStore.getState().active
+  rows.length = 0
+  for (const w of vehicleWinches[active]) rows.push(w)
+  for (const other of VEHICLE_IDS) if (other !== active) for (const w of vehicleWinches[other]) if (carrierOf(w.anchor) === active) rows.push(w)
+  return rows
+}
 
 /** Whether winch `index` is in the selection mask. */
 export const isSelected = (selection: number, index: number): boolean => (selection & (1 << index)) !== 0
@@ -32,7 +101,10 @@ const lowest = (mask: number): number => (mask ? 31 - Math.clz32(mask & -mask) :
 /** The winch being picked for, or the first of the selection. */
 export const selectedWinch = (): Winch | undefined => activeWinches()[lowest(useWinchStore.getState().selection)]
 
-/** Bit i set: the active vehicle's winch i is hooked. */
+/** Whether `winch` is a selected row of the menu: Y / H drive it, whichever vehicle carries it. */
+export const isDriven = (winch: Winch): boolean => isSelected(useWinchStore.getState().selection, activeWinches().indexOf(winch))
+
+/** Bit i set: menu row i is hooked (a remote row always is). */
 const hookedMask = (): number => activeWinches().reduce((m, w, i) => (w.attached ? m | (1 << i) : m), 0)
 const bitCount = (mask: number): number => {
   let n = 0
@@ -43,9 +115,20 @@ const bitCount = (mask: number): number => {
 /** Ground the cables bend over: set by the scene for the loaded map. */
 export const winchGround: { at: GroundAt | null } = { at: null }
 
-/** Anchors `winch`'s cable reaches from its fairlead, over the ground, written into `out`; returns how many. */
-export const reachableAnchors = (winch: Winch, out: Anchor[]): number => {
+/**
+ * Anchors `winch`'s cable reaches from its fairlead, over the ground, written into `out`; returns how many.
+ * The map's anchors, and the tow points of every vehicle but `owner`, the one carrying the winch.
+ */
+export const reachableAnchors = (winch: Winch, owner: VehicleId, out: Anchor[]): number => {
   anchorRegistry.query(winch.fairlead, CABLE_LENGTH, out)
+  const f = winch.fairlead
+  for (const id of VEHICLE_IDS) {
+    if (id === owner) continue
+    for (const t of vehicleTowPoints[id]) {
+      const p = t.position
+      if ((p.x - f.x) ** 2 + (p.y - f.y) ** 2 + (p.z - f.z) ** 2 <= CABLE_LENGTH * CABLE_LENGTH) out.push(t)
+    }
+  }
   let n = 0
   for (const a of out) if (cableSpan(winch.fairlead, a, winchGround.at) <= CABLE_LENGTH) out[n++] = a
   out.length = n
@@ -62,6 +145,8 @@ interface WinchState {
   selection: number
   /** The active vehicle's hooked winches, bit i for winch i. Mirrored from the physics step. */
   hooked: number
+  /** The menu's rows (see `activeWinches`), a snapshot taken whenever they change. */
+  rows: readonly Winch[]
   /** T: cancels the picking, unhooks the selection, or opens the menu on the default winch, picking. */
   toggle: () => void
   /** Selects winch `index` alone; unhooked, it goes straight to picking: its anchors show up. */
@@ -87,6 +172,7 @@ export const useWinchStore = create<WinchState>()((set, get) => ({
   selecting: false,
   selection: 1,
   hooked: 0,
+  rows: [],
   toggle: () => {
     const winches = activeWinches()
     if (winches.length === 0) return
@@ -96,8 +182,11 @@ export const useWinchStore = create<WinchState>()((set, get) => ({
     if (!winchMenuOpen(s)) return get().select(0)
     const unhook = winches.filter((w, i) => isSelected(s.selection, i) && w.attached)
     if (unhook.length === 0) return set({ selecting: true })
+    // The first winch of the selection stays selected if it is the vehicle's own; remote rows go with their cables.
+    const kept = winches[lowest(s.selection)]!
     for (const w of unhook) w.detach()
-    set({ hooked: hookedMask(), selection: 1 << lowest(s.selection) })
+    const first = activeWinches().indexOf(kept)
+    set({ hooked: hookedMask(), rows: [...activeWinches()], selection: 1 << Math.max(0, first) })
   },
   select: (index) => {
     const winches = activeWinches()
@@ -128,16 +217,32 @@ export const useWinchStore = create<WinchState>()((set, get) => ({
   },
   pick: (anchor) => {
     const winch = selectedWinch()
-    if (!winch || !winch.attach(anchor, winch.fairlead, winchGround.at)) return
+    const carrier = carrierOf(anchor)
+    // Never on the vehicle's own tow points.
+    if (!winch || carrier === useVehicleStore.getState().active || winchOwner(winch) !== useVehicleStore.getState().active) return
+    const anchorMass = carrier ? totalMass(VEHICLES[carrier].spec) : null
+    if (!winch.attach(anchor, winch.fairlead, winchGround.at, anchorMass)) return
     set({ hooked: hookedMask(), selecting: false })
   },
   close: () => set({ selecting: false }),
 }))
 
-/** Mirrors the active vehicle's hooked winches into the store, from the physics step: a no-op unless it changed. */
+/** Mirrors the menu rows and hooked winches into the store, from the physics step: a no-op unless they changed. */
 export const publishWinch = (): void => {
   const hooked = hookedMask()
   const s = useWinchStore.getState()
+  const now = activeWinches()
+  if (now.length !== s.rows.length || now.some((w, i) => s.rows[i] !== w)) {
+    // Rows came or went (a remote cable hooked or unhooked): the selection follows its winches.
+    let selection = 0
+    now.forEach((w, i) => {
+      const was = s.rows.indexOf(w)
+      if (was >= 0 && isSelected(s.selection, was)) selection |= 1 << i
+    })
+    const picking = s.selecting && selection !== 0
+    useWinchStore.setState({ rows: [...now], hooked, selection: selection || 1, selecting: picking })
+    return
+  }
   if (s.hooked === hooked) return
   // A multiple selection keeps only hooked winches; emptied, it falls back to one.
   let selection = s.selection
@@ -156,7 +261,7 @@ const offAction = inputManager.onAction((action) => {
 })
 // Another vehicle, or out of the seat: the picking ends. A hooked cable stays hooked.
 const offVehicle = useVehicleStore.subscribe((s, prev) => {
-  if (s.active !== prev.active) useWinchStore.setState({ selecting: false, selection: 1, hooked: hookedMask() })
+  if (s.active !== prev.active) useWinchStore.setState({ selecting: false, selection: 1, hooked: hookedMask(), rows: [...activeWinches()] })
 })
 const offPlayer = usePlayerStore.subscribe((s, prev) => {
   if (s.mode !== prev.mode) useWinchStore.getState().close()

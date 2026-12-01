@@ -1,7 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { VehicleId } from '@/game/vehicle'
 import type { Anchor } from '@/game/winch'
 import { useVehicleStore } from './vehicleStore'
-import { activeWinches, useWinchStore } from './winchStore'
+import {
+  activeWinches,
+  isDriven,
+  publishWinch,
+  reachableAnchors,
+  towLinked,
+  useWinchStore,
+  vehicleTowPoints,
+  vehicleWinches,
+  winchMenuOpen,
+  winchOwner,
+} from './winchStore'
 
 const post = (id: string, z: number): Anchor => ({ id, kind: 'bollard', position: { x: 0, y: 0.5, z }, radius: 0.1 })
 const store = () => useWinchStore.getState()
@@ -72,5 +84,76 @@ describe('winch menu', () => {
   it('opens on the next winch when the menu is closed (Shift+T)', () => {
     store().cycle(1)
     expect(store()).toMatchObject({ selection: 0b10, selecting: true })
+  })
+
+  it("hooks another vehicle's tow point, never its own", () => {
+    const front = activeWinches()[0]!
+    const place = (t: Anchor, z: number) => Object.assign(t.position, { x: 0, y: 0.5, z })
+    vehicleTowPoints.truck.forEach((t) => place(t, -6))
+    vehicleTowPoints.sedan.forEach((t) => place(t, -8))
+    const out: Anchor[] = []
+    reachableAnchors(front, 'truck', out)
+    expect(out.some((a) => a.carrier?.vehicle === 'sedan')).toBe(true)
+    expect(out.some((a) => a.carrier?.vehicle === 'truck')).toBe(false)
+    store().toggle()
+    store().pick(vehicleTowPoints.truck[1]!)
+    expect(front.attached).toBe(false)
+    store().pick(vehicleTowPoints.sedan[1]!)
+    expect(front.anchor).toBe(vehicleTowPoints.sedan[1])
+    expect(towLinked('sedan')).toBe(true)
+    expect(towLinked('truck')).toBe(true)
+    expect(towLinked('gt3')).toBe(false)
+  })
+
+  describe('remote rows: other vehicles\' winches hooked to the active one', () => {
+    const tow = (id: VehicleId, label: string) => vehicleTowPoints[id].find((t) => t.id === `tow-${id}-${label}`)!
+    const hookOn = (owner: VehicleId, target: VehicleId) => {
+      const w = vehicleWinches[owner][0]!
+      expect(w.attach(tow(target, 'front'), tow(target, 'front').position, null, 1300)).toBe(true)
+      return w
+    }
+
+    it('lists them after its own winches, drives and unhooks them from there', () => {
+      Object.assign(tow('truck', 'front').position, { x: 0, y: 0.5, z: -6 })
+      vehicleWinches.independent[0]!.fairlead.z = -10
+      const remote = hookOn('independent', 'truck')
+      publishWinch()
+      expect(store().rows).toEqual([...vehicleWinches.truck, remote])
+      expect(winchOwner(remote)).toBe('independent')
+      store().select(2)
+      expect(store()).toMatchObject({ selection: 0b100, selecting: false })
+      expect(isDriven(remote)).toBe(true)
+      expect(isDriven(vehicleWinches.truck[0]!)).toBe(false)
+      store().toggle()
+      expect(remote.attached).toBe(false)
+      publishWinch()
+      expect(store().rows).toEqual(vehicleWinches.truck)
+    })
+
+    it('opens the menu on a vehicle without a winch of its own, never picking for a remote one', () => {
+      useVehicleStore.getState().setActive('sedan')
+      Object.assign(tow('sedan', 'front').position, { x: 0, y: 0.5, z: -6 })
+      vehicleWinches.independent[0]!.fairlead.z = -10
+      const remote = hookOn('independent', 'sedan')
+      publishWinch()
+      expect(winchMenuOpen(store())).toBe(true)
+      store().pick(tow('truck', 'rear'))
+      expect(remote.anchor).toBe(tow('sedan', 'front'))
+      remote.detach()
+    })
+
+    it('keeps the selection on its winches when a remote row comes or goes', () => {
+      publishWinch()
+      store().select(1)
+      Object.assign(tow('truck', 'front').position, { x: 0, y: 0.5, z: -6 })
+      vehicleWinches.independent[0]!.fairlead.z = -10
+      const remote = hookOn('independent', 'truck')
+      publishWinch()
+      expect(store().selection).toBe(0b10)
+      store().select(2)
+      remote.detach()
+      publishWinch()
+      expect(store().selection).toBe(0b1)
+    })
   })
 })

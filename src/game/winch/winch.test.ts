@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AnchorRegistry, anchorPoint, type Anchor } from './anchors'
+import { AnchorRegistry, anchorPoint, towAnchor, type Anchor } from './anchors'
 import { wrapOverGround } from './cablePath'
 import { MAX_CABLE_POINTS, cableShape } from './cableShape'
 import { convexSection, strapRing } from './strap'
@@ -157,6 +157,44 @@ describe('Winch', () => {
     for (let i = 0; i < 60 * 10; i++) w.step(-1, fairlead, still, DT)
     expect(w.length).toBe(CABLE_LENGTH)
     expect(w.tension).toBe(0)
+  })
+  it('on a tow point: pulls the other vehicle back along the cable, damped on the relative speed', () => {
+    const tow = towAnchor('sedan', { label: 'rear', mount: { x: 0, y: 0.3, z: 2.3 } })
+    tow.position.z = -10
+    const w = new Winch(SPEC, MASS)
+    const fairlead = { x: 0, y: 0.5, z: 0 }
+    expect(w.attach(tow, fairlead, null, 1300)).toBe(true)
+    // The towed vehicle drives off: the cable stretches and pulls it back toward the fairlead.
+    let t = 0
+    for (let i = 0; i < 30; i++) {
+      tow.position.z -= 1 * DT
+      t = w.step(0, fairlead, still, DT, null, { x: 0, y: 0, z: -1 })
+    }
+    expect(t).toBeGreaterThan(0)
+    expect(w.direction.z).toBeLessThan(-0.99)
+    expect(w.endDirection.z).toBeGreaterThan(0.99)
+    // Same stretch, both ends closing in: less pull than both ends still.
+    const closing = new Winch(SPEC, MASS)
+    const restful = new Winch(SPEC, MASS)
+    for (const x of [closing, restful]) x.attach(tow, fairlead, null, 1300)
+    tow.position.z -= 0.5
+    expect(closing.step(0, fairlead, { x: 0, y: 0, z: -0.3 }, DT, null, { x: 0, y: 0, z: 0.3 })).toBeLessThan(
+      restful.step(0, fairlead, still, DT, null, still),
+    )
+  })
+
+  it('softens its cable spring on a lighter towed vehicle: the reduced mass', () => {
+    const tow = towAnchor('sedan', { label: 'rear', mount: { x: 0, y: 0, z: 0 } })
+    tow.position.z = -10
+    const fairlead = { x: 0, y: 0.5, z: 0 }
+    const onPost = new Winch(SPEC, MASS)
+    const onCar = new Winch(SPEC, MASS)
+    onPost.attach(post(0, -10, 0.5), fairlead)
+    onCar.attach(tow, fairlead, null, 1300)
+    tow.position.z = -11
+    tow.position.y = 0.5
+    const far = { x: 0, y: 0.5, z: 1 }
+    expect(onCar.step(0, fairlead, still, DT, null, still)).toBeLessThan(onPost.step(0, far, still, DT))
   })
 })
 

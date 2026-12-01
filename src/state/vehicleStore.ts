@@ -49,6 +49,8 @@ interface VehicleState {
   setActive: (id: VehicleId) => void
   /** Leaving the driver's seat (E): parking brake on. */
   park: () => void
+  /** Parking brake of any vehicle, driven or not: the remote control of a vehicle tied to the active one by a cable. */
+  setHandbrake: (id: VehicleId, on: boolean) => void
   requestUpright: () => void
   requestTeleport: (x: number, z: number, yaw: number) => void
 }
@@ -90,6 +92,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
     }),
   setActive: (id) => set((s) => ({ ...patchActive(s, () => ({ handbrake: true })), active: id })),
   park: () => set((s) => patchActive(s, () => ({ handbrake: true }))),
+  setHandbrake: (id, on) => set((s) => ({ vehicles: { ...s.vehicles, [id]: { ...s.vehicles[id], handbrake: on } } })),
   requestUpright: () => set((s) => ({ uprightToken: s.uprightToken + 1 })),
   requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { token: s.teleport.token + 1, x, z, yaw } })),
 }))
