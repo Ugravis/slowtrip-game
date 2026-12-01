@@ -36,9 +36,9 @@ export type InputAction =
   | 'toggleView'
   /** Winch menu: open it to pick an anchor, or unhook the cable (T). */
   | 'toggleWinch'
+  /** Next winch, or next selection of hooked winches; opens the menu when closed (Shift+T). */
+  | 'cycleWinch'
 type ActionListener = (action: InputAction) => void
-/** Returns true to consume the action: no listener gets it. */
-type ActionInterceptor = (action: InputAction) => boolean
 
 /**
  * Device-agnostic input hub. Each source (keyboard, touch, gamepad later)
@@ -49,7 +49,6 @@ export class InputManager {
   private lookYaw = 0
   private lookPitch = 0
   private readonly actionListeners = new Set<ActionListener>()
-  private readonly interceptors = new Set<ActionInterceptor>()
 
   setAxes(sourceId: string, axes: InputAxes): void {
     this.sources.set(sourceId, axes)
@@ -65,14 +64,7 @@ export class InputManager {
   }
 
   triggerAction(action: InputAction): void {
-    for (const intercept of this.interceptors) if (intercept(action)) return
     for (const listener of this.actionListeners) listener(action)
-  }
-
-  /** Lets a mode take a key over (the winch menu takes Tab); returns an unsubscribe function. */
-  interceptAction(interceptor: ActionInterceptor): () => void {
-    this.interceptors.add(interceptor)
-    return () => this.interceptors.delete(interceptor)
   }
 
   /** Returns an unsubscribe function. */

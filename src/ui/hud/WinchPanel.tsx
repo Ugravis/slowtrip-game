@@ -17,7 +17,7 @@ const bits = (mask: number): number => mask.toString(2).replace(/0/g, '').length
 
 /**
  * Winch menu, bottom-center above the vehicle bar: a row per winch (state, line pull against the
- * rated pull, cable out), the selected ones marked. Tab or a click on a row selects one winch; with
+ * rated pull, cable out), the selected ones marked. Shift+T or a click on a row selects one winch; with
  * several, each row's checkbox combines hooked winches, and "all" selects every hooked one. The
  * drum buttons are held like the Y / H keys and drive the whole selection. Readouts are polled
  * outside React renders.
@@ -93,7 +93,7 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
         <span className="winch-panel__title">{t('winch.title')}</span>
         {several && (
           <span className="winch-panel__switch">
-            {key('Tab')}
+            {key(`${t('welcome.cap.shift')}+T`)}
             {t('winch.switch')}
           </span>
         )}

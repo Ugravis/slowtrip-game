@@ -109,7 +109,7 @@ export const attachKeyboardMouse = (
     if (isTypingTarget(e.target)) return
     // Tab would move the focus to the debug panel.
     if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
-    const action = e.code === 'Tab' && e.shiftKey ? 'previousVehicle' : ACTION_KEYS[e.code]
+    const action = e.shiftKey && e.code === 'Tab' ? 'previousVehicle' : e.shiftKey && e.code === 'KeyT' ? 'cycleWinch' : ACTION_KEYS[e.code]
     if (action && !e.repeat) input.triggerAction(action)
     pressed.add(e.code)
     publish()

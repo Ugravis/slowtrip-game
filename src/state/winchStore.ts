@@ -73,7 +73,7 @@ interface WinchState {
   toggleSelected: (index: number) => void
   /** Selects every hooked winch (two or more). */
   selectHooked: () => void
-  /** Tab: next selection (each winch, then all the hooked ones when two or more are). */
+  /** Shift+T: next selection (each winch, then all the hooked ones when two or more are). */
   cycle: (step: 1 | -1) => void
   /** Hooks the selected winch to `anchor`. */
   pick: (anchor: Anchor) => void
@@ -149,15 +149,10 @@ export const publishWinch = (): void => {
 }
 
 const offAction = inputManager.onAction((action) => {
-  if (action === 'toggleWinch' && isDriving()) useWinchStore.getState().toggle()
-})
-// Menu open on a vehicle with several winches: Tab / Shift+Tab switch winches, not vehicles.
-const offIntercept = inputManager.interceptAction((action) => {
-  if ((action !== 'switchVehicle' && action !== 'previousVehicle') || !isDriving()) return false
-  const s = useWinchStore.getState()
-  if (activeWinches().length < 2 || !winchMenuOpen(s)) return false
-  s.cycle(action === 'switchVehicle' ? 1 : -1)
-  return true
+  if (!isDriving()) return
+  if (action === 'toggleWinch') useWinchStore.getState().toggle()
+  // Closed, the menu opens on the winch after the current selection (the rear one, after the default front one).
+  else if (action === 'cycleWinch' && activeWinches().length > 0) useWinchStore.getState().cycle(1)
 })
 // Another vehicle, or out of the seat: the picking ends. A hooked cable stays hooked.
 const offVehicle = useVehicleStore.subscribe((s, prev) => {
@@ -171,7 +166,6 @@ const offCamera = useDebugStore.subscribe((s, prev) => {
 })
 import.meta.hot?.dispose(() => {
   offAction()
-  offIntercept()
   offVehicle()
   offPlayer()
   offCamera()

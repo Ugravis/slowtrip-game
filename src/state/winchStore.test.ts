@@ -68,4 +68,9 @@ describe('winch menu', () => {
     store().toggleSelected(0)
     expect(store().selection).toBe(0b01)
   })
+
+  it('opens on the next winch when the menu is closed (Shift+T)', () => {
+    store().cycle(1)
+    expect(store()).toMatchObject({ selection: 0b10, selecting: true })
+  })
 })
