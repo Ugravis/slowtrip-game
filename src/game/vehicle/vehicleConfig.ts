@@ -45,6 +45,8 @@ interface VehicleSpecBase {
   lampY?: number
   /** Tank, filler and consumption figures. */
   fuel: FuelSpec
+  /** Damage points taken before the engine breaks: `DEFAULT_CAPACITY` when absent, more for vehicles built to take hits (see `VehicleDamage`). */
+  damageCapacity?: number
   /**
    * Winches, the default one (picked first) first; none on road cars. Each is rated from the
    * vehicle's weight (see `Winch`).
@@ -268,6 +270,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'right', mount: { x: 1.05, y: -0.55, z: 0 } },
       ],
       mass: 1300,
+      damageCapacity: 600,
       // Flat-six revving to 9000 rpm, close-ratio box. A racing clutch rather than a converter:
       // little multiplication at launch.
       gearbox: { ratios: [2.9, 2.2, 1.75, 1.45, 1.2, 1], idleRpm: 1200, peakRpm: 7000, maxRpm: 9000, lowRange: false, converterRatio: 1.5 },
@@ -344,6 +347,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'right', mount: { x: 0.92, y: -0.45, z: 0 } },
       ],
       mass: 1300,
+      damageCapacity: 800,
       // Small turbo petrol engine; 6th reaches the top speed at the governed speed (no air drag).
       gearbox: { ratios: [3.6, 2.3, 1.65, 1.3, 1.12, 1], idleRpm: 750, peakRpm: 4800, maxRpm: 6500, lowRange: false, converterRatio: 2 },
       driveline: ROAD_DRIVELINE,
@@ -479,6 +483,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       ],
       driveline: FULL_DRIVELINE,
       mass: 5200,
+      damageCapacity: 1500,
       // Diesel: narrow rev band, so more, closer gears.
       gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.15, z: 0.2 },
@@ -558,6 +563,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       ],
       driveline: FULL_DRIVELINE,
       mass: 16000,
+      damageCapacity: 2000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less
       // multiplication, so a 20° slope still needs low range.
       gearbox: { ratios: [5.16, 4.63, 4.16, 3.72, 3.34, 3, 2.5, 2.08, 1.73, 1.44, 1.2, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },

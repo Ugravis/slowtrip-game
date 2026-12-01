@@ -48,6 +48,9 @@ describe('Ignition', () => {
     hold(ig, CRANK_TIME * 3, false)
     expect(ig.on).toBe(false)
     expect(ig.progress).toBe(0)
+    expect(ig.failed).toBe(true)
+    ig.update(false, false, DT)
+    expect(ig.failed).toBe(false)
   })
 
   it('stop() turns the engine off and a held key must be released first', () => {

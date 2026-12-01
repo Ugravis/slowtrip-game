@@ -25,6 +25,8 @@ export class Ignition {
   on = false
   /** Cranking progress, 0 to 1; 0 when the key is not cranking. */
   progress = 0
+  /** The last crank ran its course without the engine catching, and the key is still held. */
+  failed = false
   /** Key down last step: a fresh press is a rising edge. */
   private held = false
   /** Key still down since it last started or stopped the engine (or failed to). */
@@ -33,13 +35,14 @@ export class Ignition {
   /** `crankTime`: seconds the key is held before the engine catches (see `crankTimeFor`). */
   constructor(readonly crankTime: number) {}
 
-  /** Call once per step. `key`: ignition key down; `fuel`: fuel left in the tank. */
+  /** Call once per step. `key`: ignition key down; `fuel`: the engine can run (fuel left, not broken). */
   update(key: boolean, fuel: boolean, dt: number): void {
     const pressed = key && !this.held
     this.held = key
     if (!key) {
       this.latched = false
       this.progress = 0
+      this.failed = false
       return
     }
     if (this.latched) return
@@ -51,6 +54,7 @@ export class Ignition {
     this.progress = Math.min(1, this.progress + dt / this.crankTime)
     if (this.progress < 1) return
     this.on = fuel
+    this.failed = !fuel
     this.progress = 0
     this.latched = true
   }

@@ -72,6 +72,8 @@ export class IndependentVehicle implements VehicleSim {
   readonly drivetrain: Drivetrain
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
+  bumpSpeed = 0
+  knockSpeed = 0
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
   private readonly springScale: number[]
@@ -111,6 +113,7 @@ export class IndependentVehicle implements VehicleSim {
   }
 
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
+    this.bumpSpeed = 0
     const { spec, chassis, wheels, wheelStates, hits } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
@@ -205,6 +208,7 @@ export class IndependentVehicle implements VehicleSim {
         // there launches the vehicle off every tall edge). Progressively over the bump stop's stroke:
         // stopped dead in one step, a hub landing at full bump jolts the body at 10 g.
         const vn = dot(chassis.velocityAtPoint(point as Vector), normal)
+        this.bumpSpeed = Math.max(this.bumpSpeed, -vn)
         impulse += Math.max(0, -vn) * massShare * Math.min(1, (shortest - length) / BUMP_STOP_STROKE)
       }
       chassis.applyImpulseAtPoint(scale(normal, impulse), point, true)
@@ -263,8 +267,10 @@ export class IndependentVehicle implements VehicleSim {
     this.impacts.capture(this.world, dt)
   }
 
-  afterStep(): void {
+  afterStep(): number {
     this.impacts.apply(this.world)
+    this.knockSpeed = this.impacts.knockSpeed
+    return this.impacts.crashEnergy
   }
 
   /**

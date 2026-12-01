@@ -51,6 +51,10 @@ export class ImpactAbsorber {
   private invInertia: SdpMatrix3 | null = null
   private severity = 0
   private crashMass = 0
+  /** Crash energy of the last step, per kg of this body (J/kg): 0 for scrapes. Read for damage. */
+  crashEnergy = 0
+  /** Fastest normal approach onto the static world in the last step, crash or scrape (m/s). Read for damage. */
+  knockSpeed = 0
 
   /** `crumple`: the part deforms on crashes (body panels), else it is only made inelastic. */
   constructor(
@@ -75,10 +79,12 @@ export class ImpactAbsorber {
     this.invInertia = null
     this.severity = 0
     this.crashMass = 0
+    this.knockSpeed = 0
     for (let i = 0; i < body.numColliders(); i++) {
       this.collider = body.collider(i)
       world.contactPairsWith(this.collider, this.onPair)
     }
+    this.crashEnergy = this.severity > 0 ? (0.5 * this.crashMass * this.severity * this.severity) / body.mass() : 0
     if (this.crumple && this.severity > 0) this.absorb()
     this.world = null
     this.collider = null
@@ -116,6 +122,7 @@ export class ImpactAbsorber {
       const r = { x: p.x - this.com.x, y: p.y - this.com.y, z: p.z - this.com.z }
       const vn = dot(pointVelocity(v, w, r), n)
       const free = dot(pointVelocity(freeLin, this.ang, r), n)
+      if (-free > this.knockSpeed) this.knockSpeed = -free
       // Crash severity: approach speed the contact had to stop.
       if (-free > CRASH_SPEED && -free - CRASH_SPEED > this.severity) {
         this.severity = -free - CRASH_SPEED

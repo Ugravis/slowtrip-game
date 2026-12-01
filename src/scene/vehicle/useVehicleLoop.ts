@@ -8,7 +8,7 @@ import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type Tow
 import { useDebugStore } from '@/state/debugStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
-import { useVehicleStore, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
   detachTowsOn,
   isDriven,
@@ -32,6 +32,7 @@ const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: 
     spec: sim.spec,
     speed: 0,
     fuel: vehicleFuel[id],
+    damage: vehicleDamage[id],
     pose,
     toWorld: (local, out) => {
       rotateByQuat(pose.q, local, out)
@@ -78,6 +79,8 @@ export const useVehicleLoop = (
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
     sim.current?.resetPose(spawnPosition(), 0)
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
   }, [id, sim, spawnPosition, respawnToken])
 
   useEffect(() => {
@@ -89,6 +92,8 @@ export const useVehicleLoop = (
     detachTowsOn(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
   }, [id, sim, uprightToken, groundAt])
 
   useEffect(() => {
@@ -99,6 +104,8 @@ export const useVehicleLoop = (
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
   }, [id, sim, teleport, groundAt])
 
   useEffect(
@@ -146,16 +153,24 @@ export const useVehicleLoop = (
     const toggles = vehicles[id]
     const { handbrake } = toggles
     const fuel = vehicleFuel[id]
-    // The driver turns the key from the seat (C held starts, pressed stops); a dry tank stalls the engine.
+    // The driver turns the key from the seat (C held starts, pressed stops); a dry tank or a broken engine stalls it.
     const ignition = vehicleIgnition[id]
-    ignition.update(axes.ignition, !fuel.empty, world.timestep)
-    if (ignition.on && fuel.empty) ignition.stop()
+    const damage = vehicleDamage[id]
+    const canRun = !fuel.empty && !damage.broken
+    ignition.update(axes.ignition, canRun, world.timestep)
+    if (ignition.on && !canRun) ignition.stop()
     // The engine turns while its driver sits in it (any camera): leaving stops it (see `park`).
-    const running = ignition.on && isActive && usePlayerStore.getState().mode === 'driving'
+    let running = ignition.on && isActive && usePlayerStore.getState().mode === 'driving'
+    // A badly damaged engine stalls now and then: the key starts it again.
+    if (damage.stalls(running, world.timestep, Math.random())) {
+      ignition.stop()
+      running = false
+    }
     const { vehicle, fuelScale } = useDebugStore.getState()
     s.step(
       {
-        throttle,
+        // A failing engine gives less power: the same pedal asks less of it.
+        throttle: throttle * damage.power,
         steer,
         handbrake,
         drivetrain: toggles,
@@ -187,6 +202,11 @@ export const useVehicleLoop = (
     const pedal = Math.abs(axes.forward) > THROTTLE_DEADZONE
     writeTelemetry(vehicleTelemetry, id, s, handbrake && pedal, fuel, running)
     vehicleTelemetry.crank = ignition.progress
+    vehicleTelemetry.crankFailed = ignition.failed
+    vehicleTelemetry.damage = damage.level
+    vehicleTelemetry.damageCapacity = damage.capacity
+    vehicleTelemetry.damageHits = damage.hits
+    vehicleTelemetry.lastDamage = damage.lastHit
     vehicleTelemetry.blockedByEngine = !running && pedal
     // Zones work from the driver's seat only.
     let actor: Interactor | null = null
@@ -204,9 +224,15 @@ export const useVehicleLoop = (
     publishWinch()
   })
 
-  useAfterPhysicsStep(() => {
+  useAfterPhysicsStep((world) => {
     const s = sim.current
-    if (s && !s.chassis.isSleeping()) s.afterStep()
+    const damage = vehicleDamage[id]
+    damage.tick(world.timestep)
+    if (!s || s.chassis.isSleeping()) return
+    // Hard hits on the body or the axle housings wear the vehicle, and so does slamming the bump stops.
+    damage.hit(s.afterStep())
+    damage.knock(s.knockSpeed)
+    damage.bottomOut(s.bumpSpeed, s.spec.kind)
   })
 
   return spawnPosition

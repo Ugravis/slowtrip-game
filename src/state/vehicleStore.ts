@@ -5,6 +5,7 @@ import {
   DEFAULT_DRIVETRAIN,
   FuelTank,
   Ignition,
+  VehicleDamage,
   NOMINAL_PRESSURE,
   VEHICLES,
   VEHICLE_IDS,
@@ -128,6 +129,14 @@ if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
 export const vehicleIgnition: Record<VehicleId, Ignition> =
   import.meta.hot?.data.ignition ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new Ignition(crankTimeFor(totalMass(VEHICLES[id].spec)))])) as Record<VehicleId, Ignition>)
 if (import.meta.hot) import.meta.hot.data.ignition = vehicleIgnition
+
+/**
+ * Each vehicle's damage, intact at start. Raised by crashes every physics step, so kept out of React
+ * state like the fuel; the HUD polls it through the telemetry. Kept across hot updates.
+ */
+export const vehicleDamage: Record<VehicleId, VehicleDamage> =
+  import.meta.hot?.data.damage ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new VehicleDamage(VEHICLES[id].spec.damageCapacity)])) as Record<VehicleId, VehicleDamage>)
+if (import.meta.hot) import.meta.hot.data.damage = vehicleDamage
 
 const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.

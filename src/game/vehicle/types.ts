@@ -37,10 +37,17 @@ export interface VehicleSim {
   readonly steering: Steering
   /** Actual tire pressure, in bar: follows the driver's target at the inflation rate. */
   readonly tirePressure: number
+  /** Fastest approach of the body onto a bump stop in the last step, in m/s (0 when none bottomed out). */
+  readonly bumpSpeed: number
+  /** Fastest approach of a hard part (body, axle housing) onto the static world in the last step, in m/s. */
+  readonly knockSpeed: number
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
-  /** Call once per fixed physics step, right after the world steps: hard-part contact losses. */
-  afterStep(): void
+  /**
+   * Call once per fixed physics step, right after the world steps: hard-part contact losses.
+   * Returns the step's crash energy, in J/kg of the parts hit (body panels, axle housings), summed.
+   */
+  afterStep(): number
   applyTuning(tuning: VehicleTuning): void
   /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
   forwardSpeed(): number

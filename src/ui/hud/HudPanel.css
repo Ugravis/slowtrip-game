@@ -335,3 +335,25 @@
   color: #ff8a7a;
   opacity: 1;
 }
+/* Damage */
+.damage__bar {
+  position: relative;
+}
+.damage__fill {
+  background: linear-gradient(90deg, #d9a21b, #e0602a);
+}
+.is-failing .damage__fill {
+  background: #e03a2a;
+}
+.is-failing .fuel__state {
+  color: #ff8a7a;
+  opacity: 1;
+}
+/* Failing threshold mark. */
+.damage__threshold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgb(255 255 255 / 0.6);
+}

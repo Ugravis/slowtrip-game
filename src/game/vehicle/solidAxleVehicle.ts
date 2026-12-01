@@ -74,6 +74,8 @@ export class SolidAxleVehicle implements VehicleSim {
   readonly drivetrain: Drivetrain
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
+  bumpSpeed = 0
+  knockSpeed = 0
   private tuning: VehicleTuning
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
@@ -127,6 +129,7 @@ export class SolidAxleVehicle implements VehicleSim {
   }
 
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
+    this.bumpSpeed = 0
     this.tuning = tuning
     const { spec, chassis, wheels, wheelStates } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
@@ -160,6 +163,8 @@ export class SolidAxleVehicle implements VehicleSim {
       const impulse = elastic + clamp(springAccel(length, rate, tuning, true) * sprung - elastic, -maxDamping, maxDamping)
       chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
       axle.applyImpulseAtPoint(scale(up, -impulse), seat, true)
+      // Closing onto the bump stop: the body slams the axle.
+      if (length < tuning.restLength - tuning.maxTravel) this.bumpSpeed = Math.max(this.bumpSpeed, -rate)
       const s = wheelStates[i]!
       s.suspensionLength = length
       s.travel = travelRatio(length, tuning)
@@ -246,8 +251,15 @@ export class SolidAxleVehicle implements VehicleSim {
     for (const impacts of this.impacts) impacts.capture(this.world, dt)
   }
 
-  afterStep(): void {
-    for (const impacts of this.impacts) impacts.apply(this.world)
+  afterStep(): number {
+    let energy = 0
+    this.knockSpeed = 0
+    for (const impacts of this.impacts) {
+      impacts.apply(this.world)
+      energy += impacts.crashEnergy
+      this.knockSpeed = Math.max(this.knockSpeed, impacts.knockSpeed)
+    }
+    return energy
   }
 
   resetPose(position: Vec3, yaw: number): void {

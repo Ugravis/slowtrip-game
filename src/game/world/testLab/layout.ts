@@ -1,5 +1,6 @@
 import { blockHeightAt, toWorld, type HeightBlock } from './blocks'
 import { fuelStation } from './fuelStation'
+import { repairShop } from './repairShop'
 import { laneChange, skidPad, straight } from './courseStations'
 import { forestTrail, rockGarden } from './natureStations'
 import { hardGround } from './hardGround'
@@ -26,6 +27,8 @@ export interface LabVehicleSize {
 export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   // Between the spawn row and the skid pad, east of the fleet.
   const fuel = fuelStation(40, 25)
+  // East of the fuel station, same row.
+  const repair = repairShop(65, 25)
   const out: StationOut[] = [
     steppedRamp(-90),
     continuousRamp(-75),
@@ -45,6 +48,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     straight(270, -340, 340),
     mountainRoad(-130, -40),
     fuel,
+    repair,
     // West of the fleet.
     ...winchPark(),
   ]
@@ -60,6 +64,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     segments: out.flatMap((o) => o.segments ?? []),
     rings: out.flatMap((o) => o.rings ?? []),
     pumps: fuel.pumps,
+    repairBays: repair.bays,
     bollards: out.flatMap((o) => o.bollards ?? []),
     anchors: [],
     anchorCandidates: [],

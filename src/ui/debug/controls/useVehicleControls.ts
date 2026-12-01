@@ -2,7 +2,7 @@ import { folder, useControls } from 'leva'
 import { useEffect } from 'react'
 import { VEHICLES, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore, vehicleFuel } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleFuel } from '@/state/vehicleStore'
 import { onEdit } from './levaUtils'
 
 const schema = (id: VehicleId) => {
@@ -35,6 +35,17 @@ const schema = (id: VehicleId) => {
         step: 0.5,
         label: 'use ×',
         onChange: onEdit<number>((v) => useDebugStore.getState().setFuelScale(v)),
+      },
+    }),
+    Damage: folder({
+      // Snapshot when the panel opens or the vehicle changes, like the fuel: crashes keep adding meanwhile.
+      damage: {
+        value: Math.round(vehicleDamage[id].points),
+        min: 0,
+        max: vehicleDamage[id].capacity,
+        step: 10,
+        label: 'damage pts',
+        onChange: onEdit<number>((v) => vehicleDamage[id].setShare(v / vehicleDamage[id].capacity)),
       },
     }),
     Suspension: folder({
@@ -78,7 +89,7 @@ export const useVehicleControls = (): void => {
     const t = useDebugStore.getState().vehicle[active]
     const fuel = vehicleFuel[active]
     // Leva types the nested inputs out of the top-level keys: spread like the tuning.
-    const fuelInput = { fuel: Math.round((fuel.level / fuel.spec.capacity) * 100) }
+    const fuelInput = { fuel: Math.round((fuel.level / fuel.spec.capacity) * 100), damage: Math.round(vehicleDamage[active].points) }
     set({ ...pick(t, TUNED_KEYS), ...fuelInput, tuning: VEHICLES[active].spec.name })
   }, [active, set])
 }
