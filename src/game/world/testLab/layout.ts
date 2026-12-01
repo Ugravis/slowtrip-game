@@ -8,7 +8,7 @@ import { roughGround } from './roughGround'
 import type { StationOut } from './stationKit'
 import { continuousRamp, crossAxle, ditches, jumps, sideSlope, speedHumps, steppedRamp, steps, washboard } from './stations'
 import type { LabStation, TestLabLayout } from './types'
-import { propAnchors, winchPark } from './winchStation'
+import { propAnchorCandidates, winchPark } from './winchStation'
 
 const SIZE = 800
 
@@ -62,8 +62,11 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     pumps: fuel.pumps,
     bollards: out.flatMap((o) => o.bollards ?? []),
     anchors: [],
+    anchorCandidates: [],
   }
-  layout.anchors = [...out.flatMap((o) => o.anchors ?? []), ...propAnchors(layout.rocks, layout.wood)]
+  layout.anchorCandidates = propAnchorCandidates(layout.rocks, layout.wood)
+  const props = layout.anchorCandidates.filter((c) => c.status === 'kept').map((c) => c.anchor)
+  layout.anchors = [...out.flatMap((o) => o.anchors ?? []), ...props]
   return layout
 }
 

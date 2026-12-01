@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Group, type InstancedMesh } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import type { VehicleId } from '@/game/vehicle'
-import { anchorPoint, type Anchor } from '@/game/winch'
+import type { Anchor } from '@/game/winch'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { reachableAnchors, selectedWinch, winchGround, useWinchStore } from '@/state/winchStore'
 import { WinchCables } from './WinchCables'
@@ -22,8 +22,6 @@ const LINE_OPACITY = 0.5
 /** Hover line thickness, as a share of its distance to the camera (like the dots), in meters at least. */
 const LINE_SCALE = 0.0022
 const LINE_MIN = 0.012
-/** Hovered dot grows by this. */
-const HOVER_SCALE = 1.6
 /** Pick distance around a dot on screen, in CSS pixels. */
 const HIT_PX = { mouse: 30, touch: 48 }
 /** Anchors in reach are re-checked this often, in seconds: each check traces a cable over the ground. */
@@ -45,10 +43,13 @@ export const WinchLayer = ({ chassisRefs, groundAt }: Props) => {
   const dots = useRef<InstancedMesh>(null)
   const pulses = useRef<InstancedMesh>(null)
   const inReach = useRef<Anchor[]>([])
-  /** Dot of each anchor in reach, world space: on the anchor's side facing the vehicle. */
+  /**
+   * Dot of each anchor in reach, world space: its center at strap height, inside the prop but drawn
+   * over it. Fixed while the vehicle moves; only the hooked cable leaves from the strap's edge.
+   */
   const dotAt = useRef<Vec3[]>(Array.from({ length: MAX_MARKERS }, () => ({ x: 0, y: 0, z: 0 })))
   const nextReach = useRef(0)
-  /** Anchor under the cursor: its dot grows, a line joins it to the winch. */
+  /** Anchor under the cursor: a line joins its dot to the winch. */
   const hovered = useRef<Anchor | null>(null)
 
   useEffect(() => {
@@ -120,10 +121,14 @@ export const WinchLayer = ({ chassisRefs, groundAt }: Props) => {
     const growth = 1 + (PULSE_SIZE - 1) * phase
     q.identity()
     for (let i = 0; i < count; i++) {
-      const p = anchorPoint(list[i]!, winch.fairlead, dotAt.current[i]!)
+      const p = dotAt.current[i]!
+      const c = list[i]!.position
+      p.x = c.x
+      p.y = c.y
+      p.z = c.z
       b.set(p.x, p.y, p.z)
       // About the same size on screen at any distance.
-      const size = Math.max(DOT_MIN, b.distanceTo(camera.position) * DOT_SCALE) * (list[i] === hovered.current ? HOVER_SCALE : 1)
+      const size = Math.max(DOT_MIN, b.distanceTo(camera.position) * DOT_SCALE)
       dm.setMatrixAt(i, m.compose(b, q, s.setScalar(size)))
       pm.setMatrixAt(i, m.compose(b, q, s.setScalar(size * growth)))
     }

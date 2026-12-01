@@ -17,7 +17,7 @@ export interface ContourSettings {
   step: number
 }
 
-type DebugFlag = 'wireframe' | 'showColliders' | 'showStats'
+type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates'
 
 /** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
 export type CameraMode = 'player' | 'fly' | 'map'
@@ -34,6 +34,8 @@ interface DebugState {
   wireframe: boolean
   showColliders: boolean
   showStats: boolean
+  /** Every prop considered as a winch anchor, colored by kept, dropped from a cluster, or too small. */
+  showAnchorCandidates: boolean
   cameraMode: CameraMode
   biomeView: BiomeView
   fog: FogSettings
@@ -63,6 +65,7 @@ export const useDebugStore = create<DebugState>()((set) => ({
   wireframe: false,
   showColliders: false,
   showStats: true,
+  showAnchorCandidates: false,
   cameraMode: 'player',
   biomeView: 'off',
   fog: { enabled: true, density: 0.005 },

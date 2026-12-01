@@ -4,6 +4,7 @@ import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
 import { useDebugStore } from '@/state/debugStore'
 import { FuelPump } from '../FuelPump'
+import { LabAnchorCandidates } from './LabAnchorCandidates'
 import { LabBollards } from './LabBollards'
 import { LabCones } from './LabCones'
 import { LabWood } from './LabWood'
@@ -17,6 +18,7 @@ const PAINT = { transparent: true, depthWrite: false, polygonOffset: true, polyg
 /** Flat greybox map with vehicle test obstacles. Static geometry is merged: a handful of draw calls. */
 export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
   const wireframe = useDebugStore((s) => s.wireframe)
+  const showAnchorCandidates = useDebugStore((s) => s.showAnchorCandidates)
   const { size } = layout
 
   const res = useMemo(() => {
@@ -72,6 +74,7 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       <LabWood wood={layout.wood} />
       <LabCones positions={layout.cones} />
       <LabBollards bollards={layout.bollards} anchors={layout.anchors} />
+      {showAnchorCandidates && <LabAnchorCandidates candidates={layout.anchorCandidates} />}
       {layout.pumps.map((p) => (
         <FuelPump key={p.id} pump={p} />
       ))}

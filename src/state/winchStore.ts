@@ -2,7 +2,7 @@ import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { VEHICLES, VEHICLE_IDS, totalMass, type VehicleId } from '@/game/vehicle'
-import { AnchorRegistry, CABLE_LENGTH, Winch, cableSpan, towAnchor, type Anchor, type GroundAt, type TowPull } from '@/game/winch'
+import { AnchorRegistry, CABLE_LENGTH, Winch, cableSpan, nearestChoices, towAnchor, type Anchor, type GroundAt, type TowPull } from '@/game/winch'
 import { useDebugStore } from './debugStore'
 import { isDriving, usePlayerStore } from './playerStore'
 import { useVehicleStore } from './vehicleStore'
@@ -117,7 +117,8 @@ export const winchGround: { at: GroundAt | null } = { at: null }
 
 /**
  * Anchors `winch`'s cable reaches from its fairlead, over the ground, written into `out`; returns how many.
- * The map's anchors, and the tow points of every vehicle but `owner`, the one carrying the winch.
+ * The map's anchors, and the tow points of every vehicle but `owner`, the one carrying the winch;
+ * only the nearest props (see `nearestChoices`).
  */
 export const reachableAnchors = (winch: Winch, owner: VehicleId, out: Anchor[]): number => {
   anchorRegistry.query(winch.fairlead, CABLE_LENGTH, out)
@@ -132,7 +133,7 @@ export const reachableAnchors = (winch: Winch, owner: VehicleId, out: Anchor[]):
   let n = 0
   for (const a of out) if (cableSpan(winch.fairlead, a, winchGround.at) <= CABLE_LENGTH) out[n++] = a
   out.length = n
-  return n
+  return nearestChoices(out, winch.fairlead)
 }
 
 interface WinchState {

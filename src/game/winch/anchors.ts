@@ -96,6 +96,26 @@ export class AnchorRegistry {
   }
 }
 
+/** Props (boulders, stumps, trees) offered at once to a winch: the nearest ones, so the picker stays readable. */
+export const MAX_PROP_CHOICES = 8
+
+const isProp = (a: Anchor): boolean => a.kind === 'rock' || a.kind === 'stump' || a.kind === 'tree'
+
+/**
+ * Trims `list` in place to what a winch at `from` is offered: every bollard and tow point,
+ * and the `max` props nearest `from`. Returns how many are left.
+ */
+export const nearestChoices = (list: Anchor[], from: Vec3, max = MAX_PROP_CHOICES): number => {
+  const dist = (a: Anchor): number => (a.position.x - from.x) ** 2 + (a.position.y - from.y) ** 2 + (a.position.z - from.z) ** 2
+  // Props last, nearest first: the cut then drops only the farthest props.
+  list.sort((a, b) => (isProp(a) === isProp(b) ? (isProp(a) ? dist(a) - dist(b) : 0) : isProp(a) ? 1 : -1))
+  let props = 0
+  let n = 0
+  for (const a of list) if (!isProp(a) || props++ < max) list[n++] = a
+  list.length = n
+  return n
+}
+
 /** Where the cable leaves the anchor, seen from `from`: on the strap, facing it. Written into `out`. */
 export const anchorPoint = (anchor: Anchor, from: Vec3, out: Vec3): Vec3 => {
   const { position: c, radius, outline } = anchor

@@ -92,4 +92,14 @@ export interface TestLabLayout {
   bollards: LabBollard[]
   /** Winch anchors: the bollards, plus every prop strong enough to pull on. */
   anchors: Anchor[]
+  /** Every prop considered as an anchor, kept or not: for the debug view. */
+  anchorCandidates: AnchorCandidate[]
+}
+
+/** Why a prop is or is not a winch anchor: kept, dropped for a bigger one nearby, or too small to hold. */
+export type AnchorCandidateStatus = 'kept' | 'cluster' | 'small'
+
+export interface AnchorCandidate {
+  anchor: Anchor
+  status: AnchorCandidateStatus
 }
