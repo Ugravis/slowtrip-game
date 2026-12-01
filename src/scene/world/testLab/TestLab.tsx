@@ -4,6 +4,7 @@ import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
 import { useDebugStore } from '@/state/debugStore'
 import { FuelPump } from '../FuelPump'
+import { LabBollards } from './LabBollards'
 import { LabCones } from './LabCones'
 import { LabWood } from './LabWood'
 import { blockGeometry, labelsGeometry, markingsGeometry, rockGeometry } from './labGeometry'
@@ -70,6 +71,7 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       </RigidBody>
       <LabWood wood={layout.wood} />
       <LabCones positions={layout.cones} />
+      <LabBollards bollards={layout.bollards} anchors={layout.anchors} />
       {layout.pumps.map((p) => (
         <FuelPump key={p.id} pump={p} />
       ))}

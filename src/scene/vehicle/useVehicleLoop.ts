@@ -4,10 +4,12 @@ import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
 import { Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { stepVehicleWinch } from '@/game/winch'
 import { useDebugStore } from '@/state/debugStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleFuel, vehicleTelemetry } from '@/state/vehicleStore'
+import { isSelected, publishWinch, useWinchStore, vehicleWinches } from '@/state/winchStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
@@ -60,15 +62,18 @@ export const useVehicleLoop = (
     return { x, y: groundAt(x, z) + DROP_HEIGHT, z }
   }, [spawn.x, spawn.z, chassis.x, chassis.z, groundAt])
 
+  // Every teleport unhooks the winches: the cables would span the map.
   useEffect(() => {
+    for (const w of vehicleWinches[id]) w.detach()
     sim.current?.resetPose(spawnPosition(), 0)
-  }, [sim, spawnPosition, respawnToken])
+  }, [id, sim, spawnPosition, respawnToken])
 
   useEffect(() => {
     const s = sim.current
     if (!s || uprightToken === handledUpright.current) return
     handledUpright.current = uprightToken
     if (useVehicleStore.getState().active !== id) return
+    for (const w of vehicleWinches[id]) w.detach()
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
   }, [id, sim, uprightToken, groundAt])
@@ -78,6 +83,7 @@ export const useVehicleLoop = (
     if (!s || teleport.token === handledTeleport.current) return
     handledTeleport.current = teleport.token
     if (useVehicleStore.getState().active !== id) return
+    for (const w of vehicleWinches[id]) w.detach()
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
   }, [id, sim, teleport, groundAt])
 
@@ -121,6 +127,14 @@ export const useVehicleLoop = (
       vehicle[id],
       world.timestep,
     )
+    // Y / H drive the selected winches; the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
+    const winches = vehicleWinches[id]
+    const { selection } = useWinchStore.getState()
+    for (let i = 0; i < winches.length; i++) {
+      const winch = winches[i]!
+      const drive = driving && isSelected(selection, i) ? axes.winch : 0
+      if (isActive || winch.attached) stepVehicleWinch(winch, s.chassis, drive, world.timestep, groundAt)
+    }
     if (running) burnFuel(fuel, s, running, world.timestep, fuelScale)
     // Engine off: nothing burned, the readout drops to 0 at its next refresh.
     else fuel.consume(0, world.timestep)
@@ -139,6 +153,7 @@ export const useVehicleLoop = (
     }
     interactionSystem.update(actor, axes.use, world.timestep)
     publishOffer()
+    publishWinch()
   })
 
   useAfterPhysicsStep(() => {

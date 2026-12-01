@@ -8,6 +8,8 @@ export interface InputAxes {
   boost: boolean
   /** Action key held (E): uses the interactive zone in reach, as long as it is down. */
   use: boolean
+  /** Winch drum: +1 winds in (Y), -1 pays out (H). */
+  winch: number
 }
 
 export interface InputFrame extends InputAxes {
@@ -16,7 +18,7 @@ export interface InputFrame extends InputAxes {
   lookPitch: number
 }
 
-export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false }
+export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0 }
 
 /** One-shot commands, independent of the active camera. */
 export type InputAction =
@@ -32,6 +34,10 @@ export type InputAction =
   | 'toggleFly'
   /** Vehicle view: chase camera / driver's seat. */
   | 'toggleView'
+  /** Winch menu: open it to pick an anchor, or unhook the cable (T). */
+  | 'toggleWinch'
+  /** Next winch, or next selection of hooked winches; opens the menu when closed (Shift+T). */
+  | 'cycleWinch'
 type ActionListener = (action: InputAction) => void
 
 /**
@@ -74,12 +80,14 @@ export class InputManager {
     let vertical = 0
     let boost = false
     let use = false
+    let winch = 0
     for (const a of this.sources.values()) {
       forward += a.forward
       strafe += a.strafe
       vertical += a.vertical
       boost ||= a.boost
       use ||= a.use
+      winch += a.winch
     }
     return {
       forward: clamp(forward, -1, 1),
@@ -87,6 +95,7 @@ export class InputManager {
       vertical: clamp(vertical, -1, 1),
       boost,
       use,
+      winch: clamp(winch, -1, 1),
     }
   }
 

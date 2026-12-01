@@ -18,6 +18,7 @@ import { GearboxPanel } from '@/ui/hud/GearboxPanel'
 import { TirePressurePanel } from '@/ui/hud/TirePressurePanel'
 import { StationBar } from '@/ui/hud/StationBar'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
+import { WinchPanel } from '@/ui/hud/WinchPanel'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
 
 export const App = () => {
@@ -36,6 +37,7 @@ export const App = () => {
       {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {walking && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
+      {driving && <WinchPanel touch={isTouch} />}
       {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
       {cameraMode !== 'map' && !onFoot && (
