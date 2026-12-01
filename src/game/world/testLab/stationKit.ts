@@ -21,7 +21,7 @@ export interface StationOut {
   wood?: LabWood[]
   cones?: Vec3[]
   bollards?: LabBollard[]
-  /** Anchors besides the props' (see `propAnchors`). */
+  /** Anchors besides the props' (see `propAnchorCandidates`). */
   anchors?: Anchor[]
 }
 

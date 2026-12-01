@@ -33,6 +33,11 @@ export const useRenderControls = (): void => {
     },
     wireframe: { value: s.wireframe, onChange: onEdit<boolean>((v) => s.setFlags({ wireframe: v })) },
     colliders: { value: s.showColliders, onChange: onEdit<boolean>((v) => s.setFlags({ showColliders: v })) },
+    'anchor candidates': {
+      value: s.showAnchorCandidates,
+      hint: 'Winch anchor candidates. Green: kept. Orange: dropped, bigger prop nearby. Red: too small.',
+      onChange: onEdit<boolean>((v) => s.setFlags({ showAnchorCandidates: v })),
+    },
     stats: { value: s.showStats, onChange: onEdit<boolean>((v) => s.setFlags({ showStats: v })) },
     Fog: folder(
       {
