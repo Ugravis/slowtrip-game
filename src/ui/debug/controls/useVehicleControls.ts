@@ -2,7 +2,7 @@ import { folder, useControls } from 'leva'
 import { useEffect } from 'react'
 import { VEHICLES, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleFuel } from '@/state/vehicleStore'
 import { onEdit } from './levaUtils'
 
 const schema = (id: VehicleId) => {
@@ -15,8 +15,28 @@ const schema = (id: VehicleId) => {
     label,
     onChange: onEdit<number>((v) => useDebugStore.getState().setVehicle(id, { [key]: v })),
   })
+  const fuelShare = (): number => Math.round((vehicleFuel[id].level / vehicleFuel[id].spec.capacity) * 100)
   return {
     tuning: { value: VEHICLES[id].spec.name, editable: false },
+    Fuel: folder({
+      // Snapshot when the panel opens or the vehicle changes: the tank keeps draining meanwhile.
+      fuel: {
+        value: fuelShare(),
+        min: 0,
+        max: 100,
+        step: 1,
+        label: `fuel % (${VEHICLES[id].spec.fuel.capacity} L)`,
+        onChange: onEdit<number>((v) => vehicleFuel[id].setShare(v / 100)),
+      },
+      fuelScale: {
+        value: useDebugStore.getState().fuelScale,
+        min: 0,
+        max: 10,
+        step: 0.5,
+        label: 'use ×',
+        onChange: onEdit<number>((v) => useDebugStore.getState().setFuelScale(v)),
+      },
+    }),
     Suspension: folder({
       stiffness: num('stiffness', 5, 80, 0.5),
       compression: num('compression', 0, 8, 0.05, 'damp bump'),
@@ -56,7 +76,10 @@ export const useVehicleControls = (): void => {
   // Leva keeps the values of inputs it already knows: push the new vehicle's ones.
   useEffect(() => {
     const t = useDebugStore.getState().vehicle[active]
-    set({ ...pick(t, TUNED_KEYS), tuning: VEHICLES[active].spec.name })
+    const fuel = vehicleFuel[active]
+    // Leva types the nested inputs out of the top-level keys: spread like the tuning.
+    const fuelInput = { fuel: Math.round((fuel.level / fuel.spec.capacity) * 100) }
+    set({ ...pick(t, TUNED_KEYS), ...fuelInput, tuning: VEHICLES[active].spec.name })
   }, [active, set])
 }
 

@@ -60,3 +60,13 @@
 .touch-btn:disabled {
   opacity: 0.35;
 }
+/* Hold-to-use (refuel): left of the driving grid, larger so it is easy to keep pressed. */
+.touch-btn--use {
+  position: absolute;
+  right: calc(max(24px, env(safe-area-inset-right)) + 2 * 56px + 12px + 20px);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+  touch-action: none;
+}

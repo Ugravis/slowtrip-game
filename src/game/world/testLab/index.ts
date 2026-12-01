@@ -1,5 +1,5 @@
 export { buildBlockMesh, type BlockMesh, type HeightBlock } from './blocks'
 export { buildTestLab, labHeightAt, stationAt, type LabVehicleSize } from './layout'
-export type { LabLabel, LabRing, LabRock, LabSegment, LabStation, LabWood, TestLabLayout } from './types'
+export type { LabFuelPump, LabLabel, LabRing, LabRock, LabSegment, LabStation, LabWood, TestLabLayout } from './types'
 export { getTestLab } from './fleetLab'
 export { woodRotation } from './natureStations'

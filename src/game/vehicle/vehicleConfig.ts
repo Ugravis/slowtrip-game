@@ -1,5 +1,6 @@
 import type { Vec3 } from '@/game/core/math'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
+import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
 
 /**
@@ -41,6 +42,8 @@ interface VehicleSpecBase {
   roadLayout?: 'transverse' | 'mid'
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
+  /** Tank, filler and consumption figures. */
+  fuel: FuelSpec
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -186,6 +189,19 @@ const SHARED_BODY = {
   driveline: FULL_DRIVELINE,
 }
 
+/**
+ * Both 4x4s: an 80 L steel tank hung outside the left frame rail, between the cab and the
+ * rear axle; the filler sits on the left flank above it. Petrol V6.
+ */
+const SHARED_FUEL: FuelSpec = {
+  capacity: 80,
+  idleFlow: 1,
+  fullFlow: 45,
+  fillRate: 40,
+  tanks: [{ shape: 'box', center: { x: -0.68, y: -0.15, z: 0.5 }, size: { x: 0.4, y: 0.3, z: 0.75 } }],
+  filler: { x: -0.95, y: 0.5, z: 0.85 },
+}
+
 const SHARED_DRIVE = {
   frictionSlip: 1.3,
   sideFriction: 1,
@@ -247,6 +263,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.55,
       lampY: -0.25,
       roadLayout: 'mid',
+      // 100 L safety cell ahead of the cockpit, away from the engine; quick-fill coupling under the hood lid.
+      fuel: {
+        capacity: 100,
+        idleFlow: 1.6,
+        fullFlow: 120,
+        fillRate: 120,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.38, z: -0.7 }, size: { x: 0.8, y: 0.35, z: 0.4 } }],
+        filler: { x: 0.35, y: 0.02, z: -0.85 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -303,6 +328,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.5,
       lampY: 0,
       roadLayout: 'transverse',
+      // 50 L plastic tank under the rear seat, ahead of the rear axle; filler on the right rear quarter.
+      fuel: {
+        capacity: 50,
+        idleFlow: 0.7,
+        fullFlow: 35,
+        fillRate: 40,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.42, z: 0.75 }, size: { x: 0.8, y: 0.2, z: 0.35 } }],
+        filler: { x: 0.89, y: 0.05, z: 1.6 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -331,6 +365,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   independent: {
     spec: {
       ...SHARED_BODY,
+      fuel: SHARED_FUEL,
       kind: 'independent',
       name: 'Independent 4x4',
       mass: 1800,
@@ -356,6 +391,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   solidAxle: {
     spec: {
       ...SHARED_BODY,
+      fuel: SHARED_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
       mass: 1600,
@@ -421,6 +457,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Stiffness and damping scaled with the axle mass: about the 4x4's tire frequency.
       tireStiffness: 400000,
       tireDamping: 8000,
+      // 300 L aluminium saddle tank on the left rail, between the front axle and the rear bogie. Diesel.
+      fuel: {
+        capacity: 300,
+        idleFlow: 2.5,
+        fullFlow: 80,
+        fillRate: 100,
+        tanks: [{ shape: 'cylinder', center: { x: -0.8, y: 0.05, z: -0.4 }, size: { x: 0.56, y: 0.56, z: 1.4 } }],
+        filler: { x: -0.95, y: 0.33, z: -0.75 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -488,6 +533,19 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Same tire frequency as the other solid axles, for the axle mass.
       tireStiffness: 650000,
       tireDamping: 13000,
+      // Two 340 L saddle tanks, one per side in the gap behind the steered axles, joined by a
+      // crossover pipe: one filler, on the left. Diesel.
+      fuel: {
+        capacity: 600,
+        idleFlow: 4,
+        fullFlow: 130,
+        fillRate: 150,
+        tanks: [
+          { shape: 'cylinder', center: { x: -0.95, y: 0.1, z: -0.75 }, size: { x: 0.6, y: 0.6, z: 1.2 } },
+          { shape: 'cylinder', center: { x: 0.95, y: 0.1, z: -0.75 }, size: { x: 0.6, y: 0.6, z: 1.2 } },
+        ],
+        filler: { x: -1.25, y: 0.4, z: -1.0 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,

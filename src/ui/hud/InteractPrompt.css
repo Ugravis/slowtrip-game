@@ -31,3 +31,13 @@
   border-radius: 3px;
   font: inherit;
 }
+/* Driving: no crosshair, sits above the vehicle bar. */
+.interact-prompt--zone {
+  top: auto;
+  bottom: 96px;
+}
+/* Touch: the bottom belongs to the joystick and the buttons. */
+.interact-prompt--zone.is-touch {
+  top: max(64px, env(safe-area-inset-top));
+  bottom: auto;
+}

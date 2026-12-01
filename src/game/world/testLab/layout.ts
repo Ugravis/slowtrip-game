@@ -1,4 +1,5 @@
 import { blockHeightAt } from './blocks'
+import { fuelStation } from './fuelStation'
 import { laneChange, skidPad, straight } from './courseStations'
 import { forestTrail, rockGarden } from './natureStations'
 import { hardGround } from './hardGround'
@@ -22,6 +23,8 @@ export interface LabVehicleSize {
  * open areas to the south. Deterministic.
  */
 export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
+  // Between the spawn row and the skid pad, east of the fleet.
+  const fuel = fuelStation(40, 25)
   const out: StationOut[] = [
     steppedRamp(-90),
     continuousRamp(-75),
@@ -40,6 +43,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     skidPad(110),
     straight(270, -340, 340),
     mountainRoad(-130, -40),
+    fuel,
   ]
   return {
     size: SIZE,
@@ -52,6 +56,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     labels: out.flatMap((o) => o.labels ?? []),
     segments: out.flatMap((o) => o.segments ?? []),
     rings: out.flatMap((o) => o.rings ?? []),
+    pumps: fuel.pumps,
   }
 }
 

@@ -7,7 +7,7 @@ const DRAG_SENSITIVITY = 0.005
 
 /**
  * Physical key codes (layout independent): KeyW/KeyA/KeyS/KeyD map to
- * Z/Q/S/D on AZERTY automatically.
+ * Z/Q/S/D on AZERTY automatically, KeyQ to A.
  */
 const BINDINGS = {
   forward: ['KeyW', 'ArrowUp'],
@@ -15,19 +15,21 @@ const BINDINGS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   up: ['Space'],
+  // KeyQ (A on AZERTY) also gets in and out: flying ignores that, walking and driving ignore this.
   down: ['KeyC', 'KeyQ'],
   boost: ['ShiftLeft', 'ShiftRight'],
+  use: ['KeyE'],
 } as const
 
 type Action = keyof typeof BINDINGS
 
-/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR / KeyE / KeyF / KeyV are the same on AZERTY. */
+/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR / KeyF / KeyV are the same on AZERTY; KeyQ is A there. */
 const ACTION_KEYS: Partial<Record<string, InputAction>> = {
   KeyP: 'toggleHandbrake',
   KeyL: 'toggleLights',
   KeyR: 'resetVehicle',
   Tab: 'switchVehicle',
-  KeyE: 'interact',
+  KeyQ: 'interact',
   KeyF: 'toggleFly',
   KeyV: 'toggleView',
 }
@@ -94,6 +96,7 @@ export const attachKeyboardMouse = (
       strafe: Number(held('right')) - Number(held('left')),
       vertical: Number(held('up')) - Number(held('down')),
       boost: held('boost'),
+      use: held('use'),
     })
   }
 

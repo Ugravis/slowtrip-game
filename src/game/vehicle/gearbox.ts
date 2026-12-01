@@ -137,13 +137,16 @@ export class Gearbox {
   traction = 1
   /** Lockup clutch engaged: the engine turns with the wheels, the converter no longer slips. */
   locked = false
+  /** Accelerator in the gear's direction, 0 to 1, as of the last update (0 while braking or stopped). */
+  throttle = 0
   private sinceShift = SHIFT_INTERVAL
 
   constructor(readonly spec: GearboxSpec) {
     this.rpm = spec.idleRpm
   }
 
-  update(throttle: number, forwardSpeed: number, low: boolean, tuning: GearTuning, dt: number): void {
+  /** `running` false: engine stopped (no driver, or out of fuel); it spins down and drives nothing. */
+  update(throttle: number, forwardSpeed: number, low: boolean, tuning: GearTuning, dt: number, running = true): void {
     const { spec } = this
     this.sinceShift += dt
     // Same direction rule as the pedal logic: the opposite pedal brakes until nearly stopped.
@@ -164,7 +167,14 @@ export class Gearbox {
     const along = this.gear === REVERSE ? -forwardSpeed : forwardSpeed
     const turbine = wheelRpm(this.gear, Math.max(0, along), spec, tuning, low)
     // The pedal against the gear brakes (see `computeDrive`): the engine idles meanwhile.
-    const t = clamp(this.gear === REVERSE ? -throttle : throttle, 0, 1)
+    const t = running ? clamp(this.gear === REVERSE ? -throttle : throttle, 0, 1) : 0
+    this.throttle = t
+    if (!running) {
+      this.locked = false
+      this.traction = 0
+      this.rpm += (0 - this.rpm) * (1 - Math.exp(-dt / RPM_TAU))
+      return
+    }
     const free = converterRpm(t, turbine, spec)
     const sr = turbine / free
     this.locked = this.gear !== REVERSE && turbine >= spec.idleRpm && sr >= (this.locked ? UNLOCK : COUPLING)

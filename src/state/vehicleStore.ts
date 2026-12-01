@@ -1,7 +1,17 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { isDriving } from './playerStore'
-import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId, type VehicleTelemetry } from '@/game/vehicle'
+import {
+  DEFAULT_DRIVETRAIN,
+  FuelTank,
+  NOMINAL_PRESSURE,
+  VEHICLES,
+  VEHICLE_IDS,
+  createTelemetry,
+  type DrivetrainState,
+  type VehicleId,
+  type VehicleTelemetry,
+} from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
 export interface VehicleToggles extends DrivetrainState {
@@ -90,6 +100,14 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
  */
 export const vehicleTelemetry: VehicleTelemetry = import.meta.hot?.data.telemetry ?? createTelemetry()
 if (import.meta.hot) import.meta.hot.data.telemetry = vehicleTelemetry
+
+/**
+ * Each vehicle's fuel, full at start. Mutated every physics step, so kept out of React state;
+ * the HUD polls it through the telemetry. Kept across hot updates like the telemetry.
+ */
+export const vehicleFuel: Record<VehicleId, FuelTank> =
+  import.meta.hot?.data.fuel ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new FuelTank(VEHICLES[id].spec.fuel)])) as Record<VehicleId, FuelTank>)
+if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
 
 const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.

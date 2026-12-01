@@ -21,7 +21,8 @@ const SHIFT: Cap = { key: 'welcome.cap.shift' }
 const KEYS: { caps: Cap[][]; label: MessageKey }[] = [
   { caps: [['Z', 'Q', 'S', 'D']], label: 'welcome.key.drive' },
   { caps: [[{ key: 'welcome.cap.click' }]], label: 'welcome.key.look' },
-  { caps: [['E']], label: 'welcome.key.interact' },
+  { caps: [['A']], label: 'welcome.key.interact' },
+  { caps: [['E']], label: 'welcome.key.use' },
   { caps: [['Tab'], [SHIFT, 'Tab']], label: 'welcome.key.switch' },
   { caps: [['P']], label: 'welcome.key.handbrake' },
   { caps: [['L']], label: 'welcome.key.lights' },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { inputManager, type InputAction } from '@/game/input'
+import { useInteractStore } from '@/state/interactStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import './TouchControls.css'
@@ -18,7 +19,9 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
   const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
   const nearby = usePlayerStore((s) => s.nearby !== null)
-  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false })
+  const zone = useInteractStore((s) => s.prompt !== null)
+  const usable = useInteractStore((s) => s.usable)
+  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -75,6 +78,10 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
     axes.current.vertical = v
     publish()
   }
+  const setUse = (on: boolean) => (): void => {
+    axes.current.use = on
+    publish()
+  }
   const trigger = (action: InputAction) => (): void => inputManager.triggerAction(action)
   const toggleBoost = (): void => {
     axes.current.boost = !axes.current.boost
@@ -100,6 +107,19 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
       >
         <div className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
+      {mode === 'drive' && zone && (
+        // Held like the E key: the zone in reach is used as long as the finger stays down.
+        <button
+          className={`touch-btn touch-btn--use ${usable ? 'is-active' : ''}`}
+          disabled={!usable}
+          onPointerDown={setUse(true)}
+          onPointerUp={setUse(false)}
+          onPointerCancel={setUse(false)}
+          onPointerLeave={setUse(false)}
+        >
+          ⛽
+        </button>
+      )}
       {mode === 'drive' && (
         <div className="touch-buttons touch-buttons--grid">
           <button className={`touch-btn ${handbrake ? 'is-active' : ''}`} onPointerDown={trigger('toggleHandbrake')}>

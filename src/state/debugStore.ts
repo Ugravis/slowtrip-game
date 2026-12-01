@@ -40,6 +40,9 @@ interface DebugState {
   contours: ContourSettings
   /** Incremented to request a camera and vehicle reset at the spawn point. */
   respawnToken: number
+  /** Fuel use multiplier on top of `FUEL_TIME_SCALE` (0 = endless fuel). */
+  fuelScale: number
+  setFuelScale: (scale: number) => void
   setMap: (map: MapId) => void
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
@@ -65,6 +68,8 @@ export const useDebugStore = create<DebugState>()((set) => ({
   fog: { enabled: true, density: 0.005 },
   contours: { enabled: false, step: 5 },
   respawnToken: 0,
+  fuelScale: 1,
+  setFuelScale: (fuelScale) => set({ fuelScale }),
   setMap: (map) => set({ map }),
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),

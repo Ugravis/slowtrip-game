@@ -1,15 +1,36 @@
 import { useAfterPhysicsStep, useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import type { Vec3 } from '@/game/core/math'
+import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import { Parking, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import type { Interactor } from '@/game/interact'
+import { Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
-import { isDriving } from '@/state/playerStore'
-import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
+import { interactionSystem, publishOffer } from '@/state/interactStore'
+import { isDriving, usePlayerStore } from '@/state/playerStore'
+import { useVehicleStore, vehicleFuel, vehicleTelemetry } from '@/state/vehicleStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
 const THROTTLE_DEADZONE = 0.05
+
+/** The driven vehicle as an interactor, refreshed each step without allocating. */
+const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: { q: Quat; p: Vec3 } } => {
+  const pose = { q: { x: 0, y: 0, z: 0, w: 1 }, p: { x: 0, y: 0, z: 0 } }
+  return {
+    vehicle: id,
+    spec: sim.spec,
+    speed: 0,
+    fuel: vehicleFuel[id],
+    pose,
+    toWorld: (local, out) => {
+      rotateByQuat(pose.q, local, out)
+      out.x += pose.p.x
+      out.y += pose.p.y
+      out.z += pose.p.z
+      return out
+    },
+  }
+}
 
 /**
  * Shared per-vehicle plumbing: live tuning, respawn / upright requests, and the
@@ -31,6 +52,7 @@ export const useVehicleLoop = (
   const handledTeleport = useRef(teleport.token)
   const { chassis } = spawnSlot(id)
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
+  const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
 
   const spawnPosition = useCallback((): Vec3 => {
     const x = spawn.x + chassis.x
@@ -78,15 +100,45 @@ export const useVehicleLoop = (
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
     if (!parking.current.parking.update(!isActive && vehicles[id].handbrake, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
-    const axes = isActive && isDriving() ? inputManager.readAxes() : NEUTRAL_AXES
+    const driving = isActive && isDriving()
+    const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
     const toggles = vehicles[id]
     const { handbrake } = toggles
+    const fuel = vehicleFuel[id]
+    // The engine turns while the driver sits in it (any camera) and the tank is not dry.
+    const running = isActive && usePlayerStore.getState().mode === 'driving' && !fuel.empty
+    const { vehicle, fuelScale } = useDebugStore.getState()
     s.step(
-      { throttle: axes.forward, steer: axes.strafe, handbrake, drivetrain: toggles, tirePressure: toggles.tirePressure, rearSteer: toggles.rearSteer },
-      useDebugStore.getState().vehicle[id],
+      {
+        throttle: axes.forward,
+        steer: axes.strafe,
+        handbrake,
+        drivetrain: toggles,
+        tirePressure: toggles.tirePressure,
+        rearSteer: toggles.rearSteer,
+        engineOn: running,
+      },
+      vehicle[id],
       world.timestep,
     )
-    if (isActive) writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE)
+    if (running) burnFuel(fuel, s, running, world.timestep, fuelScale)
+    // Engine off: nothing burned, the readout drops to 0 at its next refresh.
+    else fuel.consume(0, world.timestep)
+    if (!isActive) return
+    writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE, fuel, running)
+    // Zones work from the driver's seat only.
+    let actor: Interactor | null = null
+    if (driving) {
+      if (interactor.current?.spec !== s.spec || interactor.current.vehicle !== id) interactor.current = createInteractor(id, s)
+      actor = interactor.current
+      const q = s.chassis.rotation()
+      const p = s.chassis.translation()
+      Object.assign(interactor.current.pose.q, q)
+      Object.assign(interactor.current.pose.p, p)
+      interactor.current.speed = s.forwardSpeed()
+    }
+    interactionSystem.update(actor, axes.use, world.timestep)
+    publishOffer()
   })
 
   useAfterPhysicsStep(() => {

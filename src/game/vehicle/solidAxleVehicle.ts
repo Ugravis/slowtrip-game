@@ -131,7 +131,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const { spec, chassis, wheels, wheelStates } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
-    this.drivetrain.update(drive, input.throttle, speed, tuning, dt)
+    this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
     const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
     this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt)
     const wheelForce = this.drivetrain.force
