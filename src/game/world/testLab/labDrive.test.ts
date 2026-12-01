@@ -71,3 +71,25 @@ describe('forest trail logs', () => {
   })
 })
 
+
+// A bottomed tire stopped its wheel end with an impulse sized for the whole axle mass, though the
+// axle rolls about its middle: the wheel was thrown back up past the bump stops, the body with it.
+describe('steps lane', () => {
+  it('solid axle climbs the steps without being thrown', () => {
+    const world = labWorld()
+    const sim = createSolid(world)
+    sim.resetPose({ x: -30, y: 1.4, z: -20 }, 0)
+    const { tuning } = VEHICLES.solidAxle
+    const input = { throttle: 0.4, steer: 0, handbrake: false }
+    let vy = 0
+    let peak = 0
+    run(world, sim, tuning, 40, input, () => {
+      input.throttle = Math.min(1, Math.max(0, 0.3 + (4 - sim.forwardSpeed()) * 0.4))
+      const v = sim.chassis.linvel().y
+      if (sim.chassis.translation().z < -20) peak = Math.max(peak, Math.abs(v - vy) * 60)
+      vy = v
+    })
+    expect(peak).toBeLessThan(60)
+    world.free()
+  })
+})

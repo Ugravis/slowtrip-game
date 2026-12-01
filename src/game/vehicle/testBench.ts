@@ -65,6 +65,43 @@ export const createBumpyWorld = (amplitude = 0.08): World => {
   return world
 }
 
+/**
+ * Rock garden along -Z from z = -8 to -78: 220 rounded rocks up to `height` tall (40-100 % of it),
+ * 0.2-0.55 m in radius, scattered over 6 m. Their steep rims are what a tire meets on real rocks.
+ */
+export const createRockWorld = (height: number, seed = 1): World => {
+  let s = seed
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const rocks = Array.from({ length: 220 }, () => ({ x: (rnd() - 0.5) * 6, z: -8 - rnd() * 70, r: 0.2 + rnd() * 0.35, h: height * (0.4 + rnd() * 0.6) }))
+  const world = new RAPIER.World({ x: 0, y: -G, z: 0 })
+  world.timestep = DT
+  const cell = 0.12
+  const nx = 80
+  const nz = 750
+  const vertices = new Float32Array((nx + 1) * (nz + 1) * 3)
+  const indices = new Uint32Array(nx * nz * 6)
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const x = (i - nx / 2) * cell
+      const z = 10 - j * cell
+      let y = 0
+      for (const r of rocks) {
+        const d2 = ((x - r.x) ** 2 + (z - r.z) ** 2) / (r.r * r.r)
+        if (d2 < 1) y = Math.max(y, r.h * Math.sqrt(1 - d2))
+      }
+      vertices.set([x, y, z], (j * (nx + 1) + i) * 3)
+    }
+  let t = 0
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i
+      indices.set([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2], t)
+      t += 6
+    }
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+  return world
+}
+
 const createChassis = (world: World, y: number, id: VehicleId): RigidBody => {
   const spec = VEHICLES[id].spec
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, y, 0).setCanSleep(true))
