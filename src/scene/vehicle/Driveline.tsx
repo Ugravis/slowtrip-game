@@ -15,7 +15,7 @@ import {
   Vector3,
   type Group,
 } from 'three'
-import { buildWheelSpecs, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
+import { buildWheelSpecs, crankGlow, type Ignition, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
 import { RAIL_Y } from './ChassisFrame'
 import { ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
@@ -28,6 +28,12 @@ const DRIVEN_PART = new Color(BLUE)
 const IDLE = new Color('#6b7076')
 /** Differential locked. */
 const LOCKED = new Color('#d23c2c')
+/** Engine block: stopped, cranking (pulses brighter as it nears starting), running. */
+const ENGINE_OFF = new Color('#2a2f34')
+const ENGINE_CRANK = new Color('#f0a030')
+const ENGINE_RUN = new Color(BLUE)
+const ENGINE_OPACITY = 0.28
+const ENGINE_LIT_OPACITY = 0.55
 
 const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
@@ -103,9 +109,12 @@ export const Driveline = ({
   sim,
   chassisRef,
   axleRefs,
+  ignition,
 }: {
   spec: VehicleSpec
   sim: RefObject<VehicleSim | null>
+  /** The vehicle's engine switch: the engine block glows while it cranks and runs. */
+  ignition: Ignition
   chassisRef: RefObject<Group | null>
   axleRefs?: RefObject<Group | null>[]
 }) => {
@@ -158,6 +167,8 @@ export const Driveline = ({
       transferCase: metal(BLUE, 0.45),
       // See-through: not simulated, and the front differential sits under it.
       engine: ghost('#2a2f34'),
+      // Own material: its color shows the ignition state.
+      engineBlock: ghost('#2a2f34'),
     }
   }, [])
   useEffect(
@@ -178,11 +189,34 @@ export const Driveline = ({
       state: '',
       // Spin angle per shaft instance, in radians: frozen while disengaged.
       angles: new Float64Array(inputShaft + 1),
+      // Ignition state last drawn: -1 off, 2 running, else the crank progress.
+      engine: -1,
     }),
     [inputShaft],
   )
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
+    // Engine block first: a vehicle is cranked from rest, before it moves.
+    const crank = ignition.progress
+    const engine = ignition.on ? 2 : crank > 0 ? crank : -1
+    if (engine !== tmp.engine || crank > 0) {
+      tmp.engine = engine
+      const m = assets.engineBlock
+      if (crank > 0) {
+        const k = crankGlow(crank, clock.elapsedTime)
+        m.color.lerpColors(ENGINE_OFF, ENGINE_CRANK, k)
+        m.emissive.copy(ENGINE_CRANK).multiplyScalar(k * 0.6)
+        m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
+      } else if (ignition.on) {
+        m.color.copy(ENGINE_RUN)
+        m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
+        m.opacity = ENGINE_LIT_OPACITY
+      } else {
+        m.color.copy(ENGINE_OFF)
+        m.emissive.setRGB(0, 0, 0)
+        m.opacity = ENGINE_OPACITY
+      }
+    }
     const s = sim.current
     const shafts = shaftsRef.current
     const diffs = diffsRef.current
@@ -279,7 +313,7 @@ export const Driveline = ({
   const { engine, engineSize, gearbox, gearboxSize, transferCase } = layout
   return (
     <group>
-      <mesh geometry={assets.box} material={assets.engine} position={engine} scale={engineSize} renderOrder={1} />
+      <mesh geometry={assets.box} material={assets.engineBlock} position={engine} scale={engineSize} renderOrder={1} />
       <mesh geometry={assets.box} material={assets.engine} position={gearbox} scale={gearboxSize} renderOrder={1} />
       {transferCase && <mesh geometry={assets.box} material={assets.transferCase} position={transferCase} scale={[0.32, 0.22, 0.26]} />}
       <instancedMesh ref={shaftsRef} args={[assets.shaft, assets.shaftMat, inputShaft + 1]} frustumCulled={false} />

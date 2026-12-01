@@ -51,8 +51,12 @@ export interface VehicleTelemetry {
   driveLimit: DriveLimit
   /** Actual tire pressure, in bar (may still be moving toward the driver's target). */
   tirePressure: number
-  /** Engine turning: driver seated and fuel left. */
+  /** Engine turning: started by the driver, still seated, fuel left. */
   engineRunning: boolean
+  /** Ignition cranking progress, 0 to 1 (0 when the key is not held). */
+  crank: number
+  /** Pedal pressed while the engine is off. */
+  blockedByEngine: boolean
   /** Fuel left and tank capacity, in liters. */
   fuelLevel: number
   fuelCapacity: number
@@ -78,6 +82,8 @@ export const createTelemetry = (): VehicleTelemetry => ({
   driveLimit: null,
   tirePressure: NOMINAL_PRESSURE,
   engineRunning: false,
+  crank: 0,
+  blockedByEngine: false,
   fuelLevel: 0,
   fuelCapacity: 1,
   fuelFlow: 0,

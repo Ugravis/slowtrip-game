@@ -10,6 +10,8 @@ export interface InputAxes {
   use: boolean
   /** Winch drum: +1 winds in (Y), -1 pays out (H). */
   winch: number
+  /** Ignition key held (C): held, cranks the engine; pressed while it runs, stops it. */
+  ignition: boolean
 }
 
 export interface InputFrame extends InputAxes {
@@ -18,7 +20,7 @@ export interface InputFrame extends InputAxes {
   lookPitch: number
 }
 
-export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0 }
+export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false }
 
 /** One-shot commands, independent of the active camera. */
 export type InputAction =
@@ -81,6 +83,7 @@ export class InputManager {
     let boost = false
     let use = false
     let winch = 0
+    let ignition = false
     for (const a of this.sources.values()) {
       forward += a.forward
       strafe += a.strafe
@@ -88,6 +91,7 @@ export class InputManager {
       boost ||= a.boost
       use ||= a.use
       winch += a.winch
+      ignition ||= a.ignition
     }
     return {
       forward: clamp(forward, -1, 1),
@@ -96,6 +100,7 @@ export class InputManager {
       boost,
       use,
       winch: clamp(winch, -1, 1),
+      ignition,
     }
   }
 

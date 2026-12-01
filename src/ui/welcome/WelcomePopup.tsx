@@ -28,6 +28,7 @@ const KEYS: { caps: Cap[][]; label: MessageKey }[] = [
   { caps: [['Y'], ['H']], label: 'welcome.key.winchDrum' },
   { caps: [[SHIFT, 'T']], label: 'welcome.key.winchSwitch' },
   { caps: [['Tab'], [SHIFT, 'Tab']], label: 'welcome.key.switch' },
+  { caps: [['C']], label: 'welcome.key.ignition' },
   { caps: [['P']], label: 'welcome.key.handbrake' },
   { caps: [['L']], label: 'welcome.key.lights' },
   { caps: [['R']], label: 'welcome.key.upright' },

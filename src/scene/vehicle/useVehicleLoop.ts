@@ -8,7 +8,7 @@ import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type Tow
 import { useDebugStore } from '@/state/debugStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
-import { useVehicleStore, vehicleFuel, vehicleTelemetry } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
   detachTowsOn,
   isDriven,
@@ -146,8 +146,12 @@ export const useVehicleLoop = (
     const toggles = vehicles[id]
     const { handbrake } = toggles
     const fuel = vehicleFuel[id]
-    // The engine turns while the driver sits in it (any camera) and the tank is not dry.
-    const running = isActive && usePlayerStore.getState().mode === 'driving' && !fuel.empty
+    // The driver turns the key from the seat (C held starts, pressed stops); a dry tank stalls the engine.
+    const ignition = vehicleIgnition[id]
+    ignition.update(axes.ignition, !fuel.empty, world.timestep)
+    if (ignition.on && fuel.empty) ignition.stop()
+    // The engine turns while its driver sits in it (any camera): leaving stops it (see `park`).
+    const running = ignition.on && isActive && usePlayerStore.getState().mode === 'driving'
     const { vehicle, fuelScale } = useDebugStore.getState()
     s.step(
       {
@@ -180,7 +184,10 @@ export const useVehicleLoop = (
     // Engine off: nothing burned, the readout drops to 0 at its next refresh.
     else fuel.consume(0, world.timestep)
     if (!isActive) return
-    writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE, fuel, running)
+    const pedal = Math.abs(axes.forward) > THROTTLE_DEADZONE
+    writeTelemetry(vehicleTelemetry, id, s, handbrake && pedal, fuel, running)
+    vehicleTelemetry.crank = ignition.progress
+    vehicleTelemetry.blockedByEngine = !running && pedal
     // Zones work from the driver's seat only.
     let actor: Interactor | null = null
     if (driving) {

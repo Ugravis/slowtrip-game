@@ -70,3 +70,12 @@
   font-size: 30px;
   touch-action: none;
 }
+/* Hold-to-start ignition: same column, above the refuel button. */
+.touch-btn--ignition {
+  position: absolute;
+  right: calc(max(24px, env(safe-area-inset-right)) + 2 * 56px + 12px + 20px);
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 72px + 12px);
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+}
