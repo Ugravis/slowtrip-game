@@ -22,6 +22,8 @@ const BINDINGS = {
   // Same keys on AZERTY.
   winchIn: ['KeyY'],
   winchOut: ['KeyH'],
+  // C for "contact", same key on AZERTY; free while driving (only flying reads it, as down).
+  ignition: ['KeyC'],
 } as const
 
 type Action = keyof typeof BINDINGS
@@ -102,6 +104,7 @@ export const attachKeyboardMouse = (
       boost: held('boost'),
       use: held('use'),
       winch: Number(held('winchIn')) - Number(held('winchOut')),
+      ignition: held('ignition'),
     })
   }
 

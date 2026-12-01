@@ -24,6 +24,7 @@ export {
   type DrivetrainState,
 } from './drivetrain'
 export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
+export { Ignition, crankDisplay, crankGlow, crankTimeFor } from './ignition'
 export { Parking } from './parking'
 export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'

@@ -3,21 +3,33 @@ import { inputManager, type InputAction } from '@/game/input'
 import { VEHICLES } from '@/game/vehicle'
 import { useInteractStore } from '@/state/interactStore'
 import { usePlayerStore } from '@/state/playerStore'
-import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
 import './TouchControls.css'
 
 const SOURCE_ID = 'touch'
+const ENGINE_POLL_MS = 150
+
+/** Whether the driven vehicle's engine runs, polled: it changes inside the physics step. */
+const useEngineRunning = (): boolean => {
+  const [on, setOn] = useState(vehicleTelemetry.engineRunning)
+  useEffect(() => {
+    const id = window.setInterval(() => setOn(vehicleTelemetry.engineRunning), ENGINE_POLL_MS)
+    return () => window.clearInterval(id)
+  }, [])
+  return on
+}
 const JOYSTICK_RADIUS = 50
 const LOOK_SENSITIVITY = 0.005
 
 /**
  * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
- * Side buttons: handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
+ * Side buttons: ignition (held) / handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
  * get in / sprint / jump / fly on foot, boost / altitude / back when flying.
  */
 export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
+  const engineOn = useEngineRunning()
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
   const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
   const nearby = usePlayerStore((s) => s.nearby !== null)
@@ -25,7 +37,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const usable = useInteractStore((s) => s.usable)
   const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
   const winchOn = useWinchStore(winchMenuOpen)
-  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0 })
+  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -82,6 +94,10 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
     axes.current.vertical = v
     publish()
   }
+  const setIgnition = (on: boolean) => (): void => {
+    axes.current.ignition = on
+    publish()
+  }
   const setUse = (on: boolean) => (): void => {
     axes.current.use = on
     publish()
@@ -111,6 +127,18 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
       >
         <div className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
+      {mode === 'drive' && (
+        // Held like the C key: cranks until the engine starts; a tap while it runs stops it.
+        <button
+          className={`touch-btn touch-btn--ignition ${engineOn ? 'is-active' : ''}`}
+          onPointerDown={setIgnition(true)}
+          onPointerUp={setIgnition(false)}
+          onPointerCancel={setIgnition(false)}
+          onPointerLeave={setIgnition(false)}
+        >
+          🔑
+        </button>
+      )}
       {mode === 'drive' && zone && (
         // Held like the E key: the zone in reach is used as long as the finger stays down.
         <button

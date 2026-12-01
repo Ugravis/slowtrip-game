@@ -8,7 +8,7 @@ export const coreEn = {
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
-    'Hold click to look · ZQSD drive · A get out · Hold E refuel · T winch (Shift+T switch, Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
+    'Hold click to look · ZQSD drive · A get out · Hold C start / C stop engine · Hold E refuel · T winch (Shift+T switch, Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
   'controls.onFoot': 'Click to look · ZQSD walk · Shift sprint · Space jump · A get in · F fly · Esc release',
   'controls.fly': 'Click to look · ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
   'controls.map': 'Drag rotate · Right-drag pan · Wheel zoom',
@@ -18,6 +18,7 @@ export const coreEn = {
   'hud.diffLock': 'Diff lock',
   'hud.lowRange': 'Low range',
   'hud.handbrake': 'Parking brake',
+  'hud.engine': 'Engine',
   'hud.lights': 'Headlights',
 
   'welcome.title': 'Slow Trip',
@@ -39,6 +40,7 @@ export const coreEn = {
   'welcome.key.winchDrum': 'Winch: wind in / pay out (hold)',
   'welcome.key.winchSwitch': 'Winch: switch winch',
   'welcome.key.switch': 'Next / previous vehicle',
+  'welcome.key.ignition': 'Start (hold) / stop the engine',
   'welcome.key.handbrake': 'Handbrake',
   'welcome.key.lights': 'Headlights',
   'welcome.key.upright': 'Put back on its wheels',
@@ -61,7 +63,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.military': 'Militaire 10x10',
 
   'controls.driving':
-    'Clic maintenu pour regarder · ZQSD conduire · A sortir · E maintenu faire le plein · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
+    'Clic maintenu pour regarder · ZQSD conduire · A sortir · C maintenu démarrer / C couper le moteur · E maintenu faire le plein · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
   'controls.onFoot': 'Clic pour regarder · ZQSD marcher · Maj sprint · Espace sauter · A monter · F vol · Échap libérer',
   'controls.fly': 'Clic pour regarder · ZQSD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
   'controls.map': 'Glisser pour tourner · Clic droit glissé pour déplacer · Molette zoom',
@@ -71,6 +73,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'hud.diffLock': 'Blocage de différentiel',
   'hud.lowRange': 'Gamme courte',
   'hud.handbrake': 'Frein à main',
+  'hud.engine': 'Moteur',
   'hud.lights': 'Phares',
 
   'welcome.title': 'Slow Trip',
@@ -93,6 +96,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.key.winchDrum': 'Treuil : enrouler / dérouler (maintenir)',
   'welcome.key.winchSwitch': 'Treuil : changer de treuil',
   'welcome.key.switch': 'Véhicule suivant / précédent',
+  'welcome.key.ignition': 'Démarrer (maintenir) / couper le moteur',
   'welcome.key.handbrake': 'Frein à main',
   'welcome.key.lights': 'Phares',
   'welcome.key.upright': 'Remettre sur ses roues',

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import { VEHICLES, totalMass } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
@@ -10,30 +11,56 @@ const MS_TO_KMH = 3.6
 /** Total weight, unsprung parts included: tonnes with one decimal, kilograms under a tonne. */
 const formatWeight = (kg: number): string => (kg < 1000 ? `${Math.round(kg)} kg` : `${(kg / 1000).toFixed(1)} t`)
 
-/** Active vehicle, its weight, speed and driver toggles, bottom-center. Speed is polled to keep React out of the frame loop. */
+const SOURCE_ID = 'vehicle-hud'
+
+type Hint = 'engine' | 'handbrake' | null
+
+/** Ignition held from the engine tag, like the C key. */
+const setIgnition = (on: boolean) => (): void => inputManager.setAxes(SOURCE_ID, { ...NEUTRAL_AXES, ignition: on })
+
+/** Keeps the keys for driving: a clicked tag must not take the focus. */
+const noFocus = (e: PointerEvent): void => e.preventDefault()
+
+/**
+ * Active vehicle, its weight, speed, engine, parking brake and lights, bottom-center; each toggle is a button.
+ * Above it, the key to press when the pedal is held against a stopped engine or the parking brake.
+ * Speed is polled to keep React out of the frame loop.
+ */
 export const VehicleHud = ({ touch }: { touch: boolean }) => {
   const t = useT()
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
-  // Only what the driveline honors (see `DrivelineSpec`).
-  const allWheelDrive = useVehicleStore((s) => s.vehicles[s.active].allWheelDrive && VEHICLES[s.active].spec.driveline.allWheelDrive)
-  const diffLock = useVehicleStore((s) => s.vehicles[s.active].diffLock && VEHICLES[s.active].spec.driveline.diffLock)
-  const lowRef = useRef<HTMLSpanElement>(null)
+  const { toggleHandbrake, toggleLights } = useVehicleStore.getState()
+  const engineRef = useRef<HTMLButtonElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
+  const [hint, setHint] = useState<Hint>(null)
 
   useEffect(() => {
     const id = window.setInterval(() => {
       if (speedRef.current) speedRef.current.textContent = String(Math.round(Math.abs(vehicleTelemetry.speed) * MS_TO_KMH))
       hudRef.current?.classList.toggle('is-blocked', vehicleTelemetry.blockedByHandbrake)
-      lowRef.current?.classList.toggle('is-on', vehicleTelemetry.lowRange)
+      engineRef.current?.classList.toggle('is-on', vehicleTelemetry.engineRunning)
+      engineRef.current?.classList.toggle('is-blocked', vehicleTelemetry.blockedByEngine)
+      // The engine first: the brake comes off once it runs.
+      setHint(vehicleTelemetry.blockedByEngine ? 'engine' : vehicleTelemetry.blockedByHandbrake ? 'handbrake' : null)
     }, POLL_MS)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearInterval(id)
+      inputManager.clearSource(SOURCE_ID)
+    }
   }, [])
+
+  const tag = (on: boolean, extra = '') => `vehicle-hud__tag ${extra} ${on ? 'is-on' : ''}`
 
   return (
     <div className={`vehicle-hud ${touch ? 'vehicle-hud--touch' : ''}`} ref={hudRef}>
+      {hint && (
+        <div className="vehicle-hud__hint">
+          <kbd>{hint === 'engine' ? (touch ? '🔑' : 'C') : 'P'}</kbd> {t(`hint.${hint}`)}
+        </div>
+      )}
       <span className="vehicle-hud__name">{t(`vehicle.${active}`)}</span>
       <span className="vehicle-hud__weight" title={t('hud.totalWeight')}>
         {formatWeight(totalMass(VEHICLES[active].spec))}
@@ -41,17 +68,27 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
       <span className="vehicle-hud__speed">
         <span ref={speedRef}>0</span> km/h
       </span>
-      <span className={`vehicle-hud__tag vehicle-hud__brake ${handbrake ? 'is-on' : ''}`} title={t('hud.handbrake')}>P</span>
-      <span className={`vehicle-hud__tag vehicle-hud__lights ${lights ? 'is-on' : ''}`} title={t('hud.lights')}>L</span>
-      <span className={`vehicle-hud__tag vehicle-hud__tag--wide vehicle-hud__drive ${allWheelDrive ? 'is-on' : ''}`} title={t('hud.allWheelDrive')}>
-        AWD
-      </span>
-      <span className={`vehicle-hud__tag vehicle-hud__drive ${diffLock ? 'is-on' : ''}`} title={t('hud.diffLock')}>
-        DL
-      </span>
-      <span ref={lowRef} className="vehicle-hud__tag vehicle-hud__drive" title={t('hud.lowRange')}>
-        LO
-      </span>
+      {/* Held like the C key: cranks until the engine starts; a click while it runs stops it. */}
+      <button
+        ref={engineRef}
+        className="vehicle-hud__tag vehicle-hud__engine"
+        title={t('hud.engine')}
+        onPointerDown={(e) => {
+          noFocus(e)
+          setIgnition(true)()
+        }}
+        onPointerUp={setIgnition(false)}
+        onPointerCancel={setIgnition(false)}
+        onPointerLeave={setIgnition(false)}
+      >
+        ⏻
+      </button>
+      <button className={tag(handbrake, 'vehicle-hud__brake')} title={t('hud.handbrake')} onPointerDown={noFocus} onClick={toggleHandbrake}>
+        P
+      </button>
+      <button className={tag(lights, 'vehicle-hud__lights')} title={t('hud.lights')} onPointerDown={noFocus} onClick={toggleLights}>
+        L
+      </button>
     </div>
   )
 }

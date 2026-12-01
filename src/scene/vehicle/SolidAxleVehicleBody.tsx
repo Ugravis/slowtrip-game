@@ -12,7 +12,7 @@ import type { Vec3 } from '@/game/core/math'
 import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
 import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleIgnition } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { FuelTankView } from './FuelTankView'
@@ -80,7 +80,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <FuelTankView id={id} spec={spec} />
           {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
           <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
-          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
+          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} ignition={vehicleIgnition[id]} />
         </group>
       </RigidBody>
       {spec.axles.map((_, axle) => {

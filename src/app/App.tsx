@@ -10,6 +10,7 @@ import { ControlsHint } from '@/ui/hud/ControlsHint'
 import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
+import { IgnitionPrompt } from '@/ui/hud/IgnitionPrompt'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
 import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
@@ -39,6 +40,7 @@ export const App = () => {
       {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {walking && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
+      {driving && <IgnitionPrompt />}
       {driving && <WinchPanel touch={isTouch} />}
       {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
