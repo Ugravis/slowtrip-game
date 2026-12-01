@@ -5,7 +5,7 @@ import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
 import { axleSpringScales, springAccel, tireLoad, travelRatio } from './suspension'
-import { add, applyGrip, scale, sub } from './tireContact'
+import { add, applyGrip, pointMass, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
@@ -157,7 +157,7 @@ export class SolidAxleVehicle implements VehicleSim {
       const sprung = spec.mass * this.springScale[w.axle]! * dt
       const elastic = springAccel(length, 0, tuning, false, rate) * sprung
       const maxDamping = Math.abs(rate) * spec.axleMass * 0.5
-      const impulse = elastic + clamp(springAccel(length, rate, tuning) * sprung - elastic, -maxDamping, maxDamping)
+      const impulse = elastic + clamp(springAccel(length, rate, tuning, true) * sprung - elastic, -maxDamping, maxDamping)
       chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
       axle.applyImpulseAtPoint(scale(up, -impulse), seat, true)
       const s = wheelStates[i]!
@@ -290,8 +290,10 @@ export class SolidAxleVehicle implements VehicleSim {
     const vn = dot(axle.velocityAtPoint(c.point as Vector), c.normal)
     // Damping follows √stiffness: the same damping ratio at every pressure.
     const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness * tire.stiffness, spec.tireDamping * Math.sqrt(tire.stiffness))
-    // Bottomed out: stop the approach without springing back (no launch off tall edges).
-    const rim = c.squash > MAX_SQUASH ? Math.max(0, -vn) * spec.axleMass : 0
+    // Bottomed out: stop the approach without springing back (no launch off tall edges). The axle
+    // rolls about its middle, so a wheel end opposes far less than the axle mass: an impulse sized
+    // on that mass threw the wheel back up past the bump stops.
+    const rim = c.squash > MAX_SQUASH ? Math.max(0, -vn) * pointMass(axle, c.point, c.normal) : 0
     axle.applyImpulseAtPoint(scale(c.normal, load * dt + rim), c.point, true)
     return load
   }

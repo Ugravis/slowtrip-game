@@ -21,10 +21,16 @@ const AIR_SPIN_DECAY = 0.98
  * Steepest contact the suspension takes on: past it (an edge near hub height) the
  * reaction stops growing, so a wall stops the vehicle instead of launching it.
  */
-const MIN_NORMAL_COS = 0.3
+const MIN_NORMAL_COS = 0.5
 
 /** Fastest the ground can push a hub up (or let it drop) relative to the body, in m/s. */
 const MAX_HUB_SPEED = 2.5
+
+/**
+ * Stroke of the bump stop and tire squash past full bump, in meters: the approach is stopped
+ * progressively over it, without any spring back.
+ */
+const BUMP_STOP_STROKE = 0.06
 
 /** Share of a wall overlap pushed back out per step (gentle: no bounce). */
 const WALL_PUSH_OUT = 0.1
@@ -195,10 +201,11 @@ export class IndependentVehicle implements VehicleSim {
       const load = springLoad / Math.max(dot(normal, up), MIN_NORMAL_COS)
       let impulse = load * dt
       if (length < shortest) {
-        // Past full bump the wheel is solid with the body: the contact stops the approach, and never
-        // springs back (a bump stop spring there launches the vehicle off every tall edge).
+        // Past full bump the contact stops the approach, and never springs back (a stiffer spring
+        // there launches the vehicle off every tall edge). Progressively over the bump stop's stroke:
+        // stopped dead in one step, a hub landing at full bump jolts the body at 10 g.
         const vn = dot(chassis.velocityAtPoint(point as Vector), normal)
-        impulse += Math.max(0, -vn) * massShare
+        impulse += Math.max(0, -vn) * massShare * Math.min(1, (shortest - length) / BUMP_STOP_STROKE)
       }
       chassis.applyImpulseAtPoint(scale(normal, impulse), point, true)
       this.supports[i] = { point, normal, load }

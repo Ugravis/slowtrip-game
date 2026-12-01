@@ -10,6 +10,21 @@ const GRAVITY = { x: 0, y: -9.81, z: 0 }
 export const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
 export const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z })
 export const scale = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k })
+
+/**
+ * Mass `body` opposes to an impulse along unit `n` at `point`: lower than its mass away from the
+ * center of mass, where the impulse also spins it. An impulse meant to stop a point must use it.
+ */
+export const pointMass = (body: RigidBody, point: Vec3, n: Vec3): number => {
+  const c = body.worldCom()
+  const r = sub(point, c)
+  const rn = { x: r.y * n.z - r.z * n.y, y: r.z * n.x - r.x * n.z, z: r.x * n.y - r.y * n.x }
+  const m = body.effectiveWorldInvInertia()
+  const ix = m.m11 * rn.x + m.m12 * rn.y + m.m13 * rn.z
+  const iy = m.m12 * rn.x + m.m22 * rn.y + m.m23 * rn.z
+  const iz = m.m13 * rn.x + m.m23 * rn.y + m.m33 * rn.z
+  return 1 / (body.invMass() + rn.x * ix + rn.y * iy + rn.z * iz)
+}
 const cross = (a: Vec3, b: Vec3): Vec3 => ({
   x: a.y * b.z - a.z * b.y,
   y: a.z * b.x - a.x * b.z,

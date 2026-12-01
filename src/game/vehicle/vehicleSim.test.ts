@@ -55,7 +55,9 @@ describe('SolidAxleVehicle', () => {
     const world = createWorld()
     const block = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.875, 0.125, -1.45))
     world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4), block)
-    const sim = createSolid(world, 1.5)
+    // Set down gently: dropped from high, the hard landing on the block leaves the frame roll wherever
+    // the tire grip holds it.
+    const sim = createSolid(world, 1.2)
     run(world, sim, 4)
     // The rigid frame rolls about halfway: front axle left-up, rear axle right-up relative to it,
     // the cross-axle articulation adding up to the block's tilt ≈ atan(0.25 / 1.75).
