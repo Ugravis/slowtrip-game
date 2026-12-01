@@ -21,10 +21,10 @@ export const SMALL_HIT_ENERGY = 4
 /**
  * Knocks: a hard part meeting anything static (rock, ledge, block, wall, the ground itself), crash
  * or not, counted from its approach speed (m/s): nothing under `speed`, then `perSpeed` points per
- * m/s, at most `max`. Once per contact. Well above a resting contact's own approach (gravity over
- * one step, 0.16 m/s).
+ * m/s, at most `max`. Once per contact. Crawling through rocks drops the body onto them at up to
+ * about 2 m/s: that costs nothing; a rock garden taken fast does.
  */
-export const KNOCK = { speed: 0.8, perSpeed: 15, max: 50 } as const
+export const KNOCK = { speed: 2, perSpeed: 15, max: 50 } as const
 /** Seconds after a (re)spawn during which nothing counts: the drop onto the wheels. */
 export const SETTLE_TIME = 3
 /**
