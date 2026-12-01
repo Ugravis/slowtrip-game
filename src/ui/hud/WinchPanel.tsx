@@ -88,7 +88,7 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
   const allHooked = several && bits(hooked) >= 2 && selection === hooked
 
   return (
-    <div className={`winch-panel ${touch ? 'winch-panel--touch' : ''} ${multiple ? 'is-multiple' : ''}`}>
+    <div className={`winch-panel ${touch ? 'winch-panel--touch' : ''}`}>
       <div className="winch-panel__head">
         <span className="winch-panel__title">{t('winch.title')}</span>
         {several && (
