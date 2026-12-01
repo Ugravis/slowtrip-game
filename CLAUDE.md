@@ -19,7 +19,8 @@
 
 - Source code: Max 150 lines per read. If > 150 lines, locate targets via `grep -n` and inspect using `offset`/`limit`.
 - Configs/Locks/Data: NEVER read full lockfiles, logs, GeoJSON, GPX, or Docker files. Use `jq`, `yq`, `grep`, `head`, `tail`.
-- Tests: Run targeted files only (never full suite). Silence linters (`--quiet`).
+- Tests: Run targeted files only (never full suite) while working. Silence linters (`--quiet`).
+- Before every push to a PR: run `npm run verify` (the same steps as CI: typecheck, full test suite, build) and fix what fails. Never call a failure "pre-existing" without checking CI on `develop`.
 
 ## Output Rules
 
