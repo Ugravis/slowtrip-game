@@ -127,9 +127,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* As much room each side of the rule: above, the list's gap and this margin; below, this padding and the brake's height over the name's. */
+  /* As much room each side of the rule: above, the list's gap and this margin; below, this padding. */
   margin-top: 6px;
-  padding: 1px 10px 0 2px;
+  padding: 8px 10px 0 2px;
   border-top: 1px solid rgb(255 255 255 / 0.18);
   font-size: 12px;
   font-weight: 600;
@@ -149,9 +149,10 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   padding: 0;
+  font-size: 11px;
   border: 1px solid rgb(255 255 255 / 0.35);
   border-radius: 4px;
   background: transparent;
@@ -169,15 +170,7 @@
 }
 /* Dragged on its parking brake by a pulling cable: its background blinks until released or the pull stops. */
 .winch-panel .winch-brake.is-on.is-dragged {
-  animation: winch-brake-blink 0.6s steps(2, jump-none) infinite;
-}
-@keyframes winch-brake-blink {
-  from {
-    background: #c83c2c;
-  }
-  to {
-    background: #ff8a3d;
-  }
+  animation: brake-blink 0.6s steps(2, jump-none) infinite;
 }
 .winch-panel--touch .winch-brake {
   width: 36px;

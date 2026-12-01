@@ -67,12 +67,7 @@
 }
 /* Throttle pressed against the parking brake. */
 .vehicle-hud.is-blocked .vehicle-hud__brake {
-  animation: vehicle-hud-blink 0.5s steps(2) infinite;
-}
-@keyframes vehicle-hud-blink {
-  50% {
-    opacity: 0.3;
-  }
+  animation: brake-blink 0.6s steps(2, jump-none) infinite;
 }
 /* Touch, portrait: no room between the joystick and the button grid (4 rows of 56px): sit above them. */
 @media (max-width: 640px) {
