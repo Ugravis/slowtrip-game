@@ -1,4 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
+import type { Anchor } from '@/game/winch'
 import type { HeightBlock } from './blocks'
 
 /** Text painted on a surface. Reads upright for a driver heading `yaw`; `pitch` tilts it onto a slope. */
@@ -67,6 +68,13 @@ export interface LabFuelPump {
   tank: { center: Vec3; diameter: number; length: number }
 }
 
+/** Steel recovery post, standing on `base`: a winch anchor. */
+export interface LabBollard {
+  base: Vec3
+  height: number
+  radius: number
+}
+
 export interface TestLabLayout {
   /** Side of the square floor, centered on the origin. */
   size: number
@@ -81,4 +89,7 @@ export interface TestLabLayout {
   segments: LabSegment[]
   rings: LabRing[]
   pumps: LabFuelPump[]
+  bollards: LabBollard[]
+  /** Winch anchors: the bollards, plus every prop strong enough to pull on. */
+  anchors: Anchor[]
 }

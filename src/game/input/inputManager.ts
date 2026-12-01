@@ -8,6 +8,8 @@ export interface InputAxes {
   boost: boolean
   /** Action key held (E): uses the interactive zone in reach, as long as it is down. */
   use: boolean
+  /** Winch drum: +1 winds in (Y), -1 pays out (H). */
+  winch: number
 }
 
 export interface InputFrame extends InputAxes {
@@ -16,7 +18,7 @@ export interface InputFrame extends InputAxes {
   lookPitch: number
 }
 
-export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false }
+export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0 }
 
 /** One-shot commands, independent of the active camera. */
 export type InputAction =
@@ -32,7 +34,11 @@ export type InputAction =
   | 'toggleFly'
   /** Vehicle view: chase camera / driver's seat. */
   | 'toggleView'
+  /** Winch menu: open it to pick an anchor, or unhook the cable (T). */
+  | 'toggleWinch'
 type ActionListener = (action: InputAction) => void
+/** Returns true to consume the action: no listener gets it. */
+type ActionInterceptor = (action: InputAction) => boolean
 
 /**
  * Device-agnostic input hub. Each source (keyboard, touch, gamepad later)
@@ -43,6 +49,7 @@ export class InputManager {
   private lookYaw = 0
   private lookPitch = 0
   private readonly actionListeners = new Set<ActionListener>()
+  private readonly interceptors = new Set<ActionInterceptor>()
 
   setAxes(sourceId: string, axes: InputAxes): void {
     this.sources.set(sourceId, axes)
@@ -58,7 +65,14 @@ export class InputManager {
   }
 
   triggerAction(action: InputAction): void {
+    for (const intercept of this.interceptors) if (intercept(action)) return
     for (const listener of this.actionListeners) listener(action)
+  }
+
+  /** Lets a mode take a key over (the winch menu takes Tab); returns an unsubscribe function. */
+  interceptAction(interceptor: ActionInterceptor): () => void {
+    this.interceptors.add(interceptor)
+    return () => this.interceptors.delete(interceptor)
   }
 
   /** Returns an unsubscribe function. */
@@ -74,12 +88,14 @@ export class InputManager {
     let vertical = 0
     let boost = false
     let use = false
+    let winch = 0
     for (const a of this.sources.values()) {
       forward += a.forward
       strafe += a.strafe
       vertical += a.vertical
       boost ||= a.boost
       use ||= a.use
+      winch += a.winch
     }
     return {
       forward: clamp(forward, -1, 1),
@@ -87,6 +103,7 @@ export class InputManager {
       vertical: clamp(vertical, -1, 1),
       boost,
       use,
+      winch: clamp(winch, -1, 1),
     }
   }
 

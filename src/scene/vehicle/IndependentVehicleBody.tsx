@@ -10,6 +10,7 @@ import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
+import { WinchView } from './WinchView'
 import { IndependentRig } from './IndependentRig'
 
 interface Props {
@@ -52,6 +53,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
         <BodyShell spec={spec} />
         <Headlights spec={spec} on={lights} />
         <FuelTankView id={id} spec={spec} />
+        {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
         <IndependentRig spec={spec} sim={sim} />
         <Driveline spec={spec} sim={sim} chassisRef={chassisRef} />
       </group>

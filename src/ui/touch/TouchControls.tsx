@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { inputManager, type InputAction } from '@/game/input'
+import { VEHICLES } from '@/game/vehicle'
 import { useInteractStore } from '@/state/interactStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
+import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
 import './TouchControls.css'
 
 const SOURCE_ID = 'touch'
@@ -11,7 +13,7 @@ const LOOK_SENSITIVITY = 0.005
 
 /**
  * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
- * Side buttons: handbrake / get out / lights / view / upright / fly / switch vehicle when driving,
+ * Side buttons: handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
  * get in / sprint / jump / fly on foot, boost / altitude / back when flying.
  */
 export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
@@ -21,7 +23,9 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const nearby = usePlayerStore((s) => s.nearby !== null)
   const zone = useInteractStore((s) => s.prompt !== null)
   const usable = useInteractStore((s) => s.usable)
-  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false })
+  const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
+  const winchOn = useWinchStore(winchMenuOpen)
+  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0 })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -147,6 +151,11 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           <button className="touch-btn" onPointerDown={trigger('previousVehicle')}>
             ⇇
           </button>
+          {hasWinch && (
+            <button className={`touch-btn ${winchOn ? 'is-active' : ''}`} onPointerDown={trigger('toggleWinch')}>
+              ⚓
+            </button>
+          )}
         </div>
       )}
       {mode === 'walk' && (

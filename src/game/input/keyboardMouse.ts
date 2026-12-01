@@ -19,11 +19,14 @@ const BINDINGS = {
   down: ['KeyC', 'KeyQ'],
   boost: ['ShiftLeft', 'ShiftRight'],
   use: ['KeyE'],
+  // Same keys on AZERTY.
+  winchIn: ['KeyY'],
+  winchOut: ['KeyH'],
 } as const
 
 type Action = keyof typeof BINDINGS
 
-/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR / KeyF / KeyV are the same on AZERTY; KeyQ is A there. */
+/** Toggle keys, fired once per press (key repeat ignored). KeyP / KeyL / KeyR / KeyF / KeyV / KeyT are the same on AZERTY; KeyQ is A there. */
 const ACTION_KEYS: Partial<Record<string, InputAction>> = {
   KeyP: 'toggleHandbrake',
   KeyL: 'toggleLights',
@@ -32,6 +35,7 @@ const ACTION_KEYS: Partial<Record<string, InputAction>> = {
   KeyQ: 'interact',
   KeyF: 'toggleFly',
   KeyV: 'toggleView',
+  KeyT: 'toggleWinch',
 }
 
 /**
@@ -97,6 +101,7 @@ export const attachKeyboardMouse = (
       vertical: Number(held('up')) - Number(held('down')),
       boost: held('boost'),
       use: held('use'),
+      winch: Number(held('winchIn')) - Number(held('winchOut')),
     })
   }
 

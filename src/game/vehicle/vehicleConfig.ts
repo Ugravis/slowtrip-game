@@ -2,6 +2,7 @@ import type { Vec3 } from '@/game/core/math'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
+import type { WinchSpec } from '@/game/winch'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -44,6 +45,11 @@ interface VehicleSpecBase {
   lampY?: number
   /** Tank, filler and consumption figures. */
   fuel: FuelSpec
+  /**
+   * Winches, the default one (picked first) first; none on road cars. Each is rated from the
+   * vehicle's weight (see `Winch`).
+   */
+  winches?: WinchSpec[]
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -201,6 +207,9 @@ const SHARED_FUEL: FuelSpec = {
   tanks: [{ shape: 'box', center: { x: -0.68, y: -0.15, z: 0.5 }, size: { x: 0.4, y: 0.3, z: 0.75 } }],
   filler: { x: -0.95, y: 0.5, z: 0.85 },
 }
+
+/** Both 4x4s: electric winch behind the front bumper. */
+const WINCH_4X4: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -2.5 } }
 
 const SHARED_DRIVE = {
   frictionSlip: 1.3,
@@ -368,6 +377,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       fuel: SHARED_FUEL,
       kind: 'independent',
       name: 'Independent 4x4',
+      winches: [WINCH_4X4],
       mass: 1800,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       // Engine and gearbox sit low between the arms, under the frame rails.
@@ -394,6 +404,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       fuel: SHARED_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
+      winches: [WINCH_4X4],
       mass: 1600,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       axleMass: 200,
@@ -423,6 +434,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
+      // Hydraulic winches under the front bumper and the rear crossmember.
+      winches: [
+        { label: 'front', mount: { x: 0, y: 0.3, z: -3.75 } },
+        { label: 'rear', mount: { x: 0, y: 0.3, z: 3.55 } },
+      ],
       driveline: FULL_DRIVELINE,
       mass: 5200,
       // Diesel: narrow rev band, so more, closer gears.
@@ -493,6 +509,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',
+      // Recovery winch in the nose of the hull.
+      winches: [{ label: 'front', mount: { x: 0, y: 0.4, z: -5.35 } }],
       driveline: FULL_DRIVELINE,
       mass: 16000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less

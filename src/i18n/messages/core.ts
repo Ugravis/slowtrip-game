@@ -8,7 +8,7 @@ export const coreEn = {
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
-    'Hold click to look · ZQSD drive · A get out · Hold E refuel · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
+    'Hold click to look · ZQSD drive · A get out · Hold E refuel · T winch (Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
   'controls.onFoot': 'Click to look · ZQSD walk · Shift sprint · Space jump · A get in · F fly · Esc release',
   'controls.fly': 'Click to look · ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
   'controls.map': 'Drag rotate · Right-drag pan · Wheel zoom',
@@ -35,6 +35,8 @@ export const coreEn = {
   'welcome.key.look': 'Look around',
   'welcome.key.interact': 'Get in / out',
   'welcome.key.use': 'Refuel at a pump (hold)',
+  'welcome.key.winch': 'Winch: pick an anchor / unhook',
+  'welcome.key.winchDrum': 'Winch: wind in / pay out (hold)',
   'welcome.key.switch': 'Next / previous vehicle',
   'welcome.key.handbrake': 'Handbrake',
   'welcome.key.lights': 'Headlights',
@@ -57,7 +59,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.military': 'Militaire 10x10',
 
   'controls.driving':
-    'Clic maintenu pour regarder · ZQSD conduire · A sortir · E maintenu faire le plein · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
+    'Clic maintenu pour regarder · ZQSD conduire · A sortir · E maintenu faire le plein · T treuil (Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
   'controls.onFoot': 'Clic pour regarder · ZQSD marcher · Maj sprint · Espace sauter · A monter · F vol · Échap libérer',
   'controls.fly': 'Clic pour regarder · ZQSD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
   'controls.map': 'Glisser pour tourner · Clic droit glissé pour déplacer · Molette zoom',
@@ -85,6 +87,8 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.key.look': 'Regarder autour',
   'welcome.key.interact': 'Monter / sortir',
   'welcome.key.use': 'Faire le plein à une pompe (maintenir)',
+  'welcome.key.winch': 'Treuil : choisir un ancrage / détacher',
+  'welcome.key.winchDrum': 'Treuil : enrouler / dérouler (maintenir)',
   'welcome.key.switch': 'Véhicule suivant / précédent',
   'welcome.key.handbrake': 'Frein à main',
   'welcome.key.lights': 'Phares',

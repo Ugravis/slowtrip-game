@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/game/core/math'
 import { toWorld, type HeightBlock, type Placement } from './blocks'
-import type { LabLabel, LabRing, LabRock, LabSegment, LabStation, LabWood } from './types'
+import type { Anchor } from '@/game/winch'
+import type { LabBollard, LabLabel, LabRing, LabRock, LabSegment, LabStation, LabWood } from './types'
 
 /** Every obstacle lane starts on this line and runs north (-Z), away from the spawn. */
 export const LANE_START_Z = -30
@@ -19,6 +20,9 @@ export interface StationOut {
   rocks?: LabRock[]
   wood?: LabWood[]
   cones?: Vec3[]
+  bollards?: LabBollard[]
+  /** Anchors besides the props' (see `propAnchors`). */
+  anchors?: Anchor[]
 }
 
 export const rad = (deg: number): number => (deg * Math.PI) / 180
