@@ -6,6 +6,8 @@ export interface InputAxes {
   strafe: number
   vertical: number
   boost: boolean
+  /** Action key held (E): uses the interactive zone in reach, as long as it is down. */
+  use: boolean
 }
 
 export interface InputFrame extends InputAxes {
@@ -14,7 +16,7 @@ export interface InputFrame extends InputAxes {
   lookPitch: number
 }
 
-export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false }
+export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false }
 
 /** One-shot commands, independent of the active camera. */
 export type InputAction =
@@ -71,17 +73,20 @@ export class InputManager {
     let strafe = 0
     let vertical = 0
     let boost = false
+    let use = false
     for (const a of this.sources.values()) {
       forward += a.forward
       strafe += a.strafe
       vertical += a.vertical
       boost ||= a.boost
+      use ||= a.use
     }
     return {
       forward: clamp(forward, -1, 1),
       strafe: clamp(strafe, -1, 1),
       vertical: clamp(vertical, -1, 1),
       boost,
+      use,
     }
   }
 

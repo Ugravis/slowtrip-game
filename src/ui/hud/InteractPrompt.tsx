@@ -11,7 +11,7 @@ export const InteractPrompt = ({ touch }: { touch: boolean }) => {
       <div className="crosshair" />
       {nearby && (
         <div className="interact-prompt">
-          {touch ? t('interact.tapIn') : <><kbd>E</kbd> {t('interact.getIn')}</>} · {t(`vehicle.${nearby}`)}
+          {touch ? t('interact.tapIn') : <><kbd>A</kbd> {t('interact.getIn')}</>} · {t(`vehicle.${nearby}`)}
         </div>
       )}
     </>
