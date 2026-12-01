@@ -10,6 +10,7 @@ import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
+import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
 import { FuelPanel } from '@/ui/hud/FuelPanel'
 import { WheelsPanel } from '@/ui/hud/WheelsPanel'
@@ -40,6 +41,7 @@ export const App = () => {
       {driving && <WinchPanel touch={isTouch} />}
       {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
+      {map === 'lab' && driving && <LabPanel />}
       {cameraMode !== 'map' && !onFoot && (
         <HudStack touch={isTouch}>
           <AttitudePanel touch={isTouch} />

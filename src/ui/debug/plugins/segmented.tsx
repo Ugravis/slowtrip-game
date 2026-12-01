@@ -28,7 +28,10 @@ const Segmented = () => {
               type="button"
               onClick={() => onUpdate(option)}
               style={{
-                flex: 1,
+                // Sized by its text, never wrapped: "Test lab" stays on one line.
+                flex: '1 1 auto',
+                padding: '0 4px',
+                whiteSpace: 'nowrap',
                 height: 'var(--leva-sizes-rowHeight)',
                 border: 'none',
                 borderRadius: 'var(--leva-radii-sm)',

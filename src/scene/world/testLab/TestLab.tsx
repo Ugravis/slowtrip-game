@@ -20,11 +20,16 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
   const wireframe = useDebugStore((s) => s.wireframe)
   const showAnchorCandidates = useDebugStore((s) => s.showAnchorCandidates)
   const { size } = layout
+  const floor = layout.floor ?? { minX: -size / 2, maxX: size / 2, minZ: -size / 2, maxZ: size / 2 }
+  const floorW = floor.maxX - floor.minX
+  const floorL = floor.maxZ - floor.minZ
+  const floorX = (floor.minX + floor.maxX) / 2
+  const floorZ = (floor.minZ + floor.maxZ) / 2
 
   const res = useMemo(() => {
     const grid = createGridTexture()
     const floorGrid = grid.clone()
-    floorGrid.repeat.set(size / GRID_TILE, size / GRID_TILE)
+    floorGrid.repeat.set(floorW / GRID_TILE, floorL / GRID_TILE)
     const atlas = createLabelAtlas(layout.labels.map((l) => l.text))
     const mesh = buildBlockMesh(layout.blocks)
     return {
@@ -42,7 +47,7 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       paintMat: new MeshBasicMaterial({ color: '#f4f4f4', opacity: 0.85, side: DoubleSide, ...PAINT }),
       labelMat: new MeshBasicMaterial({ map: atlas.texture, ...PAINT }),
     }
-  }, [layout, size])
+  }, [layout, floorW, floorL])
 
   useEffect(
     () => () => {
@@ -57,15 +62,15 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
 
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} material={res.floorMat}>
-        <planeGeometry args={[size, size]} />
+      <mesh rotation-x={-Math.PI / 2} position={[floorX, 0, floorZ]} material={res.floorMat}>
+        <planeGeometry args={[floorW, floorL]} />
       </mesh>
       <mesh geometry={res.blocks} material={res.blockMat} />
       <mesh geometry={res.rocks} material={res.rockMat} />
       <mesh geometry={res.markings} material={res.paintMat} renderOrder={1} />
       <mesh geometry={res.labels} material={res.labelMat} renderOrder={2} />
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[size / 2, FLOOR_THICKNESS / 2, size / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} />
+        <CuboidCollider args={[floorW / 2, FLOOR_THICKNESS / 2, floorL / 2]} position={[floorX, -FLOOR_THICKNESS / 2, floorZ]} />
         <TrimeshCollider args={res.trimesh} />
         {layout.rocks.map((r, i) => (
           <ConvexHullCollider key={i} args={[r.points]} position={[r.center.x, r.center.y, r.center.z]} />

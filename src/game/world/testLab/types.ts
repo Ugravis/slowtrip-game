@@ -76,8 +76,10 @@ export interface LabBollard {
 }
 
 export interface TestLabLayout {
-  /** Side of the square floor, centered on the origin. */
+  /** Side of the square floor, centered on the origin; also frames the map view. */
   size: number
+  /** Floor rectangle replacing the square one. */
+  floor?: LabBounds
   spawn: Vec3
   blocks: HeightBlock[]
   rocks: LabRock[]
