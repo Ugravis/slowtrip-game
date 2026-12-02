@@ -31,7 +31,13 @@ const labWorld = () => {
   return world
 }
 
-const create = { independent: createIndependent, solidAxle: createSolid, truck: createTruck, military: createMilitary } as const
+const create = {
+  independent: createIndependent,
+  solidAxle: createSolid,
+  van4x4: (world: RAPIER.World) => createSolid(world, 1.4, undefined, 'van4x4'),
+  truck: createTruck,
+  military: createMilitary,
+} as const
 type WinchId = keyof typeof create
 const anchor = (id: string) => layout.anchors.find((a) => a.id === id)!
 
@@ -63,7 +69,7 @@ const winchUp = (id: WinchId, start: { x: number; z: number; yaw: number }, anch
 const LANE_Z = 15
 
 describe('winch park', () => {
-  for (const id of ['independent', 'solidAxle', 'truck', 'military'] as const)
+  for (const id of ['independent', 'solidAxle', 'van4x4', 'truck', 'military'] as const)
     it(`${id} winches itself up the 45° wall, the cable over the crest, the pull capped`, () => {
       const mount = VEHICLES[id].spec.winches![0]!.mount
       // Bumper 1.5 m short of the wall foot, facing it.

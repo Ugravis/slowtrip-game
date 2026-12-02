@@ -567,6 +567,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mass: 2200,
       driveline: FULL_DRIVELINE,
       gearbox: { ...VAN_BODY.gearbox, lowRange: true },
+      // Electric winch in a winch bumper, above the front tow eye.
+      winches: [{ label: 'front', mount: { x: 0, y: 0, z: -2.88 } }],
       cargo: { ...VAN_BODY.cargo, maxMass: 1000 },
       // Long-range 110 L tank in place of the 80 L one.
       fuel: {
