@@ -13,6 +13,7 @@ import { InputBinding } from '@/scene/player/InputBinding'
 import { MapCamera } from '@/scene/player/MapCamera'
 import { Walker } from '@/scene/player/Walker'
 import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
+import { TrailerFleet } from '@/scene/trailer/TrailerFleet'
 import { WinchLayer } from '@/scene/vehicle/WinchLayer'
 import { useDebugStore } from '@/state/debugStore'
 import { useLabStore } from '@/state/labStore'
@@ -49,6 +50,8 @@ const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
         </>
       )}
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} solo={solo} />
+      {/* After the vehicles: each step, a trailer reads the brakes its tractor just set. */}
+      {!solo && <TrailerFleet spawn={spawn} groundAt={groundAt} />}
       <WinchLayer chassisRefs={chassisRefs} groundAt={groundAt} />
       <InputBinding />
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />

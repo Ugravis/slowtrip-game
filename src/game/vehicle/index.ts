@@ -6,6 +6,7 @@ export {
   buildWheelSpecs,
   totalMass,
   type AxleLayout,
+  type BodyVolume,
   type IndependentSpec,
   type SolidAxleSpec,
   type VehicleId,
@@ -14,6 +15,7 @@ export {
   type WheelSpec,
 } from './vehicleConfig'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
+export { factorySpringScales } from './suspension'
 export {
   DEFAULT_DRIVETRAIN,
   Drivetrain,
@@ -35,7 +37,7 @@ export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelem
 export type { VehicleSim, WheelState } from './types'
 export { FUEL_TIME_SCALE, FuelTank, MAX_FILL_TIME, optionFactor, REFUEL_TIME_SCALE, burnFuel, fuelFlow, type FuelLoad, type FuelSpec, type TankVolume } from './fuel'
 export type { WheelProbeApi } from './wheelProbe'
-export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, type SpawnLayout, type SpawnSlot } from './spawnLayout'
+export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, trailerSlot, type SpawnLayout, type SpawnSlot, type TrailerSlot } from './spawnLayout'
 export {
   MAX_PRESSURE,
   MIN_PRESSURE,
@@ -47,4 +49,4 @@ export {
   type PressurePreset,
   type TireEffect,
 } from './tirePressure'
-export { LEVELING, applyChassisMass, chassisMass, levelSprings, type MassProperties } from './payload'
+export { LEVELING, NO_HITCH_LOAD, applyChassisMass, chassisMass, levelSprings, withPointLoad, type HitchLoad, type MassProperties } from './payload'

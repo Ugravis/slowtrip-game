@@ -8,7 +8,7 @@ import { onEdit, onPanelEdit } from './levaUtils'
 
 const schema = (id: VehicleId) => {
   const tuning = useDebugStore.getState().vehicle[id]
-  const num = (key: keyof VehicleTuning, min: number, max: number, step: number, label?: string) => ({
+  const num = (key: TunedKey, min: number, max: number, step: number, label?: string) => ({
     value: tuning[key],
     min,
     max,
@@ -101,6 +101,9 @@ const schema = (id: VehicleId) => {
 }
 
 /** Live suspension, tire and drivetrain tuning of the active vehicle; rebuilt on Tab. */
+/** Tuning values always set (the optional ones, like the roll assist, have no slider). */
+type TunedKey = { [K in keyof VehicleTuning]-?: VehicleTuning[K] extends number ? K : never }[keyof VehicleTuning]
+
 export const useVehicleControls = (): void => {
   const active = useVehicleStore((s) => s.active)
   const [, set] = useControls('Vehicle', () => schema(active), [active])

@@ -1,0 +1,270 @@
+import type { Vec3 } from '@/game/core/math'
+import type { BodyVolume, IndependentSpec, VehicleTuning } from '@/game/vehicle'
+import type { CouplerSpec } from './hitch'
+
+export type TrailerId = 'compact' | 'utility' | 'lowSemi' | 'highSemi'
+
+/** How the trailer is drawn on top of its body volumes. */
+export type TrailerLook = 'openBed' | 'tarp' | 'boxVan' | 'tanker'
+
+/**
+ * A trailer is an engineless vehicle: the independent-suspension simulation with no driven nor
+ * steered axle, its brakes worked by the towing vehicle's pedal. Chassis space as for vehicles
+ * (+Y up, forward -Z toward the coupler).
+ */
+export interface TrailerSpec extends IndependentSpec {
+  coupler: CouplerSpec
+  /**
+   * Jockey wheel or landing legs: what holds the front up once uncoupled. Colliders, switched off
+   * while coupled (cranked up).
+   */
+  stands: BodyVolume[]
+  look: TrailerLook
+  /** Tail lamps: their spread and height at the body's rear face (see `VehicleSpecBase.tailLamps`). */
+  tailLamps: { x: number; y: number }
+  /** A tanker's load, in kg: always full, part of `mass` (no room for goods). */
+  liquid?: number
+}
+
+export interface TrailerDefinition {
+  spec: TrailerSpec
+  tuning: VehicleTuning
+}
+
+/** No engine: the gearbox and tank a vehicle spec needs, never used. */
+const NO_ENGINE = {
+  gearbox: { ratios: [1], idleRpm: 600, peakRpm: 1500, maxRpm: 2000, lowRange: false, converterRatio: 1 },
+  driveline: { allWheelDrive: false, diffLock: false },
+  fuel: { capacity: 0, idleFlow: 0, fullFlow: 0, fillRate: 1, tanks: [], filler: { x: 0, y: 0, z: 0 } },
+  towPoints: [],
+}
+
+/** Unbraked coasting, a free-rolling steerless wheel set: what a trailer's tuning shares. */
+const TRAILER_DRIVE = {
+  frictionSlip: 1.2,
+  sideFriction: 1,
+  engineForce: 0,
+  maxSpeed: 30,
+  reverseRatio: 0.5,
+  reverseSpeed: 6,
+  lowRangeRatio: 1,
+  maxSteer: 0,
+  highSpeedSteer: 1,
+  steerFadeSpeed: 20,
+  steerRate: 1,
+}
+
+/**
+ * Share of the trailer's weight its own wheels carry at rest, the coupler taking the rest: the
+ * lever rule between the coupler and the middle of the axle group.
+ */
+export const wheelShare = (spec: { coupler: CouplerSpec; centerOfMass: Vec3; axles: { z: number }[] }): number => {
+  const axle = spec.axles.reduce((s, a) => s + a.z, 0) / spec.axles.length
+  return (spec.centerOfMass.z - spec.coupler.mount.z) / (axle - spec.coupler.mount.z)
+}
+
+/**
+ * Static load on the coupler, in kg, with `payload` kg of goods centered at `center` (chassis
+ * space): the lever rule again, with the loaded center of mass.
+ */
+export const couplerLoad = (spec: TrailerSpec, payload: number, center: Vec3): number => {
+  const total = spec.mass + payload
+  const z = (spec.mass * spec.centerOfMass.z + payload * center.z) / total
+  return total * Math.min(1, Math.max(0, 1 - wheelShare({ ...spec, centerOfMass: { ...spec.centerOfMass, z } })))
+}
+
+type TrailerShape = Omit<TrailerSpec, keyof typeof NO_ENGINE | 'kind' | 'springScales' | 'wheelBase'>
+
+/** Fills in the engineless parts, and springs rated for the share of the weight the wheels carry. */
+const trailer = (shape: TrailerShape): TrailerSpec => {
+  const share = wheelShare(shape)
+  const axle = shape.axles.reduce((s, a) => s + a.z, 0) / shape.axles.length
+  return {
+    ...NO_ENGINE,
+    ...shape,
+    kind: 'independent',
+    wheelBase: axle - shape.coupler.mount.z,
+    springScales: shape.axles.map(() => share),
+  }
+}
+
+const axle = (z: number) => ({ z, steer: 0, driven: false })
+
+export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
+  // Small single-axle luggage trailer, open bed: cars, vans and 4x4s on a tow ball. Level at rest, its
+  // coupler sits at the standard ball height (`BALL_HEIGHT`): the chassis rides about 0.48 m up.
+  compact: {
+    spec: trailer({
+      name: 'Compact trailer',
+      look: 'openBed',
+      // Under the bed's tail.
+      tailLamps: { x: 0.55, y: 0.06 },
+      coupler: { kind: 'ball', mount: { x: 0, y: -0.03, z: -2.1 } },
+      mass: 250,
+      // A little ahead of the axle: some weight on the ball keeps it from swaying.
+      centerOfMass: { x: 0, y: 0.15, z: -0.15 },
+      body: [
+        // Bed and its sides.
+        { halfExtents: { x: 0.65, y: 0.22, z: 1.05 }, center: { x: 0, y: 0.22, z: 0 } },
+        // A-frame drawbar.
+        { halfExtents: { x: 0.06, y: 0.04, z: 0.55 }, center: { x: 0, y: -0.03, z: -1.55 } },
+      ],
+      // Jockey wheel just behind the coupler.
+      stands: [{ halfExtents: { x: 0.06, y: 0.05, z: 0.06 }, center: { x: 0, y: -0.38, z: -1.75 } }],
+      cargo: { center: { x: 0, y: 0.23, z: 0 }, halfExtents: { x: 0.6, y: 0.21, z: 1 }, maxMass: 500, maxVolume: 0.9 },
+      axles: [axle(0.1)],
+      track: 1.55,
+      wheelRadius: 0.29,
+      wheelWidth: 0.165,
+      mountHeight: 0.05,
+      springSpacing: 0.6,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      // Rated for a full bed: stiff when empty (about 6 cm of sag on its two springs).
+      stiffness: 80,
+      compression: 3.1,
+      relaxation: 4.5,
+      restLength: 0.3,
+      maxTravel: 0.12,
+      antiRoll: 10,
+      // High, like the trailers below: on a short track behind a cornering vehicle, a low one tips it over.
+      rollCenter: 0.45,
+      brake: 20,
+      handbrake: 50,
+      coastBrake: 0.2,
+    },
+  },
+  // Tarped tandem-axle utility trailer on a drawbar eye: pintle hooks of utility vans, 4x4s and trucks. Level at
+  // rest, its eye sits at a combined hitch's pintle height (`BALL_HEIGHT` + `COMBINED_HOOK_OFFSET`): the chassis rides
+  // about 0.54 m up.
+  utility: {
+    spec: trailer({
+      name: 'Utility trailer',
+      look: 'tarp',
+      // Under the deck's tail.
+      tailLamps: { x: 0.85, y: 0.28 },
+      // Height-adjustable drawbar: level behind trucks' higher pintle hooks too (up to about 0.98 m).
+      coupler: { kind: 'hook', mount: { x: 0, y: -0.01, z: -3.3 }, drawbarRange: 0.45 },
+      mass: 750,
+      // Empty: the frame and axles, low down. A load raises it (see `chassisMass`).
+      centerOfMass: { x: 0, y: 0.3, z: -0.2 },
+      body: [
+        // Deck above the wheels and its tarp.
+        { halfExtents: { x: 1.0, y: 0.8, z: 1.9 }, center: { x: 0, y: 1.0, z: 0 } },
+        // Drawbar.
+        { halfExtents: { x: 0.08, y: 0.06, z: 0.7 }, center: { x: 0, y: -0.01, z: -2.6 } },
+      ],
+      stands: [{ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x: 0, y: -0.48, z: -2.9 } }],
+      cargo: { center: { x: 0, y: 1.0, z: 0 }, halfExtents: { x: 0.92, y: 0.75, z: 1.8 }, maxMass: 2000, maxVolume: 7 },
+      axles: [axle(0), axle(0.9)],
+      track: 1.75,
+      wheelRadius: 0.36,
+      wheelWidth: 0.2,
+      mountHeight: 0.05,
+      springSpacing: 0.7,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 35,
+      compression: 2.1,
+      relaxation: 3,
+      restLength: 0.3,
+      maxTravel: 0.14,
+      antiRoll: 20,
+      rollCenter: 0.75,
+      brake: 50,
+      handbrake: 120,
+      coastBrake: 0.5,
+    },
+  },
+  // 12 m box-van semitrailer, kingpin about 1.1 m up: low fifth wheels. Its nose reaches 1.95 m past the
+  // kingpin, well over the tractor's frame, and still clears the 4x2's cab by about 0.2 m when it swings
+  // round at a right angle.
+  lowSemi: {
+    spec: trailer({
+      name: 'Box semitrailer',
+      look: 'boxVan',
+      // On the rear bumper, under the floor.
+      tailLamps: { x: 1, y: -0.12 },
+      // Kingpin plate under the floor's front; the origin sits on the floor's underside.
+      coupler: { kind: 'fifthLow', mount: { x: 0, y: -0.02, z: -4.05 } },
+      mass: 6500,
+      // Empty: the frame and floor, low down.
+      centerOfMass: { x: 0, y: 0.5, z: 0.5 },
+      body: [{ halfExtents: { x: 1.25, y: 1.3, z: 6 }, center: { x: 0, y: 1.35, z: 0 } }],
+      // Landing legs, cranked down to the ground behind the tractors' tails.
+      stands: [-0.95, 0.95].map((x) => ({ halfExtents: { x: 0.1, y: 0.05, z: 0.14 }, center: { x, y: -1.07, z: -1.9 } })),
+      cargo: { center: { x: 0, y: 1.35, z: 0 }, halfExtents: { x: 1.2, y: 1.25, z: 5.9 }, maxMass: 24000, maxVolume: 70 },
+      axles: [axle(3.3), axle(4.6)],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      // Hangers below the frame: the floor rides about 1.1 m up.
+      mountHeight: -0.27,
+      springSpacing: 0.65,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 45,
+      compression: 2.7,
+      relaxation: 3.7,
+      restLength: 0.4,
+      maxTravel: 0.15,
+      antiRoll: 30,
+      // Near the floor: the fifth wheel hands the trailer's roll to the tractor, which would tip over with it.
+      rollCenter: 1.6,
+      // See the tractors' `rollAssist`.
+      rollAssist: 60,
+      brake: 900,
+      handbrake: 2000,
+      coastBrake: 3,
+    },
+  },
+  // Tanker semitrailer, kingpin about 1.4 m up: high fifth wheels. Always full of diesel (26 m³, 22 t): no room for goods.
+  highSemi: {
+    spec: trailer({
+      name: 'Tanker semitrailer',
+      look: 'tanker',
+      // On the rear underrun bar, about 1 m up.
+      tailLamps: { x: 0.9, y: -0.42 },
+      coupler: { kind: 'fifthHigh', mount: { x: 0, y: -0.02, z: -4.6 } },
+      // 7.5 t empty, and its load.
+      mass: 7500 + 22000,
+      liquid: 22000,
+      // The frame and shell low, the diesel up in the tank.
+      centerOfMass: { x: 0, y: 1.15, z: 0.3 },
+      body: [
+        // Subframe under the tank, from the kingpin plate back.
+        { halfExtents: { x: 0.5, y: 0.1, z: 5.6 }, center: { x: 0, y: 0.1, z: 0 } },
+        // The tank, boxed.
+        { halfExtents: { x: 1.2, y: 1.1, z: 5.2 }, center: { x: 0, y: 1.3, z: 0.3 } },
+      ],
+      stands: [-0.9, 0.9].map((x) => ({ halfExtents: { x: 0.1, y: 0.05, z: 0.14 }, center: { x, y: -1.37, z: -2.4 } })),
+      axles: [axle(3), axle(4.3)],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      mountHeight: -0.57,
+      springSpacing: 0.65,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 45,
+      compression: 2.7,
+      relaxation: 3.7,
+      restLength: 0.4,
+      maxTravel: 0.15,
+      antiRoll: 30,
+      // Higher still: the full tank's weight sits high.
+      rollCenter: 1.9,
+      rollAssist: 60,
+      // Rated for the full tank.
+      brake: 1100,
+      handbrake: 2400,
+      coastBrake: 3,
+    },
+  },
+}
+
+export const TRAILER_IDS = Object.keys(TRAILERS) as TrailerId[]

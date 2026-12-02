@@ -53,6 +53,32 @@
   border-color: #c9a46a;
   opacity: 1;
 }
+/* Which hold the goods go into: the vehicle's or its trailer's. */
+.cargo-dialog__containers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.cargo-dialog__containers > span {
+  opacity: 0.65;
+}
+.cargo-dialog__container {
+  all: unset;
+  cursor: pointer;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.1);
+}
+.cargo-dialog__container.is-active {
+  background: #c9a46a;
+  color: #1b1b1b;
+}
+.cargo-dialog__container:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 .cargo-dialog__list {
   flex: 1;
   overflow-y: auto;

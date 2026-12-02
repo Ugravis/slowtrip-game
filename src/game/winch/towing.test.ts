@@ -257,16 +257,19 @@ describe('tow points', () => {
       near(at('right').x, max.x)
     })
 
-  // Settled on flat ground: tow eyes low in road cars' bumpers and sills, recovery points on the off-roaders' frames.
+  // Settled on flat ground: tow eyes low in road cars' bumpers and sills, recovery points on the off-roaders' frames;
+  // the rear ones above or below the trailer hitch.
   const HEIGHT: Record<VehicleId, [number, number]> = {
     gt3: [0.15, 0.4],
     sedan: [0.2, 0.45],
-    independent: [0.6, 0.8],
-    solidAxle: [0.55, 0.75],
-    van: [0.35, 0.6],
-    van4x4: [0.5, 0.8],
-    truck: [0.7, 0.9],
-    military: [0.85, 1.1],
+    independent: [0.6, 0.95],
+    solidAxle: [0.55, 0.9],
+    van: [0.35, 0.75],
+    van4x4: [0.5, 0.95],
+    truck: [0.45, 0.9],
+    tractor: [0.45, 0.8],
+    heavyTractor: [0.6, 0.95],
+    military: [0.65, 1.1],
   }
   for (const id of VEHICLE_IDS)
     it(`${id}: tow points ${HEIGHT[id][0]}-${HEIGHT[id][1]} m above the ground`, () => {

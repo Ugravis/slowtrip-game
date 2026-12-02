@@ -12,17 +12,22 @@ export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; 
   z: bodyBounds(spec).min.z,
 })
 
-/** Emissive head and tail lenses; the beams are cast by the shared pool (see `HeadlightBeams`). */
-export const Headlights = ({ spec, on }: { spec: VehicleSpec; on: boolean }) => {
+/**
+ * Emissive head and tail lenses; the beams are cast by the shared pool (see `HeadlightBeams`). Tail
+ * lenses only (`tailOnly`) on a trailer, lit with its towing vehicle's lights: no light cast either way.
+ */
+export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; on: boolean; tailOnly?: boolean }) => {
   // Flush with the body ends.
   const { min, max } = bodyBounds(spec)
   const front = min.z
   const rear = max.z
   const lampY = spec.lampY ?? LAMP_Y
+  const tail = spec.tailLamps ?? { x: 0.75, y: lampY }
   const lenses = useMemo(
     () => ({
       head: new MeshBasicMaterial({ color: '#5a5a50' }),
       tail: new MeshBasicMaterial({ color: '#4a1010' }),
+      bar: new MeshBasicMaterial({ color: '#2b2e33' }),
     }),
     [],
   )
@@ -34,16 +39,23 @@ export const Headlights = ({ spec, on }: { spec: VehicleSpec; on: boolean }) => 
 
   return (
     <group>
-      {[-1, 1].map((side) => (
+      {!tailOnly &&
+        [-1, 1].map((side) => (
         <mesh key={side} material={lenses.head} position={[side * LAMP_X, lampY, front]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.11, 0.11, 0.06, 14]} />
         </mesh>
       ))}
       {[-1, 1].map((side) => (
-        <mesh key={side} material={lenses.tail} position={[side * 0.75, lampY, rear]}>
+        <mesh key={side} material={lenses.tail} position={[side * tail.x, tail.y, rear]}>
           <boxGeometry args={[0.22, 0.12, 0.05]} />
         </mesh>
       ))}
+      {spec.tailLamps && (
+        // The bar carrying them across the frame end.
+        <mesh material={lenses.bar} position={[0, tail.y, rear - 0.05]}>
+          <boxGeometry args={[tail.x * 2 + 0.1, 0.06, 0.05]} />
+        </mesh>
+      )}
     </group>
   )
 }

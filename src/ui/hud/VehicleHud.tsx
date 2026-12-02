@@ -3,6 +3,8 @@ import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import { VEHICLES, totalMass } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
+import { TRAILERS } from '@/game/trailer'
+import { trailerCargo, useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import './VehicleHud.css'
 
@@ -10,7 +12,7 @@ const POLL_MS = 100
 const MS_TO_KMH = 3.6
 
 /** Total weight, unsprung parts included: tonnes with one decimal, kilograms under a tonne. */
-const formatWeight = (kg: number): string => (kg < 1000 ? `${Math.round(kg)} kg` : `${(kg / 1000).toFixed(1)} t`)
+export const formatWeight = (kg: number): string => (kg < 1000 ? `${Math.round(kg)} kg` : `${(kg / 1000).toFixed(1)} t`)
 
 const SOURCE_ID = 'vehicle-hud'
 
@@ -34,6 +36,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
   // The weight counts the load: re-read when it changes.
   useCargoStore((s) => s.revision)
+  const coupled = useTrailerStore((s) => s.coupled)
   const { toggleHandbrake, toggleLights } = useVehicleStore.getState()
   const engineRef = useRef<HTMLButtonElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
@@ -68,6 +71,13 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
       <span className="vehicle-hud__weight" title={t('hud.totalWeight')}>
         {formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass)}
       </span>
+      {coupled && (
+        <span className="vehicle-hud__weight vehicle-hud__train" title={t('hud.trainWeight')}>
+          {t('hud.withTrailer', {
+            weight: formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass + TRAILERS[coupled].spec.mass + trailerCargo[coupled].mass),
+          })}
+        </span>
+      )}
       <span className="vehicle-hud__speed">
         <span ref={speedRef}>0</span> km/h
       </span>

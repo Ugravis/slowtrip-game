@@ -2,6 +2,7 @@ import type { RigidBody } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import type { DriveInput } from './driveLogic'
 import type { Drivetrain } from './drivetrain'
+import type { HitchLoad } from './payload'
 import type { Steering } from './steering'
 import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
 
@@ -45,9 +46,10 @@ export interface VehicleSim {
   readonly payloadMass: number
   /**
    * Puts a load of `mass` kg centered at `center` (chassis space) in the bay: body mass, balance and
-   * grip follow; the springs take back `leveling` of its extra sag (see `levelSprings`).
+   * grip follow; the springs take back `leveling` of its extra sag (see `levelSprings`). `hitch`: what
+   * a coupled trailer rests on the hitch, which the springs carry too.
    */
-  setPayload(mass: number, center: Vec3, leveling: number): void
+  setPayload(mass: number, center: Vec3, leveling: number, hitch?: HitchLoad): void
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
   /**

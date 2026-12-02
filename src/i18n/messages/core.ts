@@ -7,6 +7,8 @@ export const coreEn = {
   'vehicle.truck': 'Truck 6x6',
   'vehicle.van': 'Panel van',
   'vehicle.van4x4': 'Panel van 4x4',
+  'vehicle.tractor': 'Road tractor 4x2',
+  'vehicle.heavyTractor': 'Heavy tractor 6x4',
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
@@ -62,6 +64,8 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.independent': '4x4 indépendant',
   'vehicle.solidAxle': '4x4 essieux rigides',
   'vehicle.truck': 'Camion 6x6',
+  'vehicle.tractor': 'Tracteur routier 4x2',
+  'vehicle.heavyTractor': 'Tracteur lourd 6x4',
   'vehicle.military': 'Militaire 10x10',
   'vehicle.van': 'Fourgon',
   'vehicle.van4x4': 'Fourgon 4x4',

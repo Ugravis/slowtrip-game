@@ -30,8 +30,12 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   van: (w) => createIndependent(w, 1.2, undefined, 'van'),
   van4x4: (w) => createSolid(w, 1.4, undefined, 'van4x4'),
   truck: (w) => createTruck(w),
+  tractor: (w) => createSolid(w, 1.4, undefined, 'tractor'),
+  heavyTractor: (w) => createSolid(w, 1.4, undefined, 'heavyTractor'),
   military: (w) => createMilitary(w),
 }
+
+const TRACTORS: VehicleId[] = ['tractor', 'heavyTractor']
 
 describe('level ride', () => {
   for (const id of Object.keys(MAKERS) as VehicleId[])
@@ -41,7 +45,9 @@ describe('level ride', () => {
       run(world, sim, VEHICLES[id].tuning, 4, { ...IDLE, handbrake: true })
       const q = sim.chassis.rotation()
       const pitch = Math.asin(2 * (q.w * q.x - q.y * q.z))
-      expect(Math.abs(pitch) * (180 / Math.PI), id).toBeLessThan(0.3)
+      // Tractors without their semitrailer: most of the weight on the steered axle's two tires, which
+      // squash more than the drive axles' (one tire stiffness per vehicle): a little nose-down.
+      expect(Math.abs(pitch) * (180 / Math.PI), id).toBeLessThan(TRACTORS.includes(id) ? 0.6 : 0.3)
       // No lean either: every wheel pair reads its speeds before any impulse lands.
       expect(Math.abs(attitudeOf(q).roll) * (180 / Math.PI), id).toBeLessThan(0.05)
     })

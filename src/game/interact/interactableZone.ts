@@ -11,6 +11,8 @@ export interface Interactor {
   speed: number
   fuel: FuelTank
   damage: VehicleDamage
+  /** The coupled trailer has a load bay: a second hold, besides the vehicle's own. */
+  trailerBay?: boolean
 }
 
 /**

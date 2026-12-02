@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, type Mesh } from 'three'
-import type { VehicleId } from '@/game/vehicle'
-import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
+import type { CargoHold } from '@/game/cargo'
+import { useCargoStore } from '@/state/cargoStore'
 
 const LOAD_COLOR = '#c9a46a'
 /** The load sits this much inside the shell, so both faces never overlap. */
@@ -11,8 +11,7 @@ const INSET = 0.97
  * The load bay, its edges only, with the load filling it from the floor up like fuel in a tank (see
  * `CargoHold.share`). One mesh scaled when the hold changes: no geometry rebuilt, nothing per frame.
  */
-export const CargoBayView = ({ id }: { id: VehicleId }) => {
-  const hold = vehicleCargo[id]
+export const CargoBayView = ({ hold }: { hold: CargoHold }) => {
   const bay = hold.bay
   const revision = useCargoStore((s) => s.revision)
   const load = useRef<Mesh>(null)

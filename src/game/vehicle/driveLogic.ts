@@ -16,6 +16,8 @@ export interface DriveInput {
   rearSteer?: boolean
   /** Engine turning; false (no driver, dry tank) leaves the brakes and steering only. Defaults to true. */
   engineOn?: boolean
+  /** No standstill hold off the brakes: a coupled trailer rolls wherever it is pulled. */
+  freeRolling?: boolean
 }
 
 /** Per-axle commands; the controller dispatches them to the wheels. */

@@ -1,19 +1,22 @@
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial } from 'three'
-import type { VehicleSpec } from '@/game/vehicle'
+import type { BodyVolume, VehicleSpec } from '@/game/vehicle'
 
 /**
  * The chassis colliders (`spec.body`), drawn as see-through volumes with outlined
  * edges: what you see is exactly what hits the terrain.
  */
-export const BodyShell = ({ spec }: { spec: VehicleSpec }) => {
+export const BodyShell = ({ spec }: { spec: VehicleSpec }) => <ShellBoxes volumes={spec.body} />
+
+/** Boxes drawn like the body shell: see-through, outlined edges. */
+export const ShellBoxes = ({ volumes }: { volumes: readonly BodyVolume[] }) => {
   const parts = useMemo(
     () =>
-      spec.body.map(({ halfExtents: h, center }) => {
+      volumes.map(({ halfExtents: h, center }) => {
         const box = new BoxGeometry(h.x * 2, h.y * 2, h.z * 2)
         return { box, edges: new EdgesGeometry(box), center }
       }),
-    [spec],
+    [volumes],
   )
   const materials = useMemo(
     () => ({

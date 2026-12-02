@@ -1,0 +1,156 @@
+import { useEffect, useMemo } from 'react'
+import { BoxGeometry, CylinderGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { BodyVolume, VehicleTuning } from '@/game/vehicle'
+import type { TrailerSpec } from '@/game/trailer'
+import { ShellBoxes } from '@/scene/vehicle/BodyShell'
+import { ghost, metal } from '@/scene/vehicle/materials'
+
+/**
+ * Semitrailers' bodywork, drawn like the body shell (visual only): a skirt over each side's wheels,
+ * from the wheels' top up to the floor (deep under the tanker's high subframe), and the rear underrun
+ * bar carrying the tail lamps, on posts up to the floor.
+ */
+const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[] => {
+  if (spec.look !== 'boxVan' && spec.look !== 'tanker') return []
+  const first = spec.axles[0]!.z
+  const last = spec.axles[spec.axles.length - 1]!.z
+  const r = spec.wheelRadius
+  const wheelTop = spec.mountHeight - tuning.restLength + r + 0.06
+  const height = Math.max(0.04, -wheelTop)
+  const rear = Math.max(...spec.body.map((v) => v.center.z + v.halfExtents.z))
+  const lamps = spec.tailLamps
+  const out: BodyVolume[] = [-1, 1].map((side) => ({
+    halfExtents: { x: (spec.wheelWidth + 0.12) / 2, y: height / 2, z: (last - first + 2 * r + 0.3) / 2 },
+    center: { x: (side * spec.track) / 2, y: wheelTop + height / 2, z: (first + last) / 2 },
+  }))
+  out.push({ halfExtents: { x: lamps.x + 0.1, y: 0.05, z: 0.04 }, center: { x: 0, y: lamps.y, z: rear - 0.04 } })
+  for (const side of [-1, 1])
+    out.push({ halfExtents: { x: 0.03, y: -lamps.y / 2, z: 0.03 }, center: { x: side * lamps.x * 0.6, y: lamps.y / 2, z: rear - 0.1 } })
+  return out
+}
+
+interface Part {
+  geometry: BufferGeometry
+  material: Material
+  position: [number, number, number]
+}
+
+/**
+ * What tells the trailers apart beyond their body volumes: the coupler (a ball socket, a drawbar eye,
+ * a kingpin plate; an adjustable drawbar tilted from its hinge to the eye, set `drawbarOffset` up), the stands (a jockey wheel, landing legs: stowed out of sight while `coupled`), and the
+ * body's look (a tarp, a box van's walls, a tank).
+ */
+export const TrailerParts = ({
+  spec,
+  tuning,
+  coupled,
+  drawbarOffset = 0,
+}: {
+  spec: TrailerSpec
+  tuning: VehicleTuning
+  coupled: boolean
+  drawbarOffset?: number
+}) => {
+  const bodywork = useMemo(() => trailerBodywork(spec, tuning), [spec, tuning])
+  const materials = useMemo(
+    () => ({
+      steel: metal('#3b3f45', 0.5),
+      coupler: metal('#c9ccd1', 0.4),
+      tire: metal('#1d1f22', 0.9),
+      tarp: ghost('#4f7a4a'),
+      walls: ghost('#e6e6e6'),
+      tank: ghost('#c0c6cc'),
+    }),
+    [],
+  )
+  useEffect(
+    () => () => {
+      for (const m of Object.values(materials)) m.dispose()
+    },
+    [materials],
+  )
+
+  const parts = useMemo(() => {
+    const out: Part[] = []
+    const c = spec.coupler.mount
+    if (spec.coupler.kind === 'ball') out.push({ geometry: new CylinderGeometry(0.05, 0.05, 0.08, 10), material: materials.coupler, position: [c.x, c.y, c.z] })
+    else if (spec.coupler.kind === 'hook')
+      out.push({ geometry: new TorusGeometry(0.06, 0.018, 6, 14).rotateX(Math.PI / 2), material: materials.coupler, position: [c.x, c.y, c.z] })
+    // Kingpin plate under the nose, the pin hanging from its center into the saddle.
+    else
+      out.push({
+        geometry: mergeGeometries([
+          new BoxGeometry(2.2, 0.04, 1.6).translate(0, 0.02, 0.3).toNonIndexed(),
+          new CylinderGeometry(0.045, 0.045, 0.09, 10).translate(0, -0.045, 0).toNonIndexed(),
+        ])!,
+        material: materials.steel,
+        position: [c.x, c.y, c.z],
+      })
+
+    const top = spec.coupler.kind === 'ball' || spec.coupler.kind === 'hook' ? c.y : 0
+    for (const s of spec.stands) {
+      const foot = s.center.y - s.halfExtents.y
+      const height = top - foot
+      // A tube from the drawbar or the floor down to the foot; the jockey wheel's or the leg's pad at its end.
+      out.push({ geometry: new BoxGeometry(0.07, height, 0.07).translate(0, -height / 2, 0), material: materials.steel, position: [s.center.x, top, s.center.z] })
+      const pad =
+        spec.stands.length === 1
+          ? new CylinderGeometry(0.09, 0.09, 0.06, 12).rotateZ(Math.PI / 2).translate(0, 0.09, 0)
+          : new BoxGeometry(s.halfExtents.x * 2, s.halfExtents.y * 2, s.halfExtents.z * 2).translate(0, s.halfExtents.y, 0)
+      out.push({ geometry: pad, material: spec.stands.length === 1 ? materials.tire : materials.steel, position: [s.center.x, foot, s.center.z] })
+    }
+
+    const body = spec.body[spec.body.length - 1]!
+    const h = body.halfExtents
+    const b = body.center
+    if (spec.look === 'tarp') out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 1.4, h.z * 2 - 0.04), material: materials.tarp, position: [b.x, b.y + h.y * 0.3, b.z] })
+    else if (spec.look === 'boxVan') out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 2 - 0.04, h.z * 2 - 0.04), material: materials.walls, position: [b.x, b.y, b.z] })
+    else if (spec.look === 'tanker')
+      out.push({ geometry: new CylinderGeometry(h.x - 0.05, h.x - 0.05, h.z * 2 - 0.1, 24).rotateX(Math.PI / 2), material: materials.tank, position: [b.x, b.y, b.z] })
+
+    return out
+  }, [spec, materials])
+  useEffect(
+    () => () => {
+      for (const p of parts) p.geometry.dispose()
+    },
+    [parts],
+  )
+
+  // Adjustable drawbar: hinged where the fixed one ends, its eye moved to the hitch's height.
+  const c = spec.coupler.mount
+  const fixed = spec.body.find((b) => Math.abs(b.center.z - b.halfExtents.z - c.z) < 0.05)
+  const hingeZ = fixed ? fixed.center.z + fixed.halfExtents.z : c.z
+  const barLength = Math.hypot(hingeZ - c.z, drawbarOffset)
+  const barTilt = Math.atan2(drawbarOffset, hingeZ - c.z)
+  const adjustable = spec.coupler.drawbarRange !== undefined && drawbarOffset !== 0
+
+  const standCount = spec.stands.length * 2
+  const firstStand = 1
+  return (
+    <group>
+      <ShellBoxes volumes={bodywork} />
+      {adjustable && (
+        <mesh material={materials.steel} position={[c.x, c.y + drawbarOffset / 2, (hingeZ + c.z) / 2]} rotation-x={barTilt}>
+          <boxGeometry args={[0.1, 0.08, barLength]} />
+        </mesh>
+      )}
+      {parts.map((p, i) => {
+        const isStand = i >= firstStand && i < firstStand + standCount
+        // The coupler (first part) rides on the drawbar's eye.
+        const lift = i === 0 ? drawbarOffset : 0
+        return (
+          <mesh
+            key={i}
+            visible={!(isStand && coupled)}
+            geometry={p.geometry}
+            material={p.material}
+            position={[p.position[0], p.position[1] + lift, p.position[2]]}
+            renderOrder={p.material.transparent ? 1 : 0}
+          />
+        )
+      })}
+    </group>
+  )
+}

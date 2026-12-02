@@ -17,6 +17,7 @@ import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
 import { CargoDialog } from '@/ui/hud/CargoDialog'
 import { CargoPanel } from '@/ui/hud/CargoPanel'
+import { TrailerPanel } from '@/ui/hud/TrailerPanel'
 import { DamagePanel } from '@/ui/hud/DamagePanel'
 import { FuelPanel } from '@/ui/hud/FuelPanel'
 import { WheelsPanel } from '@/ui/hud/WheelsPanel'
@@ -61,6 +62,7 @@ export const App = () => {
           <FuelPanel />
           <DamagePanel />
           <CargoPanel />
+          <TrailerPanel touch={isTouch} />
         </HudStack>
       )}
       <BiomeLegend />

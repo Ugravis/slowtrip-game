@@ -3,11 +3,13 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
-import { Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
+import { TRAILERS, couplerLoad, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec, type TrailerId } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
 import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
+import { publishTrailers, resetCoupled, towBrakes, trailerCargo, trailerOf, trailers, uncoupleFrom } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
@@ -24,6 +26,20 @@ import {
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
 const THROTTLE_DEADZONE = 0.05
+
+/**
+ * What `trailer` rests on `hitch`, written into `out`: its coupler's static load, the whole mass
+ * towed. A fifth wheel's air suspension takes back all the sag.
+ */
+const towLoad = (trailer: TrailerId, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
+  const { spec } = TRAILERS[trailer]
+  const hold = trailerCargo[trailer]
+  out.load = couplerLoad(spec, hold.mass, hold.center)
+  hitchPoint(hitch, spec.coupler.kind, out.point)
+  out.towed = spec.mass + hold.mass
+  out.leveling = isFifthWheel(hitch.kind) ? 1 : 0
+  return out
+}
 
 /** The driven vehicle as an interactor, refreshed each step without allocating. */
 const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: { q: Quat; p: Vec3 } } => {
@@ -67,7 +83,8 @@ export const useVehicleLoop = (
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
   const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
   /** Load last given to the simulation: re-applied when the hold or the leveling changes, or the simulation is rebuilt. */
-  const payload = useRef<{ sim: VehicleSim | null; version: number; leveling: number }>({ sim: null, version: -1, leveling: -1 })
+  const payload = useRef<{ sim: VehicleSim | null; version: number; leveling: number; trailer: string }>({ sim: null, version: -1, leveling: -1, trailer: '' })
+  const hitchLoad = useRef<HitchLoad>({ load: 0, point: { x: 0, y: 0, z: 0 }, towed: 0, leveling: 0 })
   const towDriver = useRef(createTowDriver())
   const pull = useRef<TowPull>({ slack: 0, direction: { x: 0, y: 0, z: 0 }, mount: { x: 0, y: 0, z: 0 } })
 
@@ -81,6 +98,7 @@ export const useVehicleLoop = (
   useEffect(() => {
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    uncoupleFrom(id)
     sim.current?.resetPose(spawnPosition(), 0)
     // The drop onto the wheels is no crash.
     vehicleDamage[id].settle()
@@ -95,6 +113,8 @@ export const useVehicleLoop = (
     detachTowsOn(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
+    // Its trailer comes back upright too, still coupled.
+    resetCoupled(id)
     // The drop onto the wheels is no crash.
     vehicleDamage[id].settle()
   }, [id, sim, uprightToken, groundAt])
@@ -106,6 +126,7 @@ export const useVehicleLoop = (
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    uncoupleFrom(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
     // The drop onto the wheels is no crash.
     vehicleDamage[id].settle()
@@ -127,6 +148,7 @@ export const useVehicleLoop = (
     () => () => {
       vehicleChassis[id] = null
       detachTowsOn(id)
+      uncoupleFrom(id)
     },
     [id],
   )
@@ -143,14 +165,25 @@ export const useVehicleLoop = (
     // Loading changes the body's mass and balance only when the hold changes: nothing per step otherwise.
     const hold = vehicleCargo[id]
     const { leveling } = useDebugStore.getState()
-    if (payload.current.sim !== s || payload.current.version !== hold.version || payload.current.leveling !== leveling) {
-      s.setPayload(hold.mass, hold.center, leveling)
+    // So does a trailer: coupled, uncoupled, loaded.
+    const coupled = trailerOf(id)
+    const trailerKey = coupled ? `${coupled}:${trailerCargo[coupled].version}` : ''
+    if (
+      payload.current.sim !== s ||
+      payload.current.version !== hold.version ||
+      payload.current.leveling !== leveling ||
+      payload.current.trailer !== trailerKey
+    ) {
+      s.setPayload(hold.mass, hold.center, leveling, coupled ? towLoad(coupled, s.spec.hitch!, hitchLoad.current) : NO_HITCH_LOAD)
       payload.current.sim = s
       payload.current.version = hold.version
       payload.current.leveling = leveling
+      payload.current.trailer = trailerKey
     }
     // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
     const canPark = !isActive && vehicles[id].handbrake && !towLinked(id)
+    // Its trailer's parking brake follows its own, asleep or not.
+    towBrakes[id].handbrake = vehicles[id].handbrake
     if (!parking.current.parking.update(canPark, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
     const driving = isActive && isDriving()
@@ -179,6 +212,11 @@ export const useVehicleLoop = (
       running = false
     }
     const { vehicle, fuelScale } = useDebugStore.getState()
+    // Its trailer's static load, handed over before either simulation steps (see `Trailer.preload`).
+    if (coupled) trailers[coupled]?.preload(world.timestep)
+    // Overrun brakes: the trailer brakes with the pedal pressed against the motion.
+    towBrakes[id].brake = trailerBrake(throttle, s.forwardSpeed())
+    towBrakes[id].rolling = Math.abs(throttle) > THROTTLE_DEADZONE || !canUncouple(s.forwardSpeed())
     s.step(
       {
         // A failing engine gives less power: the same pedal asks less of it.
@@ -230,9 +268,12 @@ export const useVehicleLoop = (
       Object.assign(interactor.current.pose.q, q)
       Object.assign(interactor.current.pose.p, p)
       interactor.current.speed = s.forwardSpeed()
+      const trailer = trailerOf(id)
+      interactor.current.trailerBay = trailer !== null && trailerCargo[trailer].bay !== undefined
     }
     interactionSystem.update(actor, axes.use, world.timestep)
     publishOffer()
+    publishTrailers(id, s, driving)
     publishCargo()
     publishWinch()
   })

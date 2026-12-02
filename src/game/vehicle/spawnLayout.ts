@@ -1,3 +1,4 @@
+import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer/trailerConfig'
 import { bodyBounds, VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleSpec } from './vehicleConfig'
 
 /** Clearance around the largest vehicle inside its parking slot, per side, in meters. */
@@ -6,6 +7,11 @@ const SLOT_MARGIN = 0.75
 const SILHOUETTE_GAP = 3
 /** Zone border around the slots and the silhouette, in meters. */
 const ZONE_MARGIN = 1.5
+/** Gap between the vehicle slots' back line and the trailer slots' front line, in meters: a short reverse. */
+const TRAILER_GAP = 14
+
+/** The vehicle each trailer parks behind: one whose hitch takes it. */
+const TRAILER_BEHIND: Record<TrailerId, VehicleId> = { compact: 'sedan', utility: 'van4x4', lowSemi: 'tractor', highSemi: 'heavyTractor' }
 
 /** Offset from the map spawn point, on the ground plane. */
 export interface PlanarOffset {
@@ -21,15 +27,27 @@ export interface SpawnSlot {
   chassis: PlanarOffset
 }
 
+export interface TrailerSlot {
+  id: TrailerId
+  center: PlanarOffset
+  /** Chassis origin that centers the trailer's footprint (coupler included) in the slot, facing -Z. */
+  chassis: PlanarOffset
+}
+
 /**
  * Parking layout around the map spawn point: one slot per vehicle, side by side
  * and facing north (-Z), every slot the size of the largest vehicle; the
  * silhouette stands in front of them, and a rectangular zone frames it all.
+ * Behind the vehicles, across a gap, the trailers: each one in line behind a vehicle
+ * that can tow it, coupler toward it, so backing straight up couples them.
  */
 export interface SpawnLayout {
   slotWidth: number
   slotLength: number
   slots: SpawnSlot[]
+  /** Trailer slots are as wide as the vehicle slots, as long as the longest trailer. */
+  trailerSlotLength: number
+  trailerSlots: TrailerSlot[]
   silhouette: PlanarOffset
   zone: { center: PlanarOffset; halfWidth: number; halfLength: number }
   /** Distance from the spawn point to the zone's farthest corner: the ground to keep flat. */
@@ -57,15 +75,26 @@ export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): Spawn
     const center = { x: (i - (ids.length - 1) / 2) * slotWidth, z: 0 }
     return { id, center, chassis: { x: center.x, z: center.z - (p.minZ + p.maxZ) / 2 } }
   })
+  const trailerIds = TRAILER_IDS.filter((t) => ids.includes(TRAILER_BEHIND[t]))
+  const trailerPrints = trailerIds.map((t) => footprint(TRAILERS[t].spec))
+  const trailerSlotLength = trailerPrints.length ? Math.max(...trailerPrints.map((p) => p.maxZ - p.minZ)) + 2 * SLOT_MARGIN : 0
+  const trailerZ = slotLength / 2 + TRAILER_GAP + trailerSlotLength / 2
+  const trailerSlots = trailerIds.map((id, i) => {
+    const p = trailerPrints[i]!
+    const x = slots.find((s) => s.id === TRAILER_BEHIND[id])!.center.x
+    return { id, center: { x, z: trailerZ }, chassis: { x, z: trailerZ - (p.minZ + p.maxZ) / 2 } }
+  })
   const silhouette = { x: 0, z: -slotLength / 2 - SILHOUETTE_GAP }
   const front = silhouette.z - ZONE_MARGIN
-  const back = slotLength / 2 + ZONE_MARGIN
+  const back = (trailerSlots.length ? trailerZ + trailerSlotLength / 2 : slotLength / 2) + ZONE_MARGIN
   const halfWidth = (ids.length * slotWidth) / 2 + ZONE_MARGIN
   const halfLength = (back - front) / 2
   return {
     slotWidth,
     slotLength,
     slots,
+    trailerSlotLength,
+    trailerSlots,
     silhouette,
     zone: { center: { x: 0, z: (front + back) / 2 }, halfWidth, halfLength },
     radius: Math.hypot(halfWidth, Math.max(-front, back)),
@@ -74,6 +103,12 @@ export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): Spawn
 
 /** The fleet's layout, shared by the maps, the vehicles and the markers. */
 export const FLEET_SPAWN = buildSpawnLayout()
+
+export const trailerSlot = (id: TrailerId): TrailerSlot => {
+  const slot = FLEET_SPAWN.trailerSlots.find((s) => s.id === id)
+  if (!slot) throw new Error(`No spawn slot for ${id}`)
+  return slot
+}
 
 export const spawnSlot = (id: VehicleId): SpawnSlot => {
   const slot = FLEET_SPAWN.slots.find((s) => s.id === id)
