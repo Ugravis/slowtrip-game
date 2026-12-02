@@ -67,9 +67,26 @@ export const axleSpringScales = (spec: Pick<VehicleSpec, 'axles' | 'centerOfMass
 export const travelRatio = (length: number, t: VehicleTuning): number =>
   clamp((t.restLength + t.maxTravel - length) / (2 * t.maxTravel), 0, 1)
 
+/**
+ * Rubber squashed against a rock edge spends most of the energy instead of giving it back: while the
+ * body moves off the edge, the push gives only this share of its force. Otherwise the whole vehicle's push
+ * stored in the squash throws it back off every edge it cannot climb. Blended in between these opening
+ * speeds (m/s): below the first, solver jitter on a tire pressed against a face would ratchet it in.
+ */
+const TIRE_REBOUND = 0.2
+const TIRE_REBOUND_FROM = 0.05
+const TIRE_REBOUND_TO = 0.25
+
 /** Tire vertical load from its squash (spring-damper), in N. `normalSpeed` < 0 while closing in. */
 export const tireLoad = (deflection: number, normalSpeed: number, stiffness: number, damping: number): number =>
   Math.max(0, stiffness * deflection - damping * normalSpeed)
+
+/**
+ * Share of a rock edge's push across the suspension axis (the part that shoves the vehicle back) left
+ * while the body moves off the edge at `normalSpeed` (m/s along the contact normal, > 0 opening).
+ */
+export const edgeRebound = (normalSpeed: number): number =>
+  1 - (1 - TIRE_REBOUND) * clamp((normalSpeed - TIRE_REBOUND_FROM) / (TIRE_REBOUND_TO - TIRE_REBOUND_FROM), 0, 1)
 
 export interface GripInput {
   /** Vertical load on the tire, in N. */

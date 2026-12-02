@@ -4,7 +4,7 @@ import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { axleSpringScales, springAccel, travelRatio } from './suspension'
+import { axleSpringScales, edgeRebound, springAccel, travelRatio } from './suspension'
 import { add, applyGrip, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './tirePressure'
@@ -119,7 +119,7 @@ export class IndependentVehicle implements VehicleSim {
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
     const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
-    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt)
+    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt, rotateForward(chassis.rotation()).y)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
@@ -203,15 +203,22 @@ export class IndependentVehicle implements VehicleSim {
       const normal = hit.normal ?? plane.normal
       const load = springLoad / Math.max(dot(normal, up), MIN_NORMAL_COS)
       let impulse = load * dt
+      const vn = dot(chassis.velocityAtPoint(point as Vector), normal)
       if (length < shortest) {
         // Past full bump the contact stops the approach, and never springs back (a stiffer spring
         // there launches the vehicle off every tall edge). Progressively over the bump stop's stroke:
         // stopped dead in one step, a hub landing at full bump jolts the body at 10 g.
-        const vn = dot(chassis.velocityAtPoint(point as Vector), normal)
         this.bumpSpeed = Math.max(this.bumpSpeed, -vn)
         impulse += Math.max(0, -vn) * massShare * Math.min(1, (shortest - length) / BUMP_STOP_STROKE)
       }
-      chassis.applyImpulseAtPoint(scale(normal, impulse), point, true)
+      let push = scale(normal, impulse)
+      if (!hit.normal) {
+        // A rock edge met by the tread (not the ground under the hub): its push across the suspension
+        // axis is mostly spent once the contact opens, instead of throwing the vehicle back off it.
+        const lift = scale(up, dot(push, up))
+        push = add(lift, scale(sub(push, lift), edgeRebound(vn)))
+      }
+      chassis.applyImpulseAtPoint(push, point, true)
       this.supports[i] = { point, normal, load }
       s.inContact = true
       s.load = load

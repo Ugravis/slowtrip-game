@@ -4,7 +4,7 @@ import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat }
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { axleSpringScales, springAccel, tireLoad, travelRatio } from './suspension'
+import { axleSpringScales, edgeRebound, springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, pointMass, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
@@ -117,7 +117,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec), this.spec.driveline)
     this.steering = new Steering(this.spec, this.wheels)
     // Body panels crumple on crashes; the steel axle housings are only made inelastic.
-    this.impacts = [new ImpactAbsorber(chassis, true), ...axles.map((a) => new ImpactAbsorber(a, false))]
+    this.impacts = [new ImpactAbsorber(chassis, true), ...axles.map((a) => new ImpactAbsorber(a, false, chassis))]
   }
 
   applyTuning(t: VehicleTuning): void {
@@ -136,7 +136,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
     const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
-    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt)
+    this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt, rotateForward(chassis.rotation()).y)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
@@ -202,7 +202,7 @@ export class SolidAxleVehicle implements VehicleSim {
       let main: TireContact | null = null
       for (const c of [edge, floor]) {
         if (!c) continue
-        const l = this.pushTire(axle, c, spec, tire, dt)
+        const l = this.pushTire(axle, c, c === edge, spec, tire, dt)
         if (l > load) {
           load = l
           main = c
@@ -297,8 +297,13 @@ export class SolidAxleVehicle implements VehicleSim {
     return c.distance < r ? { point: c.point, normal: c.normal, squash: r - c.distance } : null
   }
 
-  /** Tire spring-damper on the axle, along the contact normal; softer when deflated. Returns the load, in N. */
-  private pushTire(axle: RigidBody, c: TireContact, spec: SolidAxleSpec, tire: TireEffect, dt: number): number {
+  /**
+   * Tire spring-damper on the axle, along the contact normal; softer when deflated. Returns the load, in N.
+   * `edge`: a rock edge met by the tread. Its push across the axle's up axis is mostly spent once the
+   * body moves off it (`edgeRebound`), instead of throwing the vehicle back off an edge it cannot climb.
+   * Judged on the chassis: the light axle's own jitter would ratchet the tire into the face.
+   */
+  private pushTire(axle: RigidBody, c: TireContact, edge: boolean, spec: SolidAxleSpec, tire: TireEffect, dt: number): number {
     const vn = dot(axle.velocityAtPoint(c.point as Vector), c.normal)
     // Damping follows √stiffness: the same damping ratio at every pressure.
     const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness * tire.stiffness, spec.tireDamping * Math.sqrt(tire.stiffness))
@@ -306,7 +311,14 @@ export class SolidAxleVehicle implements VehicleSim {
     // rolls about its middle, so a wheel end opposes far less than the axle mass: an impulse sized
     // on that mass threw the wheel back up past the bump stops.
     const rim = c.squash > MAX_SQUASH ? Math.max(0, -vn) * pointMass(axle, c.point, c.normal) : 0
-    axle.applyImpulseAtPoint(scale(c.normal, load * dt + rim), c.point, true)
+    let push = scale(c.normal, load * dt + rim)
+    if (edge) {
+      const up = rotate(axle.rotation(), UP)
+      const lift = scale(up, dot(push, up))
+      const opening = dot(this.chassis.velocityAtPoint(c.point as Vector), c.normal)
+      push = add(lift, scale(sub(push, lift), edgeRebound(opening)))
+    }
+    axle.applyImpulseAtPoint(push, c.point, true)
     return load
   }
 

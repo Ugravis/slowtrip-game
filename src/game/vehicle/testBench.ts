@@ -102,6 +102,33 @@ export const createRockWorld = (height: number, seed = 1): World => {
   return world
 }
 
+/** Flat ground (top at y = 0) with one rounded rock across both wheel tracks, centered at `z`. */
+export const createBoulderWorld = (z: number, radius: number, height: number): World => {
+  const world = new RAPIER.World({ x: 0, y: -G, z: 0 })
+  world.timestep = DT
+  const cell = 0.05
+  const nx = 80
+  const nz = 600
+  const vertices = new Float32Array((nx + 1) * (nz + 1) * 3)
+  const indices = new Uint32Array(nx * nz * 6)
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const x = (i - nx / 2) * cell
+      const zz = 5 - j * cell
+      const d2 = (zz - z) ** 2 / (radius * radius)
+      vertices.set([x, d2 < 1 ? height * Math.sqrt(1 - d2) : 0, zz], (j * (nx + 1) + i) * 3)
+    }
+  let t = 0
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i
+      indices.set([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2], t)
+      t += 6
+    }
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+  return world
+}
+
 const createChassis = (world: World, y: number, id: VehicleId): RigidBody => {
   const spec = VEHICLES[id].spec
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, y, 0).setCanSleep(true))
