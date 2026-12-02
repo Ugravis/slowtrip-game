@@ -813,7 +813,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       maxSteer: 0.6,
       steerRate: 1.4,
       // A loaded semitrailer tips the train over in a turn taken too fast: the assist keeps it on its wheels.
-      rollAssist: 150,
+      rollAssist: 60,
     },
   },
   heavyTractor: {
@@ -893,7 +893,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       coastBrake: 15,
       maxSteer: 0.55,
       steerRate: 1.3,
-      rollAssist: 150,
+      rollAssist: 60,
     },
   },
   military: {

@@ -11,7 +11,7 @@ beforeAll(async () => {
  * A free box in empty space, heading -Z, its up tilted `roll` radians toward +X; moving at `speed`
  * (m/s) and turning at `yaw` (rad/s): a left turn for yaw > 0, its center toward -X.
  */
-const body = (roll: number, speed = 0, yaw = 0) => {
+const body = (roll: number, speed = 0, yaw = 0, stiffness = 150) => {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setRotation({ x: 0, y: 0, z: Math.sin(-roll / 2), w: Math.cos(-roll / 2) }))
   world.createCollider(RAPIER.ColliderDesc.cuboid(1, 1, 3), b)
@@ -22,7 +22,7 @@ const body = (roll: number, speed = 0, yaw = 0) => {
   const run = (): number => {
     for (let i = 0; i < 120; i++) {
       drive()
-      assistRoll(b, 150, 1 / 60)
+      assistRoll(b, stiffness, 1 / 60)
       // Keep only what the assist did to the roll.
       b.setAngvel({ x: b.angvel().x, y: 0, z: b.angvel().z }, true)
       b.setLinvel({ x: 0, y: 0, z: 0 }, true)
@@ -36,7 +36,11 @@ const body = (roll: number, speed = 0, yaw = 0) => {
 describe('roll assist', () => {
   it('pulls a body leaning out of a hard turn back toward upright', () => {
     const b = body(0.4, 15, 0.3)
-    expect(b.run()).toBeLessThan(b.start / 2)
+    expect(b.run()).toBeLessThan(b.start * 0.75)
+  })
+
+  it('pushes no harder than a share of the turn, however stiff', () => {
+    expect(body(0.4, 15, 0.3, 1e5).run()).toBeCloseTo(body(0.4, 15, 0.3, 1e7).run(), 3)
   })
 
   it('leaves a body alone when it is not turning: a curb, a side slope', () => {

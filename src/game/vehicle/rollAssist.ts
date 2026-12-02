@@ -11,6 +11,13 @@ const ROLL_DAMPING = 12
  */
 const CORNERING_FROM = 1
 const CORNERING_TO = 3
+/**
+ * Most it pushes: this share of the turn's overturning moment, taken about a lever of `LEVER` meters
+ * (the height a loaded semitrailer's weight sits above its roll axis). The rest still leans the body:
+ * a turn taken far too fast still tips it over.
+ */
+const SHARE = 0.8
+const LEVER = 1
 
 const UP = { x: 0, y: 1, z: 0 }
 const FORWARD = { x: 0, y: 0, z: -1 }
@@ -18,7 +25,7 @@ const FORWARD = { x: 0, y: 0, z: -1 }
 /**
  * Arcade roll assist against cornering: while the body turns hard and leans out of the turn past
  * `FREE_ROLL`, a torque about its forward axis pulls it back upright (`stiffness`, 1/s², per radian
- * beyond it) and damps its roll rate. Neither the steering nor the speed is touched: a loaded
+ * beyond it) and damps its roll rate, never more than a share of what the turn tips it with (`SHARE`). Neither the steering nor the speed is touched: a loaded
  * semitrailer train leans and slides in a turn taken too fast, it does not tip over. Nothing holds a
  * vehicle that tips without turning, off a curb or on a side slope too steep. Call once per physics step.
  */
@@ -44,6 +51,8 @@ export const assistRoll = (body: RigidBody, stiffness: number, dt: number): void
   if (excess <= 0) return
   const rate = dot(body.angvel(), forward)
   const inertia = body.principalInertia().z
-  const torque = share * inertia * (stiffness * excess * Math.sign(roll) - ROLL_DAMPING * rate) * dt
+  const wanted = share * inertia * (stiffness * excess * Math.sign(roll) - ROLL_DAMPING * rate)
+  const cap = SHARE * body.mass() * cornering * LEVER
+  const torque = Math.max(-cap, Math.min(cap, wanted)) * dt
   body.applyTorqueImpulse({ x: forward.x * torque, y: forward.y * torque, z: forward.z * torque }, true)
 }
