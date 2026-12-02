@@ -12,7 +12,7 @@ import { ghost, metal } from '@/scene/vehicle/materials'
  * bar carrying the tail lamps, on posts up to the floor.
  */
 const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[] => {
-  if (spec.look !== 'boxVan' && spec.look !== 'tanker') return []
+  if (spec.look !== 'boxVan' && spec.look !== 'curtain' && spec.look !== 'tanker') return []
   const first = spec.axles[0]!.z
   const last = spec.axles[spec.axles.length - 1]!.z
   const r = spec.wheelRadius
@@ -60,6 +60,7 @@ export const TrailerParts = ({
       tire: metal('#1d1f22', 0.9),
       tarp: ghost('#4f7a4a'),
       walls: ghost('#e6e6e6'),
+      curtain: ghost('#c3c9d0'),
       tank: ghost('#c0c6cc'),
     }),
     [],
@@ -105,7 +106,8 @@ export const TrailerParts = ({
     const h = body.halfExtents
     const b = body.center
     if (spec.look === 'tarp') out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 1.4, h.z * 2 - 0.04), material: materials.tarp, position: [b.x, b.y + h.y * 0.3, b.z] })
-    else if (spec.look === 'boxVan') out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 2 - 0.04, h.z * 2 - 0.04), material: materials.walls, position: [b.x, b.y, b.z] })
+    else if (spec.look === 'boxVan' || spec.look === 'curtain')
+      out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 2 - 0.04, h.z * 2 - 0.04), material: spec.look === 'curtain' ? materials.curtain : materials.walls, position: [b.x, b.y, b.z] })
     else if (spec.look === 'tanker')
       out.push({ geometry: new CylinderGeometry(h.x - 0.05, h.x - 0.05, h.z * 2 - 0.1, 24).rotateX(Math.PI / 2), material: materials.tank, position: [b.x, b.y, b.z] })
 

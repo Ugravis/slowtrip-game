@@ -2,10 +2,10 @@ import type { Vec3 } from '@/game/core/math'
 import type { BodyVolume, IndependentSpec, VehicleTuning } from '@/game/vehicle'
 import type { CouplerSpec } from './hitch'
 
-export type TrailerId = 'compact' | 'utility' | 'lowSemi' | 'highSemi'
+export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi'
 
 /** How the trailer is drawn on top of its body volumes. */
-export type TrailerLook = 'openBed' | 'tarp' | 'boxVan' | 'tanker'
+export type TrailerLook = 'openBed' | 'tarp' | 'curtain' | 'boxVan' | 'tanker'
 
 /**
  * A trailer is an engineless vehicle: the independent-suspension simulation with no driven nor
@@ -176,6 +176,52 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       brake: 50,
       handbrake: 120,
       coastBrake: 0.5,
+    },
+  },
+  // 7.6 m curtain-sider drawbar trailer, tandem axles under the middle of the box, behind a rigid truck's hook. Its
+  // 2.3 m drawbar runs under the truck's box (the eye ends 1.25 m ahead of the truck's tail). Level at rest: the floor
+  // rides about 1.1 m up, like the truck's, the eye about 0.7 m.
+  drawbar: {
+    spec: trailer({
+      name: 'Drawbar trailer',
+      look: 'curtain',
+      // On the rear bumper, under the floor.
+      tailLamps: { x: 1.1, y: -0.12 },
+      coupler: { kind: 'hook', mount: { x: 0, y: -0.4, z: -6.1 }, drawbarRange: 0.3 },
+      mass: 5200,
+      // Empty: the frame and floor, low down, a little ahead of the axles: some weight on the hook.
+      centerOfMass: { x: 0, y: 0.5, z: 0 },
+      body: [
+        // Box, floor to roof at 4 m.
+        { halfExtents: { x: 1.28, y: 1.425, z: 3.8 }, center: { x: 0, y: 1.475, z: 0 } },
+        // Drawbar, box nose to eye.
+        { halfExtents: { x: 0.08, y: 0.06, z: 1.15 }, center: { x: 0, y: -0.39, z: -4.95 } },
+      ],
+      // Jockey wheel under the drawbar, cranked down to the ground.
+      stands: [{ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x: 0, y: -1.07, z: -5.4 } }],
+      cargo: { center: { x: 0, y: 1.475, z: 0 }, halfExtents: { x: 1.22, y: 1.38, z: 3.75 }, maxMass: 12000, maxVolume: 50 },
+      // Tandem a little behind the middle of the box.
+      axles: [axle(-0.375), axle(0.975)],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      mountHeight: -0.27,
+      springSpacing: 0.65,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 45,
+      compression: 2.7,
+      relaxation: 3.7,
+      restLength: 0.4,
+      maxTravel: 0.15,
+      antiRoll: 30,
+      // Near the floor: a tall box behind a cornering truck.
+      rollCenter: 1.6,
+      rollAssist: 60,
+      brake: 520,
+      handbrake: 1200,
+      coastBrake: 2,
     },
   },
   // 12 m box-van semitrailer, kingpin about 1.1 m up: low fifth wheels. Its nose reaches 1.95 m past the

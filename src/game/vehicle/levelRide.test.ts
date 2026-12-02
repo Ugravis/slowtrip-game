@@ -32,10 +32,11 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   truck: (w) => createTruck(w),
   tractor: (w) => createSolid(w, 1.4, undefined, 'tractor'),
   heavyTractor: (w) => createSolid(w, 1.4, undefined, 'heavyTractor'),
+  rigidTruck: (w) => createSolid(w, 1.4, undefined, 'rigidTruck'),
   military: (w) => createMilitary(w),
 }
 
-const TRACTORS: VehicleId[] = ['tractor', 'heavyTractor']
+const TRACTORS: VehicleId[] = ['tractor', 'heavyTractor', 'rigidTruck']
 
 describe('level ride', () => {
   for (const id of Object.keys(MAKERS) as VehicleId[])

@@ -11,7 +11,7 @@ const ZONE_MARGIN = 1.5
 const TRAILER_GAP = 14
 
 /** The vehicle each trailer parks behind: one whose hitch takes it. */
-const TRAILER_BEHIND: Record<TrailerId, VehicleId> = { compact: 'sedan', utility: 'van4x4', lowSemi: 'tractor', highSemi: 'heavyTractor' }
+const TRAILER_BEHIND: Record<TrailerId, VehicleId> = { compact: 'sedan', utility: 'van4x4', drawbar: 'rigidTruck', lowSemi: 'tractor', highSemi: 'heavyTractor' }
 
 /** Offset from the map spawn point, on the ground plane. */
 export interface PlanarOffset {
