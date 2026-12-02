@@ -1,7 +1,7 @@
 import { useMemo, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { VEHICLES, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
+import { VEHICLES, VEHICLE_IDS, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
@@ -33,14 +33,10 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Pro
   const show = (id: VehicleId) => only === null || only === id
   return (
     <>
-      {show('gt3') && <IndependentVehicleBody key="gt3" id="gt3" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.gt3} />}
-      {show('sedan') && <IndependentVehicleBody key="sedan" id="sedan" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.sedan} />}
-      {show('independent') && (
-        <IndependentVehicleBody key="independent" id="independent" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.independent} />
-      )}
-      {show('solidAxle') && <SolidAxleVehicleBody key="solidAxle" id="solidAxle" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />}
-      {show('truck') && <SolidAxleVehicleBody key="truck" id="truck" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.truck} />}
-      {show('military') && <SolidAxleVehicleBody key="military" id="military" spawn={at} groundAt={groundAt} chassisRef={chassisRefs.military} />}
+      {VEHICLE_IDS.filter(show).map((id) => {
+        const Body = VEHICLES[id].spec.kind === 'independent' ? IndependentVehicleBody : SolidAxleVehicleBody
+        return <Body key={id} id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
+      })}
       <HeadlightBeams chassisRefs={chassisRefs} />
     </>
   )

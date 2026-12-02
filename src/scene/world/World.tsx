@@ -1,7 +1,7 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { createRef, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { FLEET_SPAWN } from '@/game/vehicle'
+import { FLEET_SPAWN, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
 import { sampleHeight } from '@/game/world/terrain'
 import { LAB_START, buildLab } from '@/game/world/lab'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
@@ -34,14 +34,8 @@ interface ActorsProps {
 /** Everything that lives on any map: vehicles, walker, input and cameras. */
 const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
-  const gt3Ref = useRef<Group>(null)
-  const sedanRef = useRef<Group>(null)
-  const independentRef = useRef<Group>(null)
-  const solidAxleRef = useRef<Group>(null)
-  const truckRef = useRef<Group>(null)
-  const militaryRef = useRef<Group>(null)
   const chassisRefs = useMemo(
-    () => ({ gt3: gt3Ref, sedan: sedanRef, independent: independentRef, solidAxle: solidAxleRef, truck: truckRef, military: militaryRef }),
+    () => Object.fromEntries(VEHICLE_IDS.map((id) => [id, createRef<Group>()])) as Record<VehicleId, RefObject<Group | null>>,
     [],
   )
 

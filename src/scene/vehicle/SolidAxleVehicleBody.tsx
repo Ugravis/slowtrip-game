@@ -9,7 +9,7 @@ import {
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
+import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
@@ -29,7 +29,7 @@ const CHASSIS_GROUPS = interactionGroups([1])
 const AXLE_GROUPS = interactionGroups([AXLE_GROUP], [0, AXLE_GROUP])
 
 interface Props {
-  id: 'solidAxle' | 'truck' | 'military'
+  id: VehicleId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   chassisRef: RefObject<Group | null>

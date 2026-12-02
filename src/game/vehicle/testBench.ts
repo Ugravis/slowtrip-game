@@ -145,7 +145,7 @@ export const createIndependent = (
   world: World,
   y = 1.2,
   tuning?: VehicleTuning,
-  id: 'independent' | 'sedan' | 'gt3' = 'independent',
+  id: VehicleId = 'independent',
 ): IndependentVehicle => {
   const { spec } = VEHICLES[id]
   if (spec.kind !== 'independent') throw new Error('spec')
@@ -157,7 +157,7 @@ export const createSolid = (
   world: World,
   y = 1.2,
   tuning?: VehicleTuning,
-  id: 'solidAxle' | 'truck' | 'military' = 'solidAxle',
+  id: VehicleId = 'solidAxle',
 ): SolidAxleVehicle => {
   const spec = VEHICLES[id].spec as SolidAxleSpec
   const t = tuning ?? VEHICLES[id].tuning

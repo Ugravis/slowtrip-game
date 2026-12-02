@@ -2,7 +2,7 @@ import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@rea
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleSim } from '@/game/vehicle'
+import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
@@ -16,7 +16,7 @@ import { WinchView } from './WinchView'
 import { IndependentRig } from './IndependentRig'
 
 interface Props {
-  id: 'independent' | 'sedan' | 'gt3'
+  id: VehicleId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   /** Visual root following the interpolated chassis transform; read by the chase camera. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FLEET_SPAWN, buildSpawnLayout, footprint } from './spawnLayout'
-import { VEHICLES, VEHICLE_IDS } from './vehicleConfig'
+import { VEHICLES, VEHICLE_IDS, totalMass } from './vehicleConfig'
 
 describe('spawn layout', () => {
   it('parks every vehicle side by side, each inside its own slot', () => {
@@ -16,9 +16,9 @@ describe('spawn layout', () => {
     })
   })
 
-  it('parks the race car leftmost, then the sedan, then the rest', () => {
-    const ids = [...FLEET_SPAWN.slots].sort((a, b) => a.center.x - b.center.x).map((s) => s.id)
-    expect(ids.slice(0, 2)).toEqual(['gt3', 'sedan'])
+  it('parks the fleet from the lightest, leftmost, to the heaviest', () => {
+    const masses = [...FLEET_SPAWN.slots].sort((a, b) => a.center.x - b.center.x).map((s) => totalMass(VEHICLES[s.id].spec))
+    for (let i = 1; i < masses.length; i++) expect(masses[i]).toBeGreaterThanOrEqual(masses[i - 1]!)
   })
 
   it('sizes the slots on the largest vehicle and the zone on the fleet', () => {

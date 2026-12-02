@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, totalMass, type DriveInput, type VehicleSim } from '@/game/vehicle'
+import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, totalMass, type DriveInput, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { DT, IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck } from '@/game/vehicle/testBench'
 import { towAnchor } from './anchors'
 import { createTowDriver, driveTowed, type TowPull } from './towDriver'
@@ -11,14 +11,14 @@ beforeAll(async () => {
   await RAPIER.init()
 })
 
-type Id = 'gt3' | 'independent' | 'sedan' | 'solidAxle' | 'truck' | 'military'
+type Id = VehicleId
 const create = (world: RAPIER.World, id: Id): VehicleSim =>
   id === 'military'
     ? createMilitary(world)
     : id === 'truck'
       ? createTruck(world)
-      : id === 'solidAxle'
-        ? createSolid(world)
+      : VEHICLES[id].spec.kind === 'solidAxle'
+        ? createSolid(world, 1.4, undefined, id)
         : createIndependent(world, 1.2, undefined, id)
 
 /**
@@ -243,12 +243,13 @@ describe('the tow driver of a vehicle nobody drives', () => {
 
 describe('tow points', () => {
   for (const id of VEHICLE_IDS)
-    it(`${id}: front (centered), rear and both sides, each just outside its face of the body`, () => {
+    it(`${id}: front and rear (centered) and both sides, each just outside its face of the body`, () => {
       const { spec } = VEHICLES[id]
       const { min, max } = bodyBounds(spec)
       const at = (label: string) => spec.towPoints.find((t) => t.label === label)!.mount
       expect(spec.towPoints.map((t) => t.label).sort()).toEqual(['front', 'left', 'rear', 'right'])
       expect(at('front').x).toBe(0)
+      expect(at('rear').x).toBe(0)
       const near = (v: number, face: number) => expect(Math.abs(v - face)).toBeLessThan(0.1)
       near(at('front').z, min.z)
       near(at('rear').z, max.z)
@@ -257,7 +258,16 @@ describe('tow points', () => {
     })
 
   // Settled on flat ground: tow eyes low in road cars' bumpers and sills, recovery points on the off-roaders' frames.
-  const HEIGHT = { gt3: [0.15, 0.4], sedan: [0.2, 0.45], independent: [0.6, 0.8], solidAxle: [0.55, 0.75], truck: [0.7, 0.9], military: [0.85, 1.1] }
+  const HEIGHT: Record<VehicleId, [number, number]> = {
+    gt3: [0.15, 0.4],
+    sedan: [0.2, 0.45],
+    independent: [0.6, 0.8],
+    solidAxle: [0.55, 0.75],
+    van: [0.35, 0.6],
+    van4x4: [0.5, 0.8],
+    truck: [0.7, 0.9],
+    military: [0.85, 1.1],
+  }
   for (const id of VEHICLE_IDS)
     it(`${id}: tow points ${HEIGHT[id][0]}-${HEIGHT[id][1]} m above the ground`, () => {
       const world = createFlatWorld()
