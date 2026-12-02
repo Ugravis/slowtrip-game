@@ -199,6 +199,11 @@ export interface VehicleTuning {
   steerFadeSpeed: number
   /** Steering speed, in radians per second. */
   steerRate: number
+  /**
+   * Roll stability control, in m/s²: at speed, full lock is cut back so the turn never asks more lateral
+   * acceleration. Road tractors: a loaded semitrailer tips over well before its tires slide. Absent: none.
+   */
+  maxLateral?: number
 }
 
 export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'tractor' | 'heavyTractor' | 'military'
@@ -745,7 +750,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       driveline: { allWheelDrive: false, diffLock: true },
       mass: 6200,
       damageCapacity: 1500,
-      gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 600, peakRpm: 1500, maxRpm: 2100, lowRange: false, converterRatio: 1.9 },
+      // About 330 kW: a loaded 40 t train holds about 55 km/h up a 5 % grade. A close-ratio box: the converter
+      // multiplies the torque at launch.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1500, maxRpm: 2100, lowRange: false, converterRatio: 1.9 },
       // Engine under the cab: nose-heavy without a trailer (about 60 % on the front axle).
       centerOfMass: { x: 0, y: 0.35, z: -0.3 },
       body: [
@@ -793,9 +800,12 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       restLength: 0.45,
       maxTravel: 0.22,
       antiRoll: 25,
-      rollCenter: 0.55,
-      // Per wheel, 36 kN in all: built to pull a loaded semitrailer, about 37 t.
-      engineForce: 9000,
+      // Up near the fifth wheel: the semitrailer's side push comes in there.
+      rollCenter: 1,
+      // Per wheel, 48 kN in all in 1st, 18.5 kN in top gear: built to pull a loaded semitrailer, about 40 t.
+      engineForce: 12000,
+      // Roll stability control (about 0.25 g): with a loaded semitrailer, full lock at speed would tip it over.
+      maxLateral: 2.5,
       maxSpeed: 25,
       reverseSpeed: 6.9,
       steerFadeSpeed: 18,
@@ -824,7 +834,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       driveline: { allWheelDrive: false, diffLock: true },
       mass: 7600,
       damageCapacity: 1800,
-      gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
+      // About 370 kW, the same close-ratio box, and a low range for the loaded climbs.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.35, z: -0.2 },
       body: [
         { halfExtents: { x: 0.5, y: 0.13, z: 3.35 }, center: { x: 0, y: -0.05, z: 0 } },
@@ -869,9 +880,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       restLength: 0.55,
       maxTravel: 0.25,
       antiRoll: 25,
-      rollCenter: 0.55,
-      // Per wheel, 40 kN in all.
-      engineForce: 6700,
+      // Up near the fifth wheel: the semitrailer's side push comes in there.
+      rollCenter: 1,
+      // Per wheel, 55 kN in all in 1st, 21 kN in top gear.
+      engineForce: 9200,
+      maxLateral: 2.5,
       maxSpeed: 25,
       reverseSpeed: 6.9,
       lowRangeRatio: 1.8,

@@ -133,6 +133,15 @@ describe('trailer specs', () => {
   })
 })
 
+/** Flat ground a few kilometers across, tilted nose-down toward -Z by `slope` (rad): room for highway runs. */
+const bigWorld = (slope: number): World => {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = DT
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setRotation({ x: Math.sin(slope / 2), y: 0, z: 0, w: Math.cos(slope / 2) }))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 0.5, 3000).setTranslation(0, -0.5, 0), ground)
+  return world
+}
+
 const create = (world: World, id: VehicleId): VehicleSim =>
   VEHICLES[id].spec.kind === 'independent' ? createIndependent(world, 1.6, undefined, id) : createSolid(world, 1.8, undefined, id)
 
@@ -328,6 +337,31 @@ describe('towing', () => {
     // Loaded, it leans more than empty, and stays up.
     expect(drive(world, v, t, vehicle, 6, 0.5, 0.5)).toBeLessThan(0.3)
     expect(separation(v, t, hitch)).toBeLessThan(0.02)
+  })
+
+  it.each([['tractor'], ['heavyTractor']] as [VehicleId][])('%s keeps a loaded semitrailer upright at full lock, up to 90 km/h', (vehicle) => {
+    for (const kmh of [50, 90]) {
+      const world = createFlatWorld()
+      const { v, t } = coupled(world, vehicle, 'lowSemi', 24000)
+      for (const b of [...v.bodies, t.chassis]) b.setLinvel({ x: 0, y: 0, z: -kmh / 3.6 }, true)
+      // Steady full lock, then a slalom: roll stability control holds it near 0.25 g.
+      expect(drive(world, v, t, vehicle, 4, 0.4, 1)).toBeLessThan(0.15)
+      let roll = 0
+      for (let i = 0; i < 4; i++) roll = Math.max(roll, drive(world, v, t, vehicle, 1.5, 0.5, i % 2 ? 1 : -1))
+      expect(roll, `${kmh} km/h`).toBeLessThan(0.15)
+    }
+  })
+
+  it.each([['tractor'], ['heavyTractor']] as [VehicleId][])('%s reaches highway speed with a loaded semitrailer, and climbs', (vehicle) => {
+    const flat = bigWorld(0)
+    const a = coupled(flat, vehicle, 'lowSemi', 24000)
+    drive(flat, a.v, a.t, vehicle, 60, 1, 0)
+    expect(a.v.forwardSpeed() * 3.6).toBeGreaterThan(80)
+    const hill = bigWorld(Math.atan(0.05))
+    const b = coupled(hill, vehicle, 'lowSemi', 24000)
+    drive(hill, b.v, b.t, vehicle, 60, 1, 0)
+    // A 5 % grade: about 40 t on about 330 to 370 kW.
+    expect(b.v.forwardSpeed() * 3.6).toBeGreaterThan(30)
   })
 
   it.each([['tractor'], ['heavyTractor']] as [VehicleId][])('%s keeps its ride height under a loaded semitrailer', (vehicle) => {

@@ -78,6 +78,8 @@ export class IndependentVehicle implements VehicleSim {
   bumpSpeed = 0
   knockSpeed = 0
   payloadMass = 0
+  /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
+  private rollMass: number
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
@@ -90,6 +92,7 @@ export class IndependentVehicle implements VehicleSim {
     tuning: VehicleTuning,
   ) {
     this.bodies = [chassis]
+    this.rollMass = spec.mass
     this.springScale = factorySpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Otherwise only applied at the next world step.
@@ -118,6 +121,8 @@ export class IndependentVehicle implements VehicleSim {
     applyChassisMass(this.chassis, props)
     // The springs carry the trailer's share at the hitch too; the body's mass does not change (the joint pushes).
     const sprung = withPointLoad(props, hitch.load, hitch.point)
+    // Bars rated like the springs: a loaded body (a semitrailer, a tractor under one) rolls no more than empty.
+    this.rollMass = sprung.mass
     levelSprings(this.spec, sprung, hitch.load > 0 ? Math.max(leveling, hitch.leveling) : leveling, this.springScale)
     this.drivetrain.setMass(totalMass(this.spec) + mass + hitch.towed)
   }
@@ -132,7 +137,7 @@ export class IndependentVehicle implements VehicleSim {
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
-    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction, this.spec.wheelBase, dot(chassis.angvel(), rotate(chassis.rotation(), UP)))
     this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt, rotateForward(chassis.rotation()).y)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
@@ -207,7 +212,7 @@ export class IndependentVehicle implements VehicleSim {
       const other = wheelStates[i ^ 1]!.suspensionLength
       // Anti-roll bar: shifts load toward the compressed side of the axle.
       const bar = (tuning.antiRoll * Math.atan2(other - length, spec.track)) / spec.track
-      const springLoad = Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) * this.springScale[w.axle]! + bar) * spec.mass
+      const springLoad = Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) * this.springScale[w.axle]! * spec.mass + bar * this.rollMass)
 
       // The ground pushes along its normal; the arms carry what the spring does not. On a plane that
       // is the plane's normal: the chassis axis, tilted by any pitch, would push the body sideways.

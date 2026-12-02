@@ -90,6 +90,8 @@ export class SolidAxleVehicle implements VehicleSim {
   bumpSpeed = 0
   knockSpeed = 0
   payloadMass = 0
+  /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
+  private rollMass: number
   private tuning: VehicleTuning
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
@@ -105,6 +107,7 @@ export class SolidAxleVehicle implements VehicleSim {
   ) {
     this.tuning = tuning
     this.bodies = [chassis, ...axles]
+    this.rollMass = spec.mass
     this.springScale = factorySpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Rapier applies additional mass at the next world step: the first spring impulses would hit
@@ -145,6 +148,8 @@ export class SolidAxleVehicle implements VehicleSim {
     applyChassisMass(this.chassis, props)
     // The springs carry the trailer's share at the hitch too; the body's mass does not change (the joint pushes).
     const sprung = withPointLoad(props, hitch.load, hitch.point)
+    // Bars rated like the springs: a loaded body (a semitrailer, a tractor under one) rolls no more than empty.
+    this.rollMass = sprung.mass
     levelSprings(this.spec, sprung, hitch.load > 0 ? Math.max(leveling, hitch.leveling) : leveling, this.springScale)
     this.drivetrain.setMass(totalMass(this.spec) + mass + hitch.towed)
   }
@@ -160,7 +165,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
-    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction, this.spec.wheelBase, dot(chassis.angvel(), rotate(chassis.rotation(), UP)))
     this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt, rotateForward(chassis.rotation()).y)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
@@ -170,7 +175,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const cp = chassis.translation()
     const cq = chassis.rotation()
     const up = rotate(cq, UP)
-    this.applyAntiRoll(cq, tuning.antiRoll * spec.mass * dt)
+    this.applyAntiRoll(cq, tuning.antiRoll * this.rollMass * dt)
 
     // Coil-overs: equal and opposite impulses on chassis and axle, along the chassis up axis. Every
     // rate is read before any impulse lands: applied as they come, each spring would see the body

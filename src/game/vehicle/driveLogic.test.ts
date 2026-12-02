@@ -51,4 +51,22 @@ describe('steerToward', () => {
     for (let i = 0; i < 120; i++) b = steerToward(1, T.steerFadeSpeed, b, T, DT)
     expect(b).toBeCloseTo(T.maxSteer * T.highSpeedSteer)
   })
+
+  it('with roll stability control, never asks more than its lateral acceleration', () => {
+    const rsc = { ...T, maxLateral: 2.5 }
+    const settle = (speed: number, yawRate = 0): number => {
+      let a = 0
+      for (let i = 0; i < 240; i++) a = steerToward(1, speed, a, rsc, DT, 3.7, yawRate)
+      return a
+    }
+    // Standing, the plain lock; at 90 km/h, v² · tan δ / L = 2.5 m/s².
+    expect(settle(0)).toBeCloseTo(rsc.maxSteer)
+    expect((25 * 25 * Math.tan(settle(25))) / 3.7).toBeCloseTo(2.5)
+    // Already turning twice as hard: half that lock.
+    expect(settle(25, 0.2)).toBeCloseTo(settle(25) / 2)
+    // Without a wheel base, nothing changes.
+    let c = 0
+    for (let i = 0; i < 240; i++) c = steerToward(1, 25, c, rsc, DT)
+    expect(c).toBeCloseTo(rsc.maxSteer * rsc.highSpeedSteer)
+  })
 })

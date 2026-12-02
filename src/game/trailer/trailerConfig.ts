@@ -213,7 +213,7 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       maxTravel: 0.15,
       antiRoll: 30,
       // Near the floor: the fifth wheel hands the trailer's roll to the tractor, which would tip over with it.
-      rollCenter: 1.3,
+      rollCenter: 1.6,
       brake: 900,
       handbrake: 2000,
       coastBrake: 3,
@@ -254,7 +254,8 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       restLength: 0.4,
       maxTravel: 0.15,
       antiRoll: 30,
-      rollCenter: 1.5,
+      // Higher still: the full tank's weight sits high.
+      rollCenter: 1.9,
       // Rated for the full tank.
       brake: 1100,
       handbrake: 2400,

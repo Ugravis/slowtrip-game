@@ -49,8 +49,10 @@ export const computeDrive = (
   dt: number,
   wheelCount = 4,
   traction = 1,
+  wheelBase = 0,
+  yawRate = 0,
 ): DriveCommand => {
-  const steer = steerToward(input.steer, forwardSpeed, currentSteer, tuning, dt)
+  const steer = steerToward(input.steer, forwardSpeed, currentSteer, tuning, dt, wheelBase, yawRate)
   if (input.handbrake) return { engineForce: 0, brake: tuning.handbrake, steer }
 
   const t = Math.abs(input.throttle) < INPUT_DEADZONE ? 0 : input.throttle
@@ -65,16 +67,31 @@ export const computeDrive = (
   return { engineForce: tuning.engineForce * wheelCount * traction * t, brake: 0, steer }
 }
 
-/** Speed-sensitive steering, rate-limited so the wheels never snap. */
+/**
+ * Speed-sensitive steering, rate-limited so the wheels never snap. With a roll stability limit
+ * (`tuning.maxLateral`) and the `wheelBase`, full lock never asks more than that lateral acceleration;
+ * and when the vehicle turns harder than that anyway (`yawRate`, rad/s: a heavy trailer pushing its
+ * tail out), the lock is cut back in proportion.
+ */
 export const steerToward = (
   steerInput: number,
   forwardSpeed: number,
   current: number,
   tuning: VehicleTuning,
   dt: number,
+  wheelBase = 0,
+  yawRate = 0,
 ): number => {
   const speedFactor = clamp(Math.abs(forwardSpeed) / tuning.steerFadeSpeed, 0, 1)
-  const target = clamp(steerInput, -1, 1) * tuning.maxSteer * lerp(1, tuning.highSpeedSteer, speedFactor)
+  let limit = tuning.maxSteer * lerp(1, tuning.highSpeedSteer, speedFactor)
+  const v2 = forwardSpeed * forwardSpeed
+  // Turning at speed v on angle δ: lateral acceleration v² · tan δ / wheel base.
+  if (tuning.maxLateral && wheelBase > 0 && v2 > 0) {
+    limit = Math.min(limit, Math.atan((wheelBase * tuning.maxLateral) / v2))
+    const lateral = Math.abs(yawRate * forwardSpeed)
+    if (lateral > tuning.maxLateral) limit *= tuning.maxLateral / lateral
+  }
+  const target = clamp(steerInput, -1, 1) * limit
   const maxStep = tuning.steerRate * dt
   return current + clamp(target - current, -maxStep, maxStep)
 }
