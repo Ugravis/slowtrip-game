@@ -214,6 +214,8 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       antiRoll: 30,
       // Near the floor: the fifth wheel hands the trailer's roll to the tractor, which would tip over with it.
       rollCenter: 1.6,
+      // See the tractors' `rollAssist`.
+      rollAssist: 150,
       brake: 900,
       handbrake: 2000,
       coastBrake: 3,
@@ -256,6 +258,7 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       antiRoll: 30,
       // Higher still: the full tank's weight sits high.
       rollCenter: 1.9,
+      rollAssist: 150,
       // Rated for the full tank.
       brake: 1100,
       handbrake: 2400,

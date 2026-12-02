@@ -200,10 +200,10 @@ export interface VehicleTuning {
   /** Steering speed, in radians per second. */
   steerRate: number
   /**
-   * Roll stability control, in m/s²: at speed, full lock is cut back so the turn never asks more lateral
-   * acceleration. Road tractors: a loaded semitrailer tips over well before its tires slide. Absent: none.
+   * Arcade roll assist past a few degrees of roll, in 1/s² per radian (see `assistRoll`): road tractors
+   * and their semitrailers, which a loaded turn would otherwise tip over. Absent: none.
    */
-  maxLateral?: number
+  rollAssist?: number
 }
 
 export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'tractor' | 'heavyTractor' | 'military'
@@ -804,8 +804,6 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollCenter: 1,
       // Per wheel, 48 kN in all in 1st, 18.5 kN in top gear: built to pull a loaded semitrailer, about 40 t.
       engineForce: 12000,
-      // Roll stability control (about 0.25 g): with a loaded semitrailer, full lock at speed would tip it over.
-      maxLateral: 2.5,
       maxSpeed: 25,
       reverseSpeed: 6.9,
       steerFadeSpeed: 18,
@@ -814,6 +812,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       coastBrake: 15,
       maxSteer: 0.6,
       steerRate: 1.4,
+      // A loaded semitrailer tips the train over in a turn taken too fast: the assist keeps it on its wheels.
+      rollAssist: 150,
     },
   },
   heavyTractor: {
@@ -884,7 +884,6 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollCenter: 1,
       // Per wheel, 55 kN in all in 1st, 21 kN in top gear.
       engineForce: 9200,
-      maxLateral: 2.5,
       maxSpeed: 25,
       reverseSpeed: 6.9,
       lowRangeRatio: 1.8,
@@ -894,6 +893,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       coastBrake: 15,
       maxSteer: 0.55,
       steerRate: 1.3,
+      rollAssist: 150,
     },
   },
   military: {

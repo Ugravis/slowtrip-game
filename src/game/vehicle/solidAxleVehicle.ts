@@ -19,6 +19,7 @@ import {
   type WheelSpec,
 } from './vehicleConfig'
 import { ImpactAbsorber } from './impactAbsorber'
+import { assistRoll } from './rollAssist'
 import { applyChassisMass, chassisMass, levelSprings, NO_HITCH_LOAD, withPointLoad, type HitchLoad } from './payload'
 import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 
@@ -165,7 +166,7 @@ export class SolidAxleVehicle implements VehicleSim {
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
     this.drivetrain.update(drive, input.throttle, speed, tuning, dt, input.engineOn !== false)
-    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction, this.spec.wheelBase, dot(chassis.angvel(), rotate(chassis.rotation(), UP)))
+    const cmd = computeDrive(input, speed, this.steer, tuning, dt, wheels.length, this.drivetrain.gearbox.traction)
     this.drivetrain.split(cmd.engineForce, wheelStates, tuning, dt, rotateForward(chassis.rotation()).y)
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
@@ -303,6 +304,7 @@ export class SolidAxleVehicle implements VehicleSim {
     }
 
     this.axles.forEach((a, i) => (this.articulation[i] = -relativeRoll(cq, a.rotation())))
+    if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt)
     for (const impacts of this.impacts) impacts.capture(this.world, dt)
   }
 

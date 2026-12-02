@@ -101,7 +101,7 @@ const schema = (id: VehicleId) => {
 }
 
 /** Live suspension, tire and drivetrain tuning of the active vehicle; rebuilt on Tab. */
-/** Tuning values always set (the optional ones, like roll stability control, have no slider). */
+/** Tuning values always set (the optional ones, like the roll assist, have no slider). */
 type TunedKey = { [K in keyof VehicleTuning]-?: VehicleTuning[K] extends number ? K : never }[keyof VehicleTuning]
 
 export const useVehicleControls = (): void => {
