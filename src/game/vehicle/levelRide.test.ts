@@ -46,3 +46,16 @@ describe('level ride', () => {
       expect(Math.abs(attitudeOf(q).roll) * (180 / Math.PI), id).toBeLessThan(0.05)
     })
 })
+
+describe('fast turns', () => {
+  for (const id of Object.keys(MAKERS) as VehicleId[])
+    it(`${id} stays on its wheels at full lock from 16 m/s`, () => {
+      const world = createFlatWorld()
+      const sim = MAKERS[id](world)
+      run(world, sim, VEHICLES[id].tuning, 2, { ...IDLE, handbrake: true })
+      // Launched north (-Z), axles too.
+      for (const b of sim.bodies) b.setLinvel({ x: 0, y: 0, z: -16 }, true)
+      run(world, sim, VEHICLES[id].tuning, 3, { throttle: 0.6, steer: 1, handbrake: false })
+      expect(Math.abs(attitudeOf(sim.chassis.rotation()).roll) * (180 / Math.PI), id).toBeLessThan(20)
+    })
+})

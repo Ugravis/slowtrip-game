@@ -546,9 +546,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       restLength: 0.5,
       // Enough travel not to bottom out over bumps at speed.
       maxTravel: 0.26,
-      // Tall body: firm bars.
+      // Tall body: firm bars, and a roll center high enough that it leans in fast turns without rolling over.
       antiRoll: 25,
-      rollCenter: 0.2,
+      rollCenter: 0.35,
       frictionSlip: 1.15,
       // 7000 N in all, on the rear wheels.
       engineForce: 1750,
