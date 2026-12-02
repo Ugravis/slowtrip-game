@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '@/game/core/math'
-import { FuelTank, VEHICLES } from '@/game/vehicle'
+import { FuelTank, VEHICLES, VehicleDamage } from '@/game/vehicle'
 import { FuelPumpZone, HOSE_REACH } from './fuelPumpZone'
+import { REPAIR_REACH, RepairZone } from './repairZone'
 import type { Interactor } from './interactableZone'
 import { InteractionSystem } from './interactionSystem'
 
@@ -12,6 +13,7 @@ const sedanAt = (x: number, fuel = new FuelTank(spec.fuel)): Interactor => ({
   spec,
   speed: 0,
   fuel,
+  damage: new VehicleDamage(),
   toWorld: (l: Vec3, out: Vec3) => {
     out.x = l.x + x
     out.y = l.y
@@ -66,6 +68,36 @@ describe('InteractionSystem with a fuel pump', () => {
     const remove = system.add(new FuelPumpZone('p', { x: 0, y: 1, z: -spec.fuel.filler.z }, 100))
     remove()
     system.update(sedanAt(1), false, 0.1)
+    expect(system.offer).toBeNull()
+  })
+})
+
+describe('InteractionSystem with a repair bay', () => {
+  const bay = () => {
+    const system = new InteractionSystem()
+    system.add(new RepairZone('r', { x: 0, y: 0, z: 0 }))
+    return system
+  }
+
+  it('repairs fully on one press, the vehicle at rest in reach', () => {
+    const system = bay()
+    const actor = sedanAt(1)
+    actor.damage.setShare(0.9)
+    system.update(actor, false, 0.1)
+    expect(system.offer).toEqual({ prompt: 'repair', usable: true })
+    system.update(actor, true, 0.1)
+    expect(actor.damage.level).toBe(0)
+    expect(system.offer?.prompt).toBe('noDamage')
+  })
+
+  it('refuses a moving vehicle and one out of reach', () => {
+    const system = bay()
+    const moving = { ...sedanAt(1), speed: 3 }
+    moving.damage.setShare(0.5)
+    system.update(moving, true, 0.1)
+    expect(system.offer).toEqual({ prompt: 'stopToRepair', usable: false })
+    expect(moving.damage.level).toBe(0.5)
+    system.update(sedanAt(REPAIR_REACH + 1), true, 0.1)
     expect(system.offer).toBeNull()
   })
 })

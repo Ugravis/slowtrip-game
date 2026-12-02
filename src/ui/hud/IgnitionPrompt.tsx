@@ -17,13 +17,16 @@ const ENGINE_PATH = 'M7,4V6H10V8H7L5,10V13H3V10H1V18H3V15H5V18H8L10,20H18V16H20V
 /**
  * Driving, center screen while the ignition key is held: an engine with a ring filling around it
  * (see `crankDisplay`), flickering like the engine block does (`crankGlow`); red, with a note, on
- * a dry tank. Polled each frame and
+ * a dry tank or a broken engine, where it stays full, with its note, until the key is let go. Polled each frame and
  * written to the DOM directly: no React render while it fills.
  */
 export const IgnitionPrompt = () => {
   const t = useT()
   const boxRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<SVGCircleElement>(null)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  const tRef = useRef(t)
+  tRef.current = t
 
   useEffect(() => {
     let frame = 0
@@ -33,16 +36,19 @@ export const IgnitionPrompt = () => {
       const box = boxRef.current
       const ring = ringRef.current
       if (!box || !ring) return
-      const { crank, fuelLevel } = vehicleTelemetry
-      const state = crank > 0 ? (fuelLevel <= 0 ? 'dry' : 'cranking') : ''
+      const { crank, crankFailed, fuelLevel, damage } = vehicleTelemetry
+      const state = crank > 0 || crankFailed ? (fuelLevel <= 0 ? 'dry' : damage >= 1 ? 'broken' : 'cranking') : ''
       if (state) {
-        ring.style.strokeDashoffset = String(RING_LENGTH * (1 - crankDisplay(crank)))
+        // The starter keeps grinding while the key is held: the ring stays full once the crank failed.
+        ring.style.strokeDashoffset = crankFailed ? '0' : String(RING_LENGTH * (1 - crankDisplay(crank)))
         ring.style.opacity = String(crankGlow(1, performance.now() / 1000))
       }
       if (state === shown) return
       shown = state
       box.hidden = !state
-      box.classList.toggle('is-dry', state === 'dry')
+      // Either way the engine cannot start: red, with the reason.
+      box.classList.toggle('is-dry', state === 'dry' || state === 'broken')
+      if (noteRef.current && state !== 'cranking' && state) noteRef.current.textContent = tRef.current(state === 'dry' ? 'ignition.dry' : 'ignition.broken')
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
@@ -66,7 +72,9 @@ export const IgnitionPrompt = () => {
         />
         <path className="ignition-prompt__engine" d={ENGINE_PATH} transform={`translate(${ICON_OFFSET} ${ICON_OFFSET}) scale(${ICON_SCALE})`} />
       </svg>
-      <span className="ignition-prompt__dry">{t('ignition.dry')}</span>
+      <span className="ignition-prompt__dry" ref={noteRef}>
+        {t('ignition.dry')}
+      </span>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
 import { useDebugStore } from '@/state/debugStore'
 import { FuelPump } from '../FuelPump'
+import { RepairShop } from '../RepairShop'
 import { LabAnchorCandidates } from './LabAnchorCandidates'
 import { LabBollards } from './LabBollards'
 import { LabCones } from './LabCones'
@@ -82,6 +83,9 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       {showAnchorCandidates && <LabAnchorCandidates candidates={layout.anchorCandidates} />}
       {layout.pumps.map((p) => (
         <FuelPump key={p.id} pump={p} />
+      ))}
+      {layout.repairBays.map((b) => (
+        <RepairShop key={b.id} bay={b} />
       ))}
     </>
   )

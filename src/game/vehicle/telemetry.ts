@@ -62,6 +62,15 @@ export interface VehicleTelemetry {
   fuelCapacity: number
   /** Current fuel draw, in game liters per minute. */
   fuelFlow: number
+  /** The last crank failed to start the engine (dry tank, broken engine), key still held. */
+  crankFailed: boolean
+  /** Damage, 0 (intact) to 1 (engine broken). */
+  damage: number
+  /** Damage capacity of the active vehicle, in points (`damage` is a share of it). */
+  damageCapacity: number
+  /** Hits taken by the active vehicle so far, and what the last one cost, in points. */
+  damageHits: number
+  lastDamage: number
 }
 
 export const createTelemetry = (): VehicleTelemetry => ({
@@ -87,6 +96,11 @@ export const createTelemetry = (): VehicleTelemetry => ({
   fuelLevel: 0,
   fuelCapacity: 1,
   fuelFlow: 0,
+  crankFailed: false,
+  damage: 0,
+  damageCapacity: 1,
+  damageHits: 0,
+  lastDamage: 0,
 })
 
 export const writeTelemetry = (

@@ -302,6 +302,7 @@ export const buildLab = (config: LabConfig): TestLabLayout => {
     ],
     rings: [],
     pumps: [],
+    repairBays: [],
     bollards: [],
     anchors: anchorCandidates.filter((a) => a.status === 'kept').map((a) => a.anchor),
     anchorCandidates,

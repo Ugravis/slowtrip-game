@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
-import type { FuelTank, VehicleId, VehicleSpec } from '@/game/vehicle'
+import type { FuelTank, VehicleDamage, VehicleId, VehicleSpec } from '@/game/vehicle'
 
 /** Who uses a zone: for now the driven vehicle, its driver at the wheel. */
 export interface Interactor {
@@ -10,6 +10,7 @@ export interface Interactor {
   /** Ground speed, in m/s. */
   speed: number
   fuel: FuelTank
+  damage: VehicleDamage
 }
 
 /**

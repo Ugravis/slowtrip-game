@@ -15,7 +15,7 @@ import {
   Vector3,
   type Group,
 } from 'three'
-import { buildWheelSpecs, crankGlow, type Ignition, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
+import { buildWheelSpecs, crankGlow, type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
 import { RAIL_Y } from './ChassisFrame'
 import { ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
@@ -28,10 +28,11 @@ const DRIVEN_PART = new Color(BLUE)
 const IDLE = new Color('#6b7076')
 /** Differential locked. */
 const LOCKED = new Color('#d23c2c')
-/** Engine block: stopped, cranking (pulses brighter as it nears starting), running. */
+/** Engine block: stopped, cranking (pulses brighter as it nears starting), running, broken. */
 const ENGINE_OFF = new Color('#2a2f34')
 const ENGINE_CRANK = new Color('#f0a030')
 const ENGINE_RUN = new Color(BLUE)
+const ENGINE_BROKEN = new Color('#e03a2a')
 const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
@@ -110,11 +111,14 @@ export const Driveline = ({
   chassisRef,
   axleRefs,
   ignition,
+  damage,
 }: {
   spec: VehicleSpec
   sim: RefObject<VehicleSim | null>
   /** The vehicle's engine switch: the engine block glows while it cranks and runs. */
   ignition: Ignition
+  /** The vehicle's damage: a broken engine shows red. */
+  damage: VehicleDamage
   chassisRef: RefObject<Group | null>
   axleRefs?: RefObject<Group | null>[]
 }) => {
@@ -189,7 +193,7 @@ export const Driveline = ({
       state: '',
       // Spin angle per shaft instance, in radians: frozen while disengaged.
       angles: new Float64Array(inputShaft + 1),
-      // Ignition state last drawn: -1 off, 2 running, else the crank progress.
+      // Ignition state last drawn: -1 off, 2 running, 3 broken, else the crank progress.
       engine: -1,
     }),
     [inputShaft],
@@ -198,18 +202,25 @@ export const Driveline = ({
   useFrame(({ clock }) => {
     // Engine block first: a vehicle is cranked from rest, before it moves.
     const crank = ignition.progress
-    const engine = ignition.on ? 2 : crank > 0 ? crank : -1
+    const broken = damage.broken
+    const engine = ignition.on ? 2 : crank > 0 ? crank : broken ? 3 : -1
     if (engine !== tmp.engine || crank > 0) {
       tmp.engine = engine
       const m = assets.engineBlock
       if (crank > 0) {
         const k = crankGlow(crank, clock.elapsedTime)
-        m.color.lerpColors(ENGINE_OFF, ENGINE_CRANK, k)
-        m.emissive.copy(ENGINE_CRANK).multiplyScalar(k * 0.6)
+        // A broken engine cranks in red: it will not catch.
+        const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
+        m.color.lerpColors(ENGINE_OFF, lit, k)
+        m.emissive.copy(lit).multiplyScalar(k * 0.6)
         m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
       } else if (ignition.on) {
         m.color.copy(ENGINE_RUN)
         m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
+        m.opacity = ENGINE_LIT_OPACITY
+      } else if (broken) {
+        m.color.copy(ENGINE_BROKEN)
+        m.emissive.copy(ENGINE_BROKEN).multiplyScalar(0.35)
         m.opacity = ENGINE_LIT_OPACITY
       } else {
         m.color.copy(ENGINE_OFF)

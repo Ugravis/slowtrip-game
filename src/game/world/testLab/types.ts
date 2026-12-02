@@ -68,6 +68,16 @@ export interface LabFuelPump {
   tank: { center: Vec3; diameter: number; length: number }
 }
 
+/** Open-air repair pad, north-bound, with a parts container and crates along its east side. */
+export interface LabRepairBay {
+  id: string
+  /** Pad center, on the floor: also the repair reach center. */
+  center: Vec3
+  /** Pad extents, in meters: across (X), along (Z). */
+  width: number
+  length: number
+}
+
 /** Steel recovery post, standing on `base`: a winch anchor. */
 export interface LabBollard {
   base: Vec3
@@ -91,6 +101,7 @@ export interface TestLabLayout {
   segments: LabSegment[]
   rings: LabRing[]
   pumps: LabFuelPump[]
+  repairBays: LabRepairBay[]
   bollards: LabBollard[]
   /** Winch anchors: the bollards, plus every prop strong enough to pull on. */
   anchors: Anchor[]

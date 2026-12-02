@@ -10,10 +10,12 @@ import { ControlsHint } from '@/ui/hud/ControlsHint'
 import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
+import { DamageToast } from '@/ui/hud/DamageToast'
 import { IgnitionPrompt } from '@/ui/hud/IgnitionPrompt'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
 import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
+import { DamagePanel } from '@/ui/hud/DamagePanel'
 import { FuelPanel } from '@/ui/hud/FuelPanel'
 import { WheelsPanel } from '@/ui/hud/WheelsPanel'
 import { DrivetrainPanel } from '@/ui/hud/DrivetrainPanel'
@@ -41,6 +43,7 @@ export const App = () => {
       {walking && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
       {driving && <IgnitionPrompt />}
+      {driving && <DamageToast />}
       {driving && <WinchPanel touch={isTouch} />}
       {!onFoot && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
@@ -53,6 +56,7 @@ export const App = () => {
           <GearboxPanel />
           <TirePressurePanel />
           <FuelPanel />
+          <DamagePanel />
         </HudStack>
       )}
       <BiomeLegend />
