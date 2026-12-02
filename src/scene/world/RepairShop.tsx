@@ -6,6 +6,7 @@ import { RepairZone } from '@/game/interact'
 import type { LabRepairBay } from '@/game/world/testLab'
 import { metal } from '@/scene/vehicle/materials'
 import { interactionSystem } from '@/state/interactStore'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 /** Half extents, in meters. A 20 ft shipping container, lying along Z. */
 const CONTAINER = { x: 1.22, y: 1.3, z: 3.03 }
@@ -78,7 +79,7 @@ export const RepairShop = ({ bay }: { bay: LabRepairBay }) => {
       <mesh geometry={res.container} material={res.containerMat} />
       <mesh geometry={res.crates} material={res.crateMat} />
       <mesh geometry={res.toolbox} material={res.toolMat} />
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         <CuboidCollider args={[CONTAINER.x, CONTAINER.y, CONTAINER.z]} position={[k.x, k.y, k.z]} />
         {crates.map((cr, i) => (
           <CuboidCollider key={i} args={[cr.h.x, cr.h.y, cr.h.z]} position={[cr.x, cr.y, cr.z]} />

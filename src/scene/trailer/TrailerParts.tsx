@@ -12,11 +12,17 @@ import { ghost, metal } from '@/scene/vehicle/materials'
  * bar carrying the tail lamps, on posts up to the floor.
  */
 const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[] => {
-  if (spec.look !== 'boxVan' && spec.look !== 'curtain' && spec.look !== 'tanker') return []
   const first = spec.axles[0]!.z
   const last = spec.axles[spec.axles.length - 1]!.z
   const r = spec.wheelRadius
   const wheelTop = spec.mountHeight - tuning.restLength + r + 0.06
+  // The car transporter's fenders, over the wheels outside the rails.
+  if (spec.look === 'carRails')
+    return [-1, 1].map((side) => ({
+      halfExtents: { x: (spec.wheelWidth + 0.1) / 2, y: 0.03, z: r + 0.12 },
+      center: { x: (side * spec.track) / 2, y: wheelTop + 0.03, z: (first + last) / 2 },
+    }))
+  if (spec.look !== 'boxVan' && spec.look !== 'curtain' && spec.look !== 'tanker' && spec.look !== 'flatbed') return []
   const height = Math.max(0.04, -wheelTop)
   const rear = Math.max(...spec.body.map((v) => v.center.z + v.halfExtents.z))
   const lamps = spec.tailLamps
@@ -29,6 +35,9 @@ const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[]
     out.push({ halfExtents: { x: 0.03, y: -lamps.y / 2, z: 0.03 }, center: { x: side * lamps.x * 0.6, y: lamps.y / 2, z: rear - 0.1 } })
   return out
 }
+
+/** A carrier's floor: deck plates and the step ramps up to a gooseneck. */
+export const DECK_COLOR = '#5a5f66'
 
 interface Part {
   geometry: BufferGeometry
@@ -62,6 +71,7 @@ export const TrailerParts = ({
       walls: ghost('#e6e6e6'),
       curtain: ghost('#c3c9d0'),
       tank: ghost('#c0c6cc'),
+      deck: metal(DECK_COLOR, 0.8),
     }),
     [],
   )
@@ -110,6 +120,12 @@ export const TrailerParts = ({
       out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 2 - 0.04, h.z * 2 - 0.04), material: spec.look === 'curtain' ? materials.curtain : materials.walls, position: [b.x, b.y, b.z] })
     else if (spec.look === 'tanker')
       out.push({ geometry: new CylinderGeometry(h.x - 0.05, h.x - 0.05, h.z * 2 - 0.1, 24).rotateX(Math.PI / 2), material: materials.tank, position: [b.x, b.y, b.z] })
+    // A carrier's deck plates: what the vehicles drive on, solid. Their top a little above the body
+    // shell's (coplanar faces flicker), sunk into it below.
+    for (const i of spec.carrier?.deck ?? []) {
+      const { halfExtents: d, center: o } = spec.body[i]!
+      out.push({ geometry: new BoxGeometry(d.x * 2 - 0.02, 0.02, d.z * 2 - 0.02), material: materials.deck, position: [o.x, o.y + d.y + 0.006, o.z] })
+    }
 
     return out
   }, [spec, materials])

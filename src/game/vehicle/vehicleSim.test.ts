@@ -17,6 +17,7 @@ import {
 } from './testBench'
 import type { VehicleSim } from './types'
 import { VEHICLES, type SolidAxleSpec } from './vehicleConfig'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -54,7 +55,7 @@ describe('SolidAxleVehicle', () => {
   it('articulates: front axle follows a 25 cm block under the front-left wheel', () => {
     const world = createWorld()
     const block = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.875, 0.125, -1.45))
-    world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4), block)
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4).setCollisionGroups(STATIC_COLLIDER_GROUPS), block)
     // Set down gently: dropped from high, the hard landing on the block leaves the frame roll wherever
     // the tire grip holds it.
     const sim = createSolid(world, 1.2)
@@ -165,7 +166,7 @@ describe('Truck (three solid axles)', () => {
   it('tandem axles articulate independently over a block under one rear wheel', () => {
     const world = createWorld()
     const block = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.975, 0.125, 1.3))
-    world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4), block)
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4).setCollisionGroups(STATIC_COLLIDER_GROUPS), block)
     const sim = createTruck(world, 1.6)
     run(world, sim, 4, IDLE, 'truck')
     const [, middle, rear] = sim.articulation as [number, number, number]
@@ -230,7 +231,7 @@ describe('at rest', () => {
 const stepWorld = (h: number) => {
   const world = createWorld()
   const step = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, h / 2, -16))
-  world.createCollider(RAPIER.ColliderDesc.cuboid(10, h / 2, 10), step)
+  world.createCollider(RAPIER.ColliderDesc.cuboid(10, h / 2, 10).setCollisionGroups(STATIC_COLLIDER_GROUPS), step)
   return world
 }
 

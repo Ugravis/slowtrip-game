@@ -4,7 +4,7 @@ import type { VehicleId } from '@/game/vehicle'
 import { CABLE_LENGTH, type Anchor } from '@/game/winch'
 import { useT, type MessageKey } from '@/i18n'
 import { useVehicleStore } from '@/state/vehicleStore'
-import { isSelected, reachableAnchors, selectedWinch, useWinchStore, winchMenuOpen, winchOwner } from '@/state/winchStore'
+import { isSelected, ownWinch, reachableAnchors, selectedWinch, useWinchStore, winchMenuOpen, winchOwner } from '@/state/winchStore'
 import './WinchPanel.css'
 
 const SOURCE_ID = 'winch-panel'
@@ -77,7 +77,7 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
         const cable = cables.current[i]
         if (cable) cable.textContent = `${t('winch.cable')} ${w.length.toFixed(1)} / ${w.cableLength} m`
         // The vehicle at the other end of a pulling cable: the remote winch's, or the one an own winch tows.
-        const other = winchOwner(w) === active ? w.anchor?.carrier?.vehicle : winchOwner(w)
+        const other = ownWinch(w, active) ? w.anchor?.carrier?.vehicle : winchOwner(w)
         if (other && load >= DRAG_LOAD) dragged.add(other)
       })
       // Dragged on its parking brake: its P blinks (it holds the whole convoy back).
@@ -105,7 +105,7 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
   const action: MessageKey = selecting ? 'winch.cancel' : multiple ? 'winch.detachAll' : selectionHooked ? 'winch.detach' : 'winch.hook'
   const several = rows.length > 1
   // A row with a brake (an own winch on another vehicle): every row keeps a slot for one, gauges lined up.
-  const brakeSlots = rows.some((w) => winchOwner(w) === active && w.anchor?.carrier)
+  const brakeSlots = rows.some((w) => ownWinch(w, active) && w.anchor?.carrier)
   // Parking brake of a vehicle on a cable, toggled without taking its wheel.
   const brake = (id: VehicleId) => {
     const on = vehicles[id].handbrake
@@ -152,8 +152,9 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
           const isHooked = (hooked & (1 << i)) !== 0
           const on = isSelected(selection, i)
           const picking = selecting && on
-          const owner = winchOwner(winch)
-          const remote = owner !== active
+          // Remote rows are other vehicles' winches on its tow points; its trailer's winches are its own.
+          const remote = !ownWinch(winch, active)
+          const owner = winchOwner(winch) as VehicleId
           // An own winch on another vehicle's tow point: that vehicle's brake on the row.
           const towed = remote ? null : (winch.anchor?.carrier?.vehicle as VehicleId | undefined)
           const name = t(`winch.${winch.spec.label}`)

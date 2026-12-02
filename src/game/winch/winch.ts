@@ -3,7 +3,7 @@ import { anchorPoint, type Anchor } from './anchors'
 import { MAX_BENDS, wrapOverGround, type GroundAt } from './cablePath'
 
 /** Where a winch sits on the vehicle: names it in the HUD. */
-export type WinchLabel = 'front' | 'rear'
+export type WinchLabel = 'front' | 'rear' | 'deck'
 
 /** A winch of a vehicle: where the cable leaves it. Pull and cable follow from the vehicle (see `Winch`). */
 export interface WinchSpec {

@@ -1,11 +1,25 @@
+import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { create } from 'zustand'
 import type { Vec3 } from '@/game/core/math'
 import { CargoHold } from '@/game/cargo'
-import { TRAILERS, TRAILER_IDS, accepts, canCouple, canUncouple, hitchPoint, nearestCoupler, type CouplerCandidate, type CouplerKind, type Trailer, type TrailerId } from '@/game/trailer'
+import {
+  TRAILERS,
+  TRAILER_IDS,
+  accepts,
+  canCouple,
+  canUncouple,
+  hitchPoint,
+  nearestCoupler,
+  type CouplerCandidate,
+  type CouplerKind,
+  type RampPhase,
+  type Trailer,
+  type TrailerId,
+} from '@/game/trailer'
 import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { headingOf, rotate, toWorld, yawQuat } from '@/game/vehicle/attitude'
 import { useCargoStore } from './cargoStore'
-import { vehicleChassis } from './winchStore'
+import { vehicleChassis, winchTowing } from './winchStore'
 
 /** What each trailer carries. Kept across hot updates, like the vehicles' holds. */
 export const trailerCargo: Record<TrailerId, CargoHold> =
@@ -37,6 +51,55 @@ export const trailerOf = (vehicle: VehicleId): TrailerId | null => {
   for (const id of TRAILER_IDS) if (trailers[id]?.tractor?.id === vehicle) return id
   return null
 }
+winchTowing.trailerOf = trailerOf
+
+/** Every vehicle's simulation, registered by its drive loop (null while not in the scene): what a carrier straps. */
+export const vehicleSims: Record<VehicleId, VehicleSim | null> = Object.fromEntries(VEHICLE_IDS.map((id) => [id, null])) as Record<
+  VehicleId,
+  VehicleSim | null
+>
+
+/** The carrier `vehicle` is strapped on, if any. */
+export const carrierOf = (vehicle: VehicleId): TrailerId | null => {
+  for (const id of TRAILER_IDS) {
+    const t = trailers[id]
+    if (t && t.strapped.length > 0 && t.strapped.some((v) => v.id === vehicle)) return id
+  }
+  return null
+}
+
+/**
+ * Whether `sim` stands on the trailer `chassis`: at least half its wheels on it (deck or ramps), none
+ * on anything else that moves. Overhanging wheels, in the air, do not count against it.
+ */
+const standsOn = (sim: VehicleSim, chassis: RigidBody): boolean => {
+  let on = 0
+  for (let i = 0; i < sim.wheelStates.length; i++) {
+    const g = sim.wheelGround[i]
+    if (g === chassis) on++
+    else if (g || sim.wheelStates[i]!.inContact) return false
+  }
+  return on * 2 >= sim.wheelStates.length
+}
+
+/** Below this speed (m/s) a vehicle on a deck counts as standing still: it may be strapped. */
+const STRAP_SPEED = 0.3
+
+/**
+ * Vehicles that can be strapped on carrier `id`: standing still on its deck, every wheel on it, not
+ * strapped yet, not the one towing it. Written into `out`.
+ */
+export const strappable = (id: TrailerId, out: VehicleId[]): VehicleId[] => {
+  out.length = 0
+  const t = trailers[id]
+  if (!t?.spec.carrier) return out
+  for (const v of VEHICLE_IDS) {
+    const sim = vehicleSims[v]
+    if (!sim || v === t.tractor?.id || carrierOf(v)) continue
+    if (standsOn(sim, t.chassis) && Math.abs(sim.forwardSpeed() - t.sim.forwardSpeed()) < STRAP_SPEED) out.push(v)
+  }
+  return out
+}
 
 interface TrailerState {
   /** Free trailer the active vehicle's hitch takes, its coupler in reach: offered for coupling. */
@@ -45,9 +108,19 @@ interface TrailerState {
   coupled: TrailerId | null
   /** The active vehicle stands still: its trailer may be uncoupled. */
   stopped: boolean
+  /** The coupled carrier's ramps; null when it is no carrier. */
+  ramps: RampPhase | null
+  /** Vehicles standing still on the coupled carrier's deck, ready to be strapped (the train stopped). */
+  onDeck: number
+  /** Vehicles strapped on the coupled carrier. */
+  strapped: number
+  /** The carrier the active vehicle itself is strapped on. */
+  carriedOn: TrailerId | null
 }
 
-export const useTrailerStore = create<TrailerState>()(() => ({ offer: null, coupled: null, stopped: true }))
+export const useTrailerStore = create<TrailerState>()(() => ({ offer: null, coupled: null, stopped: true, ramps: null, onDeck: 0, strapped: 0, carriedOn: null }))
+
+const ready: VehicleId[] = []
 
 const candidates: CouplerCandidate<TrailerId>[] = TRAILER_IDS.map((id) => ({
   id,
@@ -82,8 +155,72 @@ export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boo
     )
   }
   const stopped = canUncouple(speed)
+  const carrier = coupled ? trailers[coupled] : null
+  const ramps = carrier?.ramps?.phase ?? null
+  const deck = ramps !== null && stopped ? strappable(coupled!, ready).length : 0
+  const strapped = carrier?.strapped.length ?? 0
   const s = useTrailerStore.getState()
-  if (s.offer !== offer || s.coupled !== coupled || s.stopped !== stopped) useTrailerStore.setState({ offer, coupled, stopped })
+  if (s.offer !== offer || s.coupled !== coupled || s.stopped !== stopped || s.ramps !== ramps || s.onDeck !== deck || s.strapped !== strapped || s.carriedOn !== null)
+    useTrailerStore.setState({ offer, coupled, stopped, ramps, onDeck: deck, strapped, carriedOn: null })
+}
+
+/** The active vehicle is strapped on `carrier`: no coupling from its seat, only that to show. */
+export const publishStrapped = (carrier: TrailerId): void => {
+  const s = useTrailerStore.getState()
+  if (s.carriedOn !== carrier) useTrailerStore.setState({ offer: null, coupled: null, stopped: true, ramps: null, onDeck: 0, strapped: 0, carriedOn: carrier })
+}
+
+/** The carrier coupled to the active vehicle, if any. */
+const coupledCarrier = (active: VehicleId): Trailer<VehicleId> | null => {
+  const id = trailerOf(active)
+  const t = id ? trailers[id] : null
+  return t?.ramps ? t : null
+}
+
+/** Views re-read the load (weights, strapped vehicles). */
+const bumpLoad = (): void => useCargoStore.setState((s) => ({ revision: s.revision + 1 }))
+
+/** Lowers the active vehicle's carrier's ramps, once the train stands still. */
+export const lowerRamps = (active: VehicleId): void => {
+  if (!useTrailerStore.getState().stopped) return
+  coupledCarrier(active)?.ramps!.lower()
+}
+
+/** Raises the active vehicle's carrier's ramps. */
+export const raiseRamps = (active: VehicleId): void => coupledCarrier(active)?.ramps!.raise()
+
+/** Straps every vehicle standing still on the active vehicle's carrier. */
+export const strapCoupled = (active: VehicleId): void => {
+  const t = coupledCarrier(active)
+  const id = trailerOf(active)
+  if (!t || !id || !useTrailerStore.getState().stopped) return
+  for (const v of strappable(id, ready)) {
+    const sim = vehicleSims[v]!
+    t.strap(v, sim.bodies, sim.spec.mass + sim.payloadMass, sim.spec)
+  }
+  bumpLoad()
+}
+
+/** Releases every vehicle strapped on the active vehicle's carrier. */
+export const unstrapCoupled = (active: VehicleId): void => {
+  const t = coupledCarrier(active)
+  if (!t) return
+  t.unstrap()
+  bumpLoad()
+}
+
+/** Releases `vehicle` from the carrier it is strapped on, if any (teleports, respawns, putting it back upright). */
+export const unstrapVehicle = (vehicle: VehicleId): void => {
+  const id = carrierOf(vehicle)
+  if (!id) return
+  trailers[id]!.unstrap(vehicle)
+  bumpLoad()
+}
+
+/** What `id` carries, goods and strapped vehicles, in kg. */
+export const trailerLoad = (id: TrailerId): number => {
+  const strapped = trailers[id]?.strapped ?? []
+  return trailerCargo[id].mass + strapped.reduce((s, v) => s + v.mass, 0)
 }
 
 /** Couples the offered trailer to the active vehicle. */

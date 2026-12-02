@@ -5,11 +5,23 @@ import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
 import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
-import { TRAILERS, couplerLoad, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec, type TrailerId } from '@/game/trailer'
+import { hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec, type Trailer } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
 import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
-import { publishTrailers, resetCoupled, towBrakes, trailerCargo, trailerOf, trailers, uncoupleFrom } from '@/state/trailerStore'
+import {
+  carrierOf,
+  publishStrapped,
+  publishTrailers,
+  resetCoupled,
+  towBrakes,
+  trailerCargo,
+  trailerOf,
+  trailers,
+  uncoupleFrom,
+  unstrapVehicle,
+  vehicleSims,
+} from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
@@ -29,14 +41,13 @@ const THROTTLE_DEADZONE = 0.05
 
 /**
  * What `trailer` rests on `hitch`, written into `out`: its coupler's static load, the whole mass
- * towed. A fifth wheel's air suspension takes back all the sag.
+ * towed (goods and strapped vehicles included). A fifth wheel's air suspension takes back all the sag.
  */
-const towLoad = (trailer: TrailerId, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
-  const { spec } = TRAILERS[trailer]
-  const hold = trailerCargo[trailer]
-  out.load = couplerLoad(spec, hold.mass, hold.center)
+const towLoad = (trailer: Trailer<VehicleId>, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
+  const { spec } = trailer
+  out.load = trailer.staticLoad
   hitchPoint(hitch, spec.coupler.kind, out.point)
-  out.towed = spec.mass + hold.mass
+  out.towed = spec.mass + trailer.payloadMass
   out.leveling = isFifthWheel(hitch.kind) ? 1 : 0
   return out
 }
@@ -99,6 +110,7 @@ export const useVehicleLoop = (
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
     uncoupleFrom(id)
+    unstrapVehicle(id)
     sim.current?.resetPose(spawnPosition(), 0)
     // The drop onto the wheels is no crash.
     vehicleDamage[id].settle()
@@ -111,6 +123,7 @@ export const useVehicleLoop = (
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    unstrapVehicle(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
     // Its trailer comes back upright too, still coupled.
@@ -127,6 +140,7 @@ export const useVehicleLoop = (
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
     uncoupleFrom(id)
+    unstrapVehicle(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
     // The drop onto the wheels is no crash.
     vehicleDamage[id].settle()
@@ -147,8 +161,10 @@ export const useVehicleLoop = (
   useEffect(
     () => () => {
       vehicleChassis[id] = null
+      vehicleSims[id] = null
       detachTowsOn(id)
       uncoupleFrom(id)
+      unstrapVehicle(id)
     },
     [id],
   )
@@ -160,28 +176,37 @@ export const useVehicleLoop = (
     const isActive = active === id
     // Tow points follow the chassis, asleep or not: other winches pick and pull them.
     vehicleChassis[id] = s.chassis
+    vehicleSims[id] = s
     for (const t of vehicleTowPoints[id]) placeTowAnchor(t, s.chassis)
+    // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.
+    const carrier = carrierOf(id)
+    if (carrier) {
+      if (isActive) publishStrapped(carrier)
+      return
+    }
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
     // Loading changes the body's mass and balance only when the hold changes: nothing per step otherwise.
     const hold = vehicleCargo[id]
     const { leveling } = useDebugStore.getState()
     // So does a trailer: coupled, uncoupled, loaded.
     const coupled = trailerOf(id)
-    const trailerKey = coupled ? `${coupled}:${trailerCargo[coupled].version}` : ''
+    const towed = coupled ? trailers[coupled] : null
+    const trailerKey = towed ? `${coupled}:${towed.loadVersion}` : ''
     if (
       payload.current.sim !== s ||
       payload.current.version !== hold.version ||
       payload.current.leveling !== leveling ||
       payload.current.trailer !== trailerKey
     ) {
-      s.setPayload(hold.mass, hold.center, leveling, coupled ? towLoad(coupled, s.spec.hitch!, hitchLoad.current) : NO_HITCH_LOAD)
+      s.setPayload(hold.mass, hold.center, leveling, towed ? towLoad(towed, s.spec.hitch!, hitchLoad.current) : NO_HITCH_LOAD)
       payload.current.sim = s
       payload.current.version = hold.version
       payload.current.leveling = leveling
       payload.current.trailer = trailerKey
     }
     // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
-    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id)
+    // Standing on a carrier's deck, it never sleeps either: no contact would wake it when the deck moves off.
+    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id) && !s.onMovingGround
     // Its trailer's parking brake follows its own, asleep or not.
     towBrakes[id].handbrake = vehicles[id].handbrake
     if (!parking.current.parking.update(canPark, world.timestep)) return
@@ -282,7 +307,7 @@ export const useVehicleLoop = (
     const s = sim.current
     const damage = vehicleDamage[id]
     damage.tick(world.timestep)
-    if (!s || s.chassis.isSleeping()) return
+    if (!s || s.chassis.isSleeping() || carrierOf(id)) return
     // Hard hits on the body or the axle housings wear the vehicle, and so does slamming the bump stops.
     damage.hit(s.afterStep())
     damage.knock(s.knockSpeed)

@@ -2,10 +2,12 @@ import type { Collider, ImpulseJoint, RigidBody, World } from '@dimforge/rapier3
 import type { Vec3 } from '@/game/core/math'
 import { TRAILER_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { toWorld } from '@/game/vehicle/attitude'
-import { IndependentVehicle, type DriveInput, type VehicleTuning } from '@/game/vehicle'
+import { IndependentVehicle, type DriveInput, type VehicleSpec, type VehicleTuning } from '@/game/vehicle'
 import type { WheelProbeApi } from '@/game/vehicle/wheelProbe'
+import { followTrailer, releaseVehicle, strapPoints, strapVehicle, type StrappedVehicle } from './carrier'
 import { alignToHitch, drawbarSetting, trailerPedal } from './coupling'
 import { createCouplingJoint, type JointApi } from './joint'
+import { Ramps, type GroundProbe, type RampCollider } from './ramps'
 import { couplerLoad, type TrailerSpec } from './trailerConfig'
 
 const ZERO = { x: 0, y: 0, z: 0 }
@@ -29,6 +31,18 @@ export class Trailer<Id = string> {
   drawbarOffset = 0
   /** Static load on the coupler with the current payload, in kg (see `couplerLoad`). */
   staticLoad: number
+  /** What it carries, in kg: goods and strapped vehicles. */
+  payloadMass = 0
+  /** Center of that payload, chassis space. */
+  readonly payloadCenter: Vec3 = { x: 0, y: 0, z: 0 }
+  /** Bumped whenever the payload changes: the towing vehicle re-reads it. */
+  loadVersion = 0
+  /** A vehicle carrier's ramps; null on other trailers. */
+  readonly ramps: Ramps | null
+  /** Vehicles strapped on its deck. */
+  readonly strapped: StrappedVehicle<Id>[] = []
+  private goodsMass = 0
+  private readonly goodsCenter: Vec3 = { x: 0, y: 0, z: 0 }
   private readonly input: DriveInput = { throttle: 0, steer: 0, handbrake: true, engineOn: false }
   /** Axle group center at the spring mounts, chassis space: what the trailer pitches about when coupled. */
   private readonly pivot: Vec3
@@ -40,17 +54,86 @@ export class Trailer<Id = string> {
     readonly spec: TrailerSpec,
     readonly tuning: VehicleTuning,
     private readonly stands: readonly Collider[],
+    rampColliders: readonly RampCollider[] = [],
   ) {
     this.sim = new IndependentVehicle(world, rapier, chassis, spec, tuning)
     const z = spec.axles.reduce((s, a) => s + a.z, 0) / spec.axles.length
     this.pivot = { x: 0, y: spec.mountHeight - tuning.restLength, z }
     this.staticLoad = couplerLoad(spec, 0, spec.centerOfMass)
+    this.ramps = spec.carrier ? new Ramps(spec.carrier.ramps, rampColliders) : null
   }
 
   /** Puts `mass` kg of goods centered at `center` (chassis space) on board: its springs rated for the full load. */
   setPayload(mass: number, center: Vec3): void {
-    this.sim.setPayload(mass, center, 1)
-    this.staticLoad = couplerLoad(this.spec, mass, center)
+    this.goodsMass = mass
+    Object.assign(this.goodsCenter, center)
+    this.applyLoad()
+  }
+
+  /** Overloaded: more on board than a carrier's rated payload. */
+  get overloaded(): boolean {
+    const capacity = this.spec.carrier?.capacity
+    return capacity !== undefined && this.payloadMass > capacity
+  }
+
+  /**
+   * Goods and strapped vehicles, as one load: body mass, balance, the coupler's share. Springs rated
+   * for a carrier's capacity: overloaded, it sags past it.
+   */
+  private applyLoad(): void {
+    let mass = this.goodsMass
+    const c = this.payloadCenter
+    c.x = this.goodsCenter.x * mass
+    c.y = this.goodsCenter.y * mass
+    c.z = this.goodsCenter.z * mass
+    for (const v of this.strapped) {
+      mass += v.mass
+      c.x += v.center.x * v.mass
+      c.y += v.center.y * v.mass
+      c.z += v.center.z * v.mass
+    }
+    if (mass > 0) {
+      c.x /= mass
+      c.y /= mass
+      c.z /= mass
+    } else Object.assign(c, this.goodsCenter)
+    const capacity = this.spec.carrier?.capacity
+    const leveling = capacity !== undefined && mass > capacity ? capacity / mass : 1
+    this.sim.setPayload(mass, c, leveling)
+    this.payloadMass = mass
+    this.staticLoad = couplerLoad(this.spec, mass, c)
+    this.loadVersion++
+    this.chassis.wakeUp()
+  }
+
+  /**
+   * Straps a vehicle standing on the deck (its `bodies`, the chassis first, `mass` its weight, load
+   * included); `vehicle`, its spec, places the straps on its wheels.
+   */
+  strap(id: Id, bodies: readonly RigidBody[], mass: number, vehicle?: VehicleSpec): void {
+    if (this.strapped.some((v) => v.id === id)) return
+    const frame = { position: this.chassis.translation(), rotation: this.chassis.rotation() }
+    const straps = vehicle ? strapPoints(this.spec, frame, vehicle, { position: bodies[0]!.translation(), rotation: bodies[0]!.rotation() }) : []
+    this.strapped.push(strapVehicle(id, bodies, mass, this.chassis, straps))
+    this.applyLoad()
+  }
+
+  /** Releases one strapped vehicle (`id`), or all of them. */
+  unstrap(id?: Id): void {
+    let changed = false
+    for (let i = this.strapped.length - 1; i >= 0; i--) {
+      const v = this.strapped[i]!
+      if (id !== undefined && v.id !== id) continue
+      releaseVehicle(v, this.chassis)
+      this.strapped.splice(i, 1)
+      changed = true
+    }
+    if (changed) this.applyLoad()
+  }
+
+  /** After the world stepped: the strapped vehicles move with the deck. */
+  carry(): void {
+    for (const v of this.strapped) followTrailer(v, this.chassis)
   }
 
   /**
@@ -113,9 +196,10 @@ export class Trailer<Id = string> {
   /**
    * One physics step, before the world steps. `brake`: the towing vehicle's overrun brake, 0 to 1
    * (see `trailerBrake`); `handbrake`: the parking brake, on whenever uncoupled; `towing`: the
-   * towing vehicle rolls or pulls.
+   * towing vehicle rolls or pulls; `ground`: what a carrier's ramps rest on.
    */
-  step(brake: number, handbrake: boolean, dt: number, towing = true): void {
+  step(brake: number, handbrake: boolean, dt: number, towing = true, ground: GroundProbe | null = null): void {
+    this.ramps?.step(dt, this.chassis.translation(), this.chassis.rotation(), ground)
     const coupled = this.tractor !== null
     this.input.handbrake = handbrake || !coupled
     // Pulled, off the brakes, it rolls freely: anchored, it would hold its tractor back. Standing
@@ -140,6 +224,7 @@ export class Trailer<Id = string> {
   }
 
   dispose(): void {
+    this.unstrap()
     if (this.joint && this.world.getImpulseJoint(this.joint.handle)) this.world.removeImpulseJoint(this.joint, false)
     this.joint = null
     this.tractor = null

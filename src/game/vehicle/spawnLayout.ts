@@ -10,8 +10,20 @@ const ZONE_MARGIN = 1.5
 /** Gap between the vehicle slots' back line and the trailer slots' front line, in meters: a short reverse. */
 const TRAILER_GAP = 14
 
-/** The vehicle each trailer parks behind: one whose hitch takes it. */
-const TRAILER_BEHIND: Record<TrailerId, VehicleId> = { compact: 'sedan', utility: 'van4x4', drawbar: 'rigidTruck', lowSemi: 'tractor', highSemi: 'heavyTractor' }
+/**
+ * The vehicle each trailer parks behind: one whose hitch takes it, or for the carriers one worth loading (the
+ * heavy tractor, the only one taking them, backs up to them between the rows).
+ */
+const TRAILER_BEHIND: Record<TrailerId, VehicleId> = {
+  compact: 'sedan',
+  utility: 'van4x4',
+  drawbar: 'rigidTruck',
+  lowSemi: 'tractor',
+  highSemi: 'heavyTractor',
+  carTrailer: 'independent',
+  lowboy: 'military',
+  flatbed: 'truck',
+}
 
 /** Offset from the map spawn point, on the ground plane. */
 export interface PlanarOffset {

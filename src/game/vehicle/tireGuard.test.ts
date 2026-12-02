@@ -6,6 +6,7 @@ import { DEFAULT_DRIVETRAIN } from './drivetrain'
 import { DT, G, createIndependent, createSolid, run } from './testBench'
 import type { VehicleSim } from './types'
 import { VEHICLES, buildWheelSpecs, type VehicleId } from './vehicleConfig'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -19,14 +20,14 @@ const blockWorld = (h: number, mesh: boolean): World => {
   const world = new RAPIER.World({ x: 0, y: -G, z: 0 })
   world.timestep = DT
   const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
-  world.createCollider(RAPIER.ColliderDesc.cuboid(100, 0.5, 100).setTranslation(0, -0.5, 0), fixed)
+  world.createCollider(RAPIER.ColliderDesc.cuboid(100, 0.5, 100).setTranslation(0, -0.5, 0).setCollisionGroups(STATIC_COLLIDER_GROUPS), fixed)
   if (mesh) {
     // A closed box mesh, like the lab's height blocks: a shape query meets one triangle of it only.
     const [x0, x1, z0, z1] = [-LENGTH, LENGTH, FACE - LENGTH, FACE]
     const v = new Float32Array([x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1, x0, h, z0, x1, h, z0, x1, h, z1, x0, h, z1])
     const f = new Uint32Array([4, 6, 5, 4, 7, 6, 3, 2, 6, 3, 6, 7, 0, 4, 5, 0, 5, 1, 0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2])
-    world.createCollider(RAPIER.ColliderDesc.trimesh(v, f), fixed)
-  } else world.createCollider(RAPIER.ColliderDesc.cuboid(LENGTH, h / 2, LENGTH / 2).setTranslation(0, h / 2, FACE - LENGTH / 2), fixed)
+    world.createCollider(RAPIER.ColliderDesc.trimesh(v, f).setCollisionGroups(STATIC_COLLIDER_GROUPS), fixed)
+  } else world.createCollider(RAPIER.ColliderDesc.cuboid(LENGTH, h / 2, LENGTH / 2).setTranslation(0, h / 2, FACE - LENGTH / 2).setCollisionGroups(STATIC_COLLIDER_GROUPS), fixed)
   return world
 }
 

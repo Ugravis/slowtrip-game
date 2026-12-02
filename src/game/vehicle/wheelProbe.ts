@@ -3,8 +3,9 @@ import type { Vec3 } from '@/game/core/math'
 import { WHEEL_QUERY_GROUPS } from '@/game/physics/groups'
 import { mulQuat, rotate, type Quat } from './attitude'
 
+import type { WheelColliderApi } from './wheelColliders'
 /** The Rapier classes this module instantiates, injected so it never initializes the WASM itself. */
-export interface WheelProbeApi {
+export interface WheelProbeApi extends WheelColliderApi {
   Cuboid: typeof Cuboid
   Cylinder: typeof Cylinder
   Ray: typeof Ray
@@ -52,6 +53,14 @@ export interface WheelHit {
   point: Vec3
   /** Ground normal at the contact, world space (from the ground toward the hub). */
   normal: Vec3
+  /** The ground's body when it can move (a carrier's deck): the tire grips relative to it. Null on the static world. */
+  body: RigidBody | null
+}
+
+/** The body a hit collider belongs to, when it can move; null on the static world. */
+const movingBody = (collider: { parent(): RigidBody | null }): RigidBody | null => {
+  const b = collider.parent()
+  return b && !b.isFixed() ? b : null
 }
 
 /**
@@ -92,7 +101,12 @@ export class WheelProbe {
     // Started inside something (a wall above the wheel's reach): no usable contact, the body meets it.
     if (!hit || hit.time_of_impact <= 1e-4) return null
     const point = { ...hit.witness1 }
-    return { distance: this.exactDistance(start, dir, point, wheelAxis(carrier, steer), hit.time_of_impact), point, normal: { ...hit.normal1 } }
+    return {
+      distance: this.exactDistance(start, dir, point, wheelAxis(carrier, steer), hit.time_of_impact),
+      point,
+      normal: { ...hit.normal1 },
+      body: movingBody(hit.collider),
+    }
   }
 
   /**
@@ -189,7 +203,7 @@ export class WheelProbe {
     const hit = this.world.castRayAndGetNormal(this.ray, maxDistance, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude)
     if (!hit) return null
     const t = hit.timeOfImpact
-    return { distance: t, point: { x: hub.x + dir.x * t, y: hub.y + dir.y * t, z: hub.z + dir.z * t }, normal: { ...hit.normal } }
+    return { distance: t, point: { x: hub.x + dir.x * t, y: hub.y + dir.y * t, z: hub.z + dir.z * t }, normal: { ...hit.normal }, body: movingBody(hit.collider) }
   }
 }
 

@@ -3,7 +3,18 @@ import { TRAILERS } from '@/game/trailer'
 import { VEHICLES } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { useCargoStore } from '@/state/cargoStore'
-import { coupleOffered, trailerCargo, uncoupleActive, useTrailerStore } from '@/state/trailerStore'
+import {
+  coupleOffered,
+  lowerRamps,
+  raiseRamps,
+  strapCoupled,
+  trailerCargo,
+  trailerLoad,
+  trailers,
+  uncoupleActive,
+  unstrapCoupled,
+  useTrailerStore,
+} from '@/state/trailerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HoldReadout } from './CargoPanel'
 import { formatWeight } from './VehicleHud'
@@ -23,11 +34,19 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
   const offer = useTrailerStore((s) => s.offer)
   const coupled = useTrailerStore((s) => s.coupled)
   const stopped = useTrailerStore((s) => s.stopped)
+  const ramps = useTrailerStore((s) => s.ramps)
+  const onDeck = useTrailerStore((s) => s.onDeck)
+  const strapped = useTrailerStore((s) => s.strapped)
+  const carriedOn = useTrailerStore((s) => s.carriedOn)
   // Re-reads the trailer's hold when a load or delivery bumps it.
   useCargoStore((s) => s.revision)
   const hitch = VEHICLES[active].spec.hitch
   const hold = coupled ? trailerCargo[coupled] : null
   const action = `trailer__action ${touch ? 'is-touch' : ''}`
+  const carrier = coupled ? TRAILERS[coupled].spec.carrier : undefined
+  const load = coupled ? trailerLoad(coupled) : 0
+  // Ramps sent down (or on their way): the button raises them, blinking while the train rolls with them dragging.
+  const rampsOut = ramps === 'down' || ramps === 'lowering'
 
   return (
     <HudPanel title={t('trailer.title')} className="trailer" startCollapsed={!hitch} badge={coupled ? '1' : undefined}>
@@ -35,11 +54,17 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
         <span>{t('trailer.hitch')}</span>
         <span>{hitch ? t(`trailer.hitch.${hitch.kind}`) : t('trailer.noHitch')}</span>
       </div>
+      {carriedOn && (
+        <>
+          <div className="gearbox__readout trailer__name">{t('trailer.strappedOn', { trailer: t(`trailer.${carriedOn}`) })}</div>
+          <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.strappedHint')}</div>
+        </>
+      )}
       {hitch && coupled && hold && (
         <>
           <div className="gearbox__readout trailer__name">
             <span>{t(`trailer.${coupled}`)}</span>
-            <span title={t('trailer.weight')}>{formatWeight(TRAILERS[coupled].spec.mass + hold.mass)}</span>
+            <span title={t('trailer.weight')}>{formatWeight(TRAILERS[coupled].spec.mass + load)}</span>
           </div>
           {TRAILERS[coupled].spec.liquid !== undefined && (
             <div className="gearbox__readout gearbox__readout--small">
@@ -47,13 +72,70 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
               <span>{formatWeight(TRAILERS[coupled].spec.liquid)}</span>
             </div>
           )}
-          {hold.bay ? <HoldReadout hold={hold} /> : <div className="gearbox__readout gearbox__readout--small">{t('trailer.noStorage')}</div>}
+          {carrier ? (
+            <>
+              {trailers[coupled]?.strapped.map((v) => (
+                <div key={v.id} className="gearbox__readout gearbox__readout--small">
+                  <span>
+                    {t('trailer.strapped')} · {t(`vehicle.${v.id}`)}
+                  </span>
+                  <span>{formatWeight(v.mass)}</span>
+                </div>
+              ))}
+              <div className={`gearbox__readout gearbox__readout--small ${load > carrier.capacity ? 'trailer__overload' : ''}`}>
+                {load > carrier.capacity ? (
+                  <span>{t('trailer.overload', { load: formatWeight(load), capacity: formatWeight(carrier.capacity) })}</span>
+                ) : (
+                  <>
+                    <span>{t('trailer.capacity')}</span>
+                    <span>
+                      {formatWeight(load)} / {formatWeight(carrier.capacity)}
+                    </span>
+                  </>
+                )}
+              </div>
+              {rampsOut ? (
+                <button
+                  className={`${action} ${stopped ? '' : 'is-alert'}`}
+                  title={stopped ? undefined : t('trailer.rampsDragging')}
+                  onPointerDown={noFocus}
+                  onClick={() => raiseRamps(active)}
+                >
+                  {t('trailer.rampsRaise')}
+                </button>
+              ) : (
+                <button className={action} disabled={!stopped} title={stopped ? undefined : t('trailer.stopFirst')} onPointerDown={noFocus} onClick={() => lowerRamps(active)}>
+                  {t('trailer.rampsLower')}
+                </button>
+              )}
+              {/* Strap what stands on the deck; once all of it is strapped, the same button releases it. */}
+              {onDeck === 0 && strapped > 0 ? (
+                <button className={action} onPointerDown={noFocus} onClick={() => unstrapCoupled(active)}>
+                  {t('trailer.unstrap')}
+                </button>
+              ) : (
+                <button
+                  className={action}
+                  disabled={onDeck === 0 || !stopped}
+                  title={onDeck === 0 ? t('trailer.strapNone') : stopped ? undefined : t('trailer.stopFirst')}
+                  onPointerDown={noFocus}
+                  onClick={() => strapCoupled(active)}
+                >
+                  {t('trailer.strap')}
+                </button>
+              )}
+            </>
+          ) : hold.bay ? (
+            <HoldReadout hold={hold} />
+          ) : (
+            <div className="gearbox__readout gearbox__readout--small">{t('trailer.noStorage')}</div>
+          )}
           <button className={action} disabled={!stopped} title={stopped ? undefined : t('trailer.stopFirst')} onPointerDown={noFocus} onClick={() => uncoupleActive(active)}>
             {t('trailer.uncouple')}
           </button>
         </>
       )}
-      {hitch && !coupled && (
+      {hitch && !coupled && !carriedOn && (
         <>
           <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.none')}</div>
           {offer ? (

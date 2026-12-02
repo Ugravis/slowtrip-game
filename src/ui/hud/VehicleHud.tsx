@@ -4,7 +4,7 @@ import { VEHICLES, totalMass } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import { TRAILERS } from '@/game/trailer'
-import { trailerCargo, useTrailerStore } from '@/state/trailerStore'
+import { trailerLoad, useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import './VehicleHud.css'
 
@@ -74,7 +74,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
       {coupled && (
         <span className="vehicle-hud__weight vehicle-hud__train" title={t('hud.trainWeight')}>
           {t('hud.withTrailer', {
-            weight: formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass + TRAILERS[coupled].spec.mass + trailerCargo[coupled].mass),
+            weight: formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass + TRAILERS[coupled].spec.mass + trailerLoad(coupled)),
           })}
         </span>
       )}

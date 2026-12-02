@@ -1,5 +1,5 @@
 import type { ImpulseJoint, JointData, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
-import { clamp, type Vec3 } from '@/game/core/math'
+import { clamp, rotateByQuat, type Vec3 } from '@/game/core/math'
 import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
@@ -19,6 +19,7 @@ import {
   type WheelSpec,
 } from './vehicleConfig'
 import { ImpactAbsorber } from './impactAbsorber'
+import { WheelColliders } from './wheelColliders'
 import { assistRoll } from './rollAssist'
 import { applyChassisMass, chassisMass, levelSprings, NO_HITCH_LOAD, withPointLoad, type HitchLoad } from './payload'
 import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
@@ -74,6 +75,10 @@ const AIR_SPIN_DECAY = 0.98
  */
 export class SolidAxleVehicle implements VehicleSim {
   readonly wheels: WheelSpec[]
+  /** The wheels as solid cylinders against other bodies (see `WheelColliders`), on the chassis. */
+  private readonly solidWheels: WheelColliders
+  private readonly hubAt: Vec3 = { x: 0, y: 0, z: 0 }
+  private readonly inverse = { x: 0, y: 0, z: 0, w: 1 }
   readonly wheelStates: WheelState[]
   readonly articulation: number[]
   private readonly joints: ImpulseJoint[]
@@ -89,6 +94,10 @@ export class SolidAxleVehicle implements VehicleSim {
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
   bumpSpeed = 0
+  /** A wheel stood on something that moves (a carrier's deck) in the last step: the vehicle must not sleep. */
+  onMovingGround = false
+  /** Per wheel, the moving body it stood on in the last step (null: the static world, or in the air). */
+  readonly wheelGround: (RigidBody | null)[] = []
   knockSpeed = 0
   payloadMass = 0
   /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
@@ -134,6 +143,7 @@ export class SolidAxleVehicle implements VehicleSim {
     })
     this.probe = new WheelProbe(world, rapier, spec.wheelRadius, spec.wheelWidth)
     this.wheels = buildWheelSpecs(spec)
+    this.solidWheels = new WheelColliders(world, rapier, chassis, this.wheels.length, spec.wheelRadius, spec.wheelWidth)
     this.articulation = spec.axles.map(() => 0)
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
@@ -168,6 +178,8 @@ export class SolidAxleVehicle implements VehicleSim {
 
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
     this.bumpSpeed = 0
+    this.onMovingGround = false
+    this.wheelGround.fill(null)
     this.tuning = tuning
     const { spec, chassis, wheels, wheelStates } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
@@ -267,6 +279,11 @@ export class SolidAxleVehicle implements VehicleSim {
         continue
       }
 
+      // On a moving deck the tire grips relative to it, and no world anchor holds it still.
+      const groundBody = (main === floor ? floorHit?.body : sweep?.body) ?? null
+      const ground = groundBody?.velocityAtPoint(main.point as Vector) ?? null
+      if (ground) this.onMovingGround = true
+      this.wheelGround[i] = groundBody
       // Grip goes straight to the chassis: axle fore/aft and lateral motion is locked to it, and
       // pushing the light axle would leave the joint solver to relay an impulse sized for the whole
       // vehicle, which it does poorly (lateral drift, 20 Hz oscillation).
@@ -280,7 +297,8 @@ export class SolidAxleVehicle implements VehicleSim {
           load,
           driveForce: wheelForce[i]!,
           brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
-          hold: this.hold.target(i, main.point),
+          hold: ground ? null : this.hold.target(i, main.point),
+          ground,
           tire,
         },
         massShare,
@@ -312,6 +330,23 @@ export class SolidAxleVehicle implements VehicleSim {
 
     this.axles.forEach((a, i) => (this.articulation[i] = -relativeRoll(cq, a.rotation())))
     if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt, this.rollMass, this.rollHeight)
+    // The solid wheels at the hubs, carried by the chassis (its own colliders never touch them).
+    const at = chassis.translation()
+    const inv = this.inverse
+    const q = chassis.rotation()
+    inv.x = -q.x
+    inv.y = -q.y
+    inv.z = -q.z
+    inv.w = q.w
+    for (let i = 0; i < wheels.length; i++) {
+      const w = wheels[i]!
+      const axle = this.axles[w.axle]!
+      const hub = toWorld(axle.translation(), axle.rotation(), w.mount)
+      this.hubAt.x = hub.x - at.x
+      this.hubAt.y = hub.y - at.y
+      this.hubAt.z = hub.z - at.z
+      this.solidWheels.place(i, rotateByQuat(inv, this.hubAt, this.hubAt), wheelStates[i]!.steer)
+    }
     for (const impacts of this.impacts) impacts.capture(this.world, dt)
   }
 
@@ -388,5 +423,6 @@ export class SolidAxleVehicle implements VehicleSim {
 
   dispose(): void {
     for (const j of this.joints) this.world.removeImpulseJoint(j, true)
+    this.solidWheels.dispose()
   }
 }
