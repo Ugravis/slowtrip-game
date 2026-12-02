@@ -5,7 +5,7 @@ import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
 import { axleSpringScales, edgeRebound, springAccel, travelRatio } from './suspension'
-import { add, applyGrip, scale, sub } from './tireContact'
+import { add, applyGrip, guardTire, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './tirePressure'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
@@ -32,6 +32,8 @@ const MAX_HUB_SPEED = 2.5
  */
 const BUMP_STOP_STROKE = 0.06
 
+/** Tire overlap with an obstacle the guard tolerates (m): the tread sits on edges, never in them. */
+const GUARD_SLACK = 0.03
 /** Share of a wall overlap pushed back out per step (gentle: no bounce). */
 const WALL_PUSH_OUT = 0.1
 
@@ -263,6 +265,12 @@ export class IndependentVehicle implements VehicleSim {
       const mount = toWorld(cp, cq, wheels[i]!.mount)
       const hub = add(mount, scale(down, hits[i]!.length))
       this.stopAtWall(wall, hub, wheelAxis(cq, wheelStates[i]!.steer), up, massShare, dt)
+    }
+    // Then any face the sweeps missed (beside the tire, or too tall for them): the tire stays out of it.
+    for (let i = 0; i < wheels.length; i++) {
+      const hub = add(toWorld(cp, cq, wheels[i]!.mount), scale(down, wheelStates[i]!.suspensionLength))
+      const overlap = this.probe.overlap(hub, cq, wheelStates[i]!.steer, chassis)
+      if (overlap) guardTire(chassis, overlap, hub, r, up, GUARD_SLACK, dt)
     }
 
     // Hub height difference across each axle (hubs hang suspensionLength below the mounts).

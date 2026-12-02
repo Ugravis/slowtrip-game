@@ -35,6 +35,46 @@ const normalize = (a: Vec3): Vec3 => {
   return l > 1e-9 ? scale(a, 1 / l) : a
 }
 
+/** Fastest a tire overlapping an obstacle is eased back out of it (m/s): no bounce. */
+const GUARD_PUSH_SPEED = 0.1
+/** Share of the overlap past the slack eased out per step. */
+const GUARD_PUSH_OUT = 0.2
+/** Overlap normals closer than this to the suspension axis are ground the springs already carry. */
+const GUARD_MIN_ACROSS = 0.3
+/**
+ * An obstacle met lower than this below the hub (in wheel radii, plumb: a pitched body tilts the
+ * suspension axis) is an edge the tire rolls up on its springs: the guard leaves it alone. Higher,
+ * it is a face the tire can only stop against.
+ */
+const GUARD_CLIMB = 0.3
+
+/**
+ * Keeps a tire from sinking into a face past `slack` (the squash the tire model allows): the chassis
+ * stops approaching it across the suspension axis `up`, with its full point mass (a wheel share would
+ * let the rest of the vehicle push through), and eases the excess back out. Along `up` the springs
+ * carry the wheel, and edges low enough to roll up (see `GUARD_CLIMB`) are left to them.
+ */
+export const guardTire = (
+  chassis: RigidBody,
+  overlap: { point: Vec3; normal: Vec3; depth: number },
+  hub: Vec3,
+  radius: number,
+  up: Vec3,
+  slack: number,
+  dt: number,
+): void => {
+  const excess = overlap.depth - slack
+  if (excess <= 0 || hub.y - overlap.point.y > GUARD_CLIMB * radius) return
+  const n = overlap.normal
+  const across = sub(n, scale(up, dot(n, up)))
+  const k = Math.hypot(across.x, across.y, across.z)
+  if (k < GUARD_MIN_ACROSS) return
+  const dir = scale(across, 1 / k)
+  const target = Math.min((GUARD_PUSH_OUT * excess * k) / dt, GUARD_PUSH_SPEED)
+  const vn = dot(chassis.velocityAtPoint(overlap.point as Vector), dir)
+  if (vn < target) chassis.applyImpulseAtPoint(scale(dir, (target - vn) * pointMass(chassis, overlap.point, dir)), overlap.point as Vector, true)
+}
+
 export interface WheelContact {
   /** Ground point under the wheel and ground normal. */
   point: Vec3
