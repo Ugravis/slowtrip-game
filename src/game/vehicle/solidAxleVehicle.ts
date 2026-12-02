@@ -5,7 +5,7 @@ import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
 import { axleSpringScales, edgeRebound, springAccel, tireLoad, travelRatio } from './suspension'
-import { add, applyGrip, pointMass, scale, sub } from './tireContact'
+import { add, applyGrip, guardTire, pointMass, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
 import { createWheelStates, type VehicleSim, type WheelState } from './types'
@@ -45,6 +45,8 @@ const PROBE_LIFT = 2
 const PROBE_REACH = 0.1
 /** Tire squash where the rim bottoms out: past it the contact is rigid. */
 const MAX_SQUASH = 0.15
+/** Tire overlap with an obstacle the guard tolerates: the squash the edge springs work with (m). */
+const GUARD_SLACK = 0.08
 /** Contacts steeper than this (cosine to the axle up axis) also look for the ground under the hub. */
 const STEEP_COS = 0.7
 
@@ -245,6 +247,16 @@ export class SolidAxleVehicle implements VehicleSim {
       // Locked by the parking brake, otherwise rolling with the ground (radius shortened by the squash).
       this.spin[i] = input.handbrake ? 0 : vLong / (r - s.deflection)
       s.rotation -= this.spin[i]! * dt
+    }
+
+    // Last, once every wheel has pushed: no tire sinks into a face the sweeps missed or could not hold.
+    for (let i = 0; i < wheels.length; i++) {
+      const w = wheels[i]!
+      const axle = this.axles[w.axle]!
+      const aq = axle.rotation()
+      const hub = toWorld(axle.translation(), aq, w.mount)
+      const overlap = this.probe.overlap(hub, aq, wheelStates[i]!.steer, chassis)
+      if (overlap) guardTire(chassis, overlap, hub, r, rotate(aq, UP), GUARD_SLACK, dt)
     }
 
     this.axles.forEach((a, i) => (this.articulation[i] = -relativeRoll(cq, a.rotation())))
