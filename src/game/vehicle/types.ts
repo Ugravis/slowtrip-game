@@ -41,6 +41,13 @@ export interface VehicleSim {
   readonly bumpSpeed: number
   /** Fastest approach of a hard part (body, axle housing) onto the static world in the last step, in m/s. */
   readonly knockSpeed: number
+  /** Load carried in the bay, in kg (see `setPayload`). */
+  readonly payloadMass: number
+  /**
+   * Puts a load of `mass` kg centered at `center` (chassis space) in the bay: body mass, balance and
+   * grip follow; the springs take back `leveling` of its extra sag (see `levelSprings`).
+   */
+  setPayload(mass: number, center: Vec3, leveling: number): void
   /** Call once per fixed physics step, before the world steps. */
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void
   /**

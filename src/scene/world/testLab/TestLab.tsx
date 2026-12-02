@@ -4,6 +4,7 @@ import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
 import { useDebugStore } from '@/state/debugStore'
 import { FuelPump } from '../FuelPump'
+import { CargoPad } from '../CargoPad'
 import { RepairShop } from '../RepairShop'
 import { LabAnchorCandidates } from './LabAnchorCandidates'
 import { LabBollards } from './LabBollards'
@@ -86,6 +87,9 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       ))}
       {layout.repairBays.map((b) => (
         <RepairShop key={b.id} bay={b} />
+      ))}
+      {layout.cargoSites.map((s) => (
+        <CargoPad key={s.id} site={s} />
       ))}
     </>
   )

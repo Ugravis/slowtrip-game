@@ -8,7 +8,7 @@ export const coreEn = {
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
-    'Hold click to look · ZQSD drive · A get out · Hold C start / C stop engine · Hold E refuel / E repair · T winch (Shift+T switch, Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
+    'Hold click to look · ZQSD drive · A get out · Hold C start / C stop engine · Hold E refuel / E repair / E load cargo · T winch (Shift+T switch, Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
   'controls.onFoot': 'Click to look · ZQSD walk · Shift sprint · Space jump · A get in · F fly · Esc release',
   'controls.fly': 'Click to look · ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
   'controls.map': 'Drag rotate · Right-drag pan · Wheel zoom',
@@ -35,7 +35,7 @@ export const coreEn = {
   'welcome.key.drive': 'Drive / walk',
   'welcome.key.look': 'Look around',
   'welcome.key.interact': 'Get in / out',
-  'welcome.key.use': 'Refuel at a pump (hold) · repair at the workshop',
+  'welcome.key.use': 'Refuel at a pump (hold) · repair at the workshop · load / unload cargo',
   'welcome.key.winch': 'Winch: pick an anchor / unhook',
   'welcome.key.winchDrum': 'Winch: wind in / pay out (hold)',
   'welcome.key.winchSwitch': 'Winch: switch winch',
@@ -63,7 +63,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.military': 'Militaire 10x10',
 
   'controls.driving':
-    'Clic maintenu pour regarder · ZQSD conduire · A sortir · C maintenu démarrer / C couper le moteur · E maintenu faire le plein / E réparer · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
+    'Clic maintenu pour regarder · ZQSD conduire · A sortir · C maintenu démarrer / C couper le moteur · E maintenu faire le plein / E réparer / E charger · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
   'controls.onFoot': 'Clic pour regarder · ZQSD marcher · Maj sprint · Espace sauter · A monter · F vol · Échap libérer',
   'controls.fly': 'Clic pour regarder · ZQSD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
   'controls.map': 'Glisser pour tourner · Clic droit glissé pour déplacer · Molette zoom',
@@ -91,7 +91,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.key.drive': 'Conduire / marcher',
   'welcome.key.look': 'Regarder autour',
   'welcome.key.interact': 'Monter / sortir',
-  'welcome.key.use': 'Faire le plein à une pompe (maintenir) · réparer à l’atelier',
+  'welcome.key.use': 'Faire le plein à une pompe (maintenir) · réparer à l’atelier · charger / décharger',
   'welcome.key.winch': 'Treuil : choisir un ancrage / détacher',
   'welcome.key.winchDrum': 'Treuil : enrouler / dérouler (maintenir)',
   'welcome.key.winchSwitch': 'Treuil : changer de treuil',

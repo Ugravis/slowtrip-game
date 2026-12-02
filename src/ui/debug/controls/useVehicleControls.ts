@@ -1,9 +1,10 @@
 import { folder, useControls } from 'leva'
 import { useEffect } from 'react'
 import { VEHICLES, type VehicleId, type VehicleTuning } from '@/game/vehicle'
+import { setDevCargo, vehicleCargo } from '@/state/cargoStore'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel } from '@/state/vehicleStore'
-import { onEdit } from './levaUtils'
+import { onEdit, onPanelEdit } from './levaUtils'
 
 const schema = (id: VehicleId) => {
   const tuning = useDebugStore.getState().vehicle[id]
@@ -15,18 +16,17 @@ const schema = (id: VehicleId) => {
     label,
     onChange: onEdit<number>((v) => useDebugStore.getState().setVehicle(id, { [key]: v })),
   })
-  const fuelShare = (): number => Math.round((vehicleFuel[id].level / vehicleFuel[id].spec.capacity) * 100)
   return {
     tuning: { value: VEHICLES[id].spec.name, editable: false },
     Fuel: folder({
-      // Snapshot when the panel opens or the vehicle changes: the tank keeps draining meanwhile.
+      // Follows the tank (see `liveInputs`): it keeps draining meanwhile.
       fuel: {
-        value: fuelShare(),
+        value: liveInputs(id).fuel,
         min: 0,
         max: 100,
         step: 1,
         label: `fuel % (${VEHICLES[id].spec.fuel.capacity} L)`,
-        onChange: onEdit<number>((v) => vehicleFuel[id].setShare(v / 100)),
+        onChange: onPanelEdit<number>((v) => vehicleFuel[id].setShare(v / 100)),
       },
       fuelScale: {
         value: useDebugStore.getState().fuelScale,
@@ -38,14 +38,34 @@ const schema = (id: VehicleId) => {
       },
     }),
     Damage: folder({
-      // Snapshot when the panel opens or the vehicle changes, like the fuel: crashes keep adding meanwhile.
+      // Follows the damage, like the fuel: crashes keep adding meanwhile.
       damage: {
-        value: Math.round(vehicleDamage[id].points),
+        value: liveInputs(id).damage,
         min: 0,
         max: vehicleDamage[id].capacity,
         step: 10,
         label: 'damage pts',
-        onChange: onEdit<number>((v) => vehicleDamage[id].setShare(v / vehicleDamage[id].capacity)),
+        onChange: onPanelEdit<number>((v) => vehicleDamage[id].setShare(v / vehicleDamage[id].capacity)),
+      },
+    }),
+    Cargo: folder({
+      // Follows the load on board; an edit tops it up (or down) with dev ballast, never below the goods.
+      load: {
+        value: liveInputs(id).load,
+        min: 0,
+        max: VEHICLES[id].spec.cargo?.maxMass ?? 0,
+        step: 10,
+        label: 'load kg',
+        disabled: !VEHICLES[id].spec.cargo,
+        onChange: onPanelEdit<number>((v) => setDevCargo(id, v)),
+      },
+      leveling: {
+        value: useDebugStore.getState().leveling,
+        min: 0,
+        max: 1,
+        step: 0.05,
+        label: 'self-leveling',
+        onChange: onEdit<number>((v) => useDebugStore.getState().setLeveling(v)),
       },
     }),
     Suspension: folder({
@@ -87,12 +107,32 @@ export const useVehicleControls = (): void => {
   // Leva keeps the values of inputs it already knows: push the new vehicle's ones.
   useEffect(() => {
     const t = useDebugStore.getState().vehicle[active]
-    const fuel = vehicleFuel[active]
     // Leva types the nested inputs out of the top-level keys: spread like the tuning.
-    const fuelInput = { fuel: Math.round((fuel.level / fuel.spec.capacity) * 100), damage: Math.round(vehicleDamage[active].points) }
-    set({ ...pick(t, TUNED_KEYS), ...fuelInput, tuning: VEHICLES[active].spec.name })
+    set({ ...pick(t, TUNED_KEYS), ...liveInputs(active), tuning: VEHICLES[active].spec.name })
+  }, [active, set])
+  // Fuel, damage and load change in play: the sliders follow, pushed only when a shown value moves.
+  useEffect(() => {
+    let shown = liveInputs(active)
+    const id = window.setInterval(() => {
+      const now = liveInputs(active)
+      if (now.fuel === shown.fuel && now.damage === shown.damage && now.load === shown.load) return
+      shown = now
+      // Nested inputs are set by their own keys, which Leva's types only know at the top level.
+      set(now as Parameters<typeof set>[0])
+    }, LIVE_MS)
+    return () => window.clearInterval(id)
   }, [active, set])
 }
+
+/** Refresh period of the sliders that follow the game, in ms. */
+const LIVE_MS = 250
+
+/** Slider values the game moves on its own: fuel %, damage points, load kg. */
+const liveInputs = (id: VehicleId) => ({
+  fuel: Math.round((vehicleFuel[id].level / vehicleFuel[id].spec.capacity) * 100),
+  damage: Math.round(vehicleDamage[id].points),
+  load: Math.round(vehicleCargo[id].mass),
+})
 
 const TUNED_KEYS = [
   'stiffness',

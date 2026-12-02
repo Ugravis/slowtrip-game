@@ -1,0 +1,119 @@
+import { useEffect, useState, type PointerEvent } from 'react'
+import { GOOD_IDS, GOODS, type GoodId } from '@/game/cargo'
+import { useT, type MessageKey } from '@/i18n'
+import { closeCargo, transferCargo, useCargoStore, vehicleCargo } from '@/state/cargoStore'
+import { useVehicleStore } from '@/state/vehicleStore'
+import './CargoDialog.css'
+
+type Tab = 'vehicle' | 'site'
+
+/** Keeps the keys for driving: a clicked button must not take the focus. */
+const noFocus = (e: PointerEvent): void => e.preventDefault()
+
+/**
+ * Cargo window of the pad in reach, center screen: the vehicle's load and the site's goods, each a
+ * tab listing goods with their actions. The game keeps running; E, Escape or driving off closes it.
+ */
+export const CargoDialog = () => {
+  const t = useT()
+  const zone = useCargoStore((s) => s.zone)
+  // Re-reads the hold and the site after every transfer.
+  useCargoStore((s) => s.revision)
+  const active = useVehicleStore((s) => s.active)
+  const [tab, setTab] = useState<Tab>('site')
+
+  useEffect(() => {
+    if (!zone) return
+    setTab(zone.site.spec.supplies.length > 0 ? 'site' : 'vehicle')
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') closeCargo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [zone])
+
+  if (!zone) return null
+  const site = zone.site
+  const hold = vehicleCargo[active]
+  const bay = hold.bay
+  const name = (id: GoodId) => t(`cargo.good.${id}`)
+  const unit = (id: GoodId) => t('cargo.dialog.unit', { mass: GOODS[id].mass, volume: Math.round(GOODS[id].volume * 1000) })
+  const move = (id: GoodId, n: number) => () => transferCargo(active, id, n)
+  const button = (label: string, onClick: () => void, disabled = false, title?: string, extra = '') => (
+    <button className={`cargo-dialog__action ${extra}`} disabled={disabled} onPointerDown={noFocus} onClick={onClick} title={title} aria-label={title}>
+      {label}
+    </button>
+  )
+  const badge = (n: number) => <span className={`cargo-dialog__badge ${n === 0 ? 'is-zero' : ''}`}>{n}</span>
+  const onBoard = GOOD_IDS.filter((id) => hold.counts[id] > 0)
+  const units = onBoard.reduce((n, id) => n + hold.counts[id], 0)
+
+  return (
+    <div className="cargo-dialog" role="dialog" aria-label={t(`station.${site.id}` as MessageKey)}>
+      <div className="cargo-dialog__header">
+        <strong>{t(`station.${site.id}` as MessageKey)}</strong>
+        <button className="cargo-dialog__close" onPointerDown={noFocus} onClick={closeCargo} aria-label={t('cargo.dialog.close')}>
+          ✕
+        </button>
+      </div>
+      <div className="cargo-dialog__tabs" role="tablist">
+        {(['vehicle', 'site'] as const).map((id) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={`cargo-dialog__tab ${tab === id ? 'is-active' : ''}`} onPointerDown={noFocus} onClick={() => setTab(id)}>
+            {id === 'vehicle' ? (
+              <>
+                {t('cargo.dialog.vehicle')} {units > 0 && badge(units)}
+              </>
+            ) : (
+              t('cargo.dialog.site')
+            )}
+          </button>
+        ))}
+      </div>
+      <ul className="cargo-dialog__list">
+        {tab === 'vehicle' && onBoard.length === 0 && <li className="cargo-dialog__empty">{t('cargo.dialog.vehicleEmpty')}</li>}
+        {tab === 'site' && site.spec.supplies.length === 0 && <li className="cargo-dialog__empty">{t('cargo.dialog.siteEmpty')}</li>}
+        {(tab === 'vehicle' ? onBoard : site.spec.supplies).map((id) => {
+          const count = hold.counts[id]
+          const room = hold.room(id)
+          const canUnload = count > 0 && site.takes(id)
+          const canLoad = site.supplies(id) && room > 0
+          const note = tab === 'vehicle' ? (site.takes(id) ? null : t('cargo.dialog.notTaken')) : unit(id)
+          return (
+            <li key={id} className="cargo-dialog__row">
+              <span className="cargo-dialog__swatch" style={{ background: GOODS[id].color }} />
+              <span className="cargo-dialog__name">
+                {name(id)} {note && <span className="cargo-dialog__count">{note}</span>}
+              </span>
+              {/* A basket: take one out, how many are on board, put one in; then all out, or fill up. */}
+              <span className="cargo-dialog__stepper">
+                {button('−', move(id, -1), !canUnload, t('cargo.dialog.unload'), 'cargo-dialog__cell')}
+                <span className="cargo-dialog__cell cargo-dialog__qty">{count}</span>
+                {button('+', move(id, 1), !canLoad, room === 0 && site.supplies(id) ? t('cargo.dialog.full') : t('cargo.dialog.load'), 'cargo-dialog__cell')}
+              </span>
+              {tab === 'vehicle'
+                ? button(t('cargo.dialog.unloadAll'), move(id, -count), !canUnload, undefined, 'cargo-dialog__bulk')
+                : button(t('cargo.dialog.loadAll'), move(id, room), !canLoad, undefined, 'cargo-dialog__bulk')}
+            </li>
+          )
+        })}
+        {tab === 'site' && site.spec.accepts.length > 0 && (
+          <li className="cargo-dialog__accepts">
+            {t('cargo.dialog.accepts', { list: site.spec.accepts.map(name).join(', ') })}
+            <br />
+            {t('cargo.dialog.delivered', { n: site.totalDelivered() })}
+          </li>
+        )}
+      </ul>
+      {bay && (
+        <div className="cargo-dialog__footer">
+          <span>
+            {t('cargo.mass')} {Math.round(hold.mass)} / {bay.maxMass} kg
+          </span>
+          <span>
+            {t('cargo.volume')} {hold.volume.toFixed(2)} / {bay.maxVolume} m³
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}

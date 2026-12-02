@@ -12,7 +12,7 @@ const DASH_PERIOD = 13
 const STEP = 1
 const MARGIN = 6
 
-type Piece = { line: number } | { radius: number; deg: number; turn: 'L' | 'R' }
+export type Piece = { line: number } | { radius: number; deg: number; turn: 'L' | 'R' }
 
 /**
  * Mountain pass, flat: a few sweeping bends, linked esses, then a ladder of hairpins (lacets)
@@ -81,7 +81,7 @@ export const sampleRoute = (x0: number, z0: number, yaw0: number, route: Piece[]
 }
 
 /** Polyline offset `t` meters to the left of the center, straight runs merged into one segment. */
-const offsetLine = (samples: Sample[], t: number, width: number): LabSegment[] => {
+export const offsetLine = (samples: Sample[], t: number, width: number): LabSegment[] => {
   const pt = (s: Sample) => {
     const n = left(s.yaw)
     return { x: s.x + n.x * t, z: s.z + n.z * t }

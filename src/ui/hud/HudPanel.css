@@ -357,3 +357,21 @@
   width: 2px;
   background: rgb(255 255 255 / 0.6);
 }
+
+.cargo__fill {
+  background: #c9a46a;
+}
+
+.cargo__list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.cargo__swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+}

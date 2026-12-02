@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { loadMap, saveMap, type MapId } from './mapStorage'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
-import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
+import { LEVELING, VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { DEFAULT_TERRAIN_CONFIG, type TerrainConfig } from '@/game/world/terrain'
 
 export interface FogSettings {
@@ -45,6 +45,9 @@ interface DebugState {
   /** Fuel use multiplier on top of `FUEL_TIME_SCALE` (0 = endless fuel). */
   fuelScale: number
   setFuelScale: (scale: number) => void
+  /** Share of a load's extra sag the springs take back (see `levelSprings`). */
+  leveling: number
+  setLeveling: (leveling: number) => void
   setMap: (map: MapId) => void
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
@@ -73,6 +76,8 @@ export const useDebugStore = create<DebugState>()((set) => ({
   respawnToken: 0,
   fuelScale: 1,
   setFuelScale: (fuelScale) => set({ fuelScale }),
+  leveling: LEVELING,
+  setLeveling: (leveling) => set({ leveling }),
   setMap: (map) => set({ map }),
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),

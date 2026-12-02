@@ -6,6 +6,7 @@ import type { Interactor } from '@/game/interact'
 import { Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { useDebugStore } from '@/state/debugStore'
+import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
@@ -65,6 +66,8 @@ export const useVehicleLoop = (
   const { chassis } = spawnSlot(id)
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
   const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
+  /** Load last given to the simulation: re-applied when the hold or the leveling changes, or the simulation is rebuilt. */
+  const payload = useRef<{ sim: VehicleSim | null; version: number; leveling: number }>({ sim: null, version: -1, leveling: -1 })
   const towDriver = useRef(createTowDriver())
   const pull = useRef<TowPull>({ slack: 0, direction: { x: 0, y: 0, z: 0 }, mount: { x: 0, y: 0, z: 0 } })
 
@@ -137,6 +140,15 @@ export const useVehicleLoop = (
     vehicleChassis[id] = s.chassis
     for (const t of vehicleTowPoints[id]) placeTowAnchor(t, s.chassis)
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
+    // Loading changes the body's mass and balance only when the hold changes: nothing per step otherwise.
+    const hold = vehicleCargo[id]
+    const { leveling } = useDebugStore.getState()
+    if (payload.current.sim !== s || payload.current.version !== hold.version || payload.current.leveling !== leveling) {
+      s.setPayload(hold.mass, hold.center, leveling)
+      payload.current.sim = s
+      payload.current.version = hold.version
+      payload.current.leveling = leveling
+    }
     // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
     const canPark = !isActive && vehicles[id].handbrake && !towLinked(id)
     if (!parking.current.parking.update(canPark, world.timestep)) return
@@ -221,6 +233,7 @@ export const useVehicleLoop = (
     }
     interactionSystem.update(actor, axes.use, world.timestep)
     publishOffer()
+    publishCargo()
     publishWinch()
   })
 

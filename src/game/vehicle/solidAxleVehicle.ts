@@ -19,6 +19,7 @@ import {
   type WheelSpec,
 } from './vehicleConfig'
 import { ImpactAbsorber } from './impactAbsorber'
+import { applyChassisMass, chassisMass, levelSprings } from './payload'
 import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 
 /** The Rapier classes this module instantiates, injected so it never initializes the WASM itself. */
@@ -78,9 +79,10 @@ export class SolidAxleVehicle implements VehicleSim {
   tirePressure = NOMINAL_PRESSURE
   bumpSpeed = 0
   knockSpeed = 0
+  payloadMass = 0
   private tuning: VehicleTuning
   readonly bodies: readonly RigidBody[]
-  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
+  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
 
   constructor(
@@ -124,6 +126,14 @@ export class SolidAxleVehicle implements VehicleSim {
 
   applyTuning(t: VehicleTuning): void {
     this.tuning = t
+  }
+
+  setPayload(mass: number, center: Vec3, leveling: number): void {
+    this.payloadMass = mass
+    const props = chassisMass(this.spec, mass, center, this.spec.cargo?.halfExtents ?? center)
+    applyChassisMass(this.chassis, props)
+    levelSprings(this.spec, props, leveling, this.springScale)
+    this.drivetrain.setMass(totalMass(this.spec) + mass)
   }
 
   forwardSpeed(): number {
@@ -172,7 +182,7 @@ export class SolidAxleVehicle implements VehicleSim {
       s.travel = travelRatio(length, tuning)
     }
 
-    const massShare = totalMass(spec) / wheels.length
+    const massShare = (totalMass(spec) + this.payloadMass) / wheels.length
     const r = spec.wheelRadius
     this.tirePressure = approachPressure(this.tirePressure, input.tirePressure ?? NOMINAL_PRESSURE, dt)
     const tire = tireEffect(this.tirePressure)

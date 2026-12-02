@@ -5,6 +5,7 @@ import { useInteractStore } from '@/state/interactStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
+import { zoneIcon } from '@/ui/hud/zoneIcon'
 import './TouchControls.css'
 
 const SOURCE_ID = 'touch'
@@ -33,7 +34,8 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
   const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
   const nearby = usePlayerStore((s) => s.nearby !== null)
-  const zone = useInteractStore((s) => s.prompt !== null)
+  const zonePrompt = useInteractStore((s) => s.prompt)
+  const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
   const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
   const winchOn = useWinchStore(winchMenuOpen)
@@ -149,7 +151,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           onPointerCancel={setUse(false)}
           onPointerLeave={setUse(false)}
         >
-          ⛽
+          {zoneIcon(zonePrompt)}
         </button>
       )}
       {mode === 'drive' && (

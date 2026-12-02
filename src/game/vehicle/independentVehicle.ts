@@ -12,6 +12,7 @@ import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import { boxInertia, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleTuning, type WheelSpec } from './vehicleConfig'
 import { WheelProbe, onPlane, restOnPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 import { ImpactAbsorber } from './impactAbsorber'
+import { applyChassisMass, chassisMass, levelSprings } from './payload'
 
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
 const ZERO = { x: 0, y: 0, z: 0 }
@@ -76,8 +77,9 @@ export class IndependentVehicle implements VehicleSim {
   tirePressure = NOMINAL_PRESSURE
   bumpSpeed = 0
   knockSpeed = 0
+  payloadMass = 0
   readonly bodies: readonly RigidBody[]
-  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`). */
+  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
 
   constructor(
@@ -110,6 +112,14 @@ export class IndependentVehicle implements VehicleSim {
     // Tuning is read every step.
   }
 
+  setPayload(mass: number, center: Vec3, leveling: number): void {
+    this.payloadMass = mass
+    const props = chassisMass(this.spec, mass, center, this.spec.cargo?.halfExtents ?? center)
+    applyChassisMass(this.chassis, props)
+    levelSprings(this.spec, props, leveling, this.springScale)
+    this.drivetrain.setMass(totalMass(this.spec) + mass)
+  }
+
   forwardSpeed(): number {
     return dot(this.chassis.linvel(), rotateForward(this.chassis.rotation()))
   }
@@ -133,7 +143,7 @@ export class IndependentVehicle implements VehicleSim {
     const longest = tuning.restLength + tuning.maxTravel
     const shortest = tuning.restLength - tuning.maxTravel
     const r = spec.wheelRadius
-    const massShare = spec.mass / wheels.length
+    const massShare = (spec.mass + this.payloadMass) / wheels.length
     this.tirePressure = approachPressure(this.tirePressure, input.tirePressure ?? NOMINAL_PRESSURE, dt)
     const tire = tireEffect(this.tirePressure)
     // The suspension is tuned on road tires: only the squash beyond theirs moves the hub (negative when harder).

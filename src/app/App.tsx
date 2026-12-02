@@ -15,6 +15,8 @@ import { IgnitionPrompt } from '@/ui/hud/IgnitionPrompt'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
 import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
+import { CargoDialog } from '@/ui/hud/CargoDialog'
+import { CargoPanel } from '@/ui/hud/CargoPanel'
 import { DamagePanel } from '@/ui/hud/DamagePanel'
 import { FuelPanel } from '@/ui/hud/FuelPanel'
 import { WheelsPanel } from '@/ui/hud/WheelsPanel'
@@ -42,6 +44,7 @@ export const App = () => {
       {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {walking && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
+      {driving && <CargoDialog />}
       {driving && <IgnitionPrompt />}
       {driving && <DamageToast />}
       {driving && <WinchPanel touch={isTouch} />}
@@ -57,6 +60,7 @@ export const App = () => {
           <TirePressurePanel />
           <FuelPanel />
           <DamagePanel />
+          <CargoPanel />
         </HudStack>
       )}
       <BiomeLegend />
