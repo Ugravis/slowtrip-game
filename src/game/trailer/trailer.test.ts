@@ -1,7 +1,8 @@
-import RAPIER, { type World } from '@dimforge/rapier3d-compat'
+import RAPIER, { type RigidBody, type World } from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { LEVELING, VEHICLES, VEHICLE_IDS, type DriveInput, type VehicleId, type VehicleSim } from '@/game/vehicle'
-import { attitudeOf, toWorld, yawQuat } from '@/game/vehicle/attitude'
+import { bodyBounds } from '@/game/vehicle/vehicleConfig'
+import { attitudeOf, headingOf, toWorld, yawQuat } from '@/game/vehicle/attitude'
 import { DT, createBumpyWorld, createFlatWorld, createIndependent, createSolid } from '@/game/vehicle/testBench'
 import { alignToHitch, canCouple, canUncouple, nearestCoupler, trailerBrake, trailerPedal } from './coupling'
 import { FIFTH_WHEEL_STEP, accepts, couplingGap, hitchPoint, isFifthWheel, type CouplerKind, type HitchKind } from './hitch'
@@ -42,6 +43,7 @@ describe('hitches', () => {
       truck: 'hook',
       tractor: 'fifthLow',
       heavyTractor: 'fifthCombined',
+      rigidTruck: 'hook',
       military: 'hook',
     })
   })
@@ -142,10 +144,23 @@ const bigWorld = (slope: number): World => {
   return world
 }
 
+/** Flat ground with a ramp rising toward -Z from `from` m north of the origin, at `slope` (rad). */
+const rampWorld = (slope: number, from: number): World => {
+  const world = bigWorld(0)
+  const length = 3000
+  const ramp = world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed()
+      .setRotation({ x: Math.sin(slope / 2), y: 0, z: 0, w: Math.cos(slope / 2) })
+      .setTranslation(0, -0.5 * Math.cos(slope) + length * Math.sin(slope), -from - 0.5 * Math.sin(slope) - length * Math.cos(slope)),
+  )
+  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 0.5, length), ramp)
+  return world
+}
+
 const create = (world: World, id: VehicleId): VehicleSim =>
   VEHICLES[id].spec.kind === 'independent' ? createIndependent(world, 1.6, undefined, id) : createSolid(world, 1.8, undefined, id)
 
-const COUPLER: Record<TrailerId, CouplerKind> = { compact: 'ball', utility: 'hook', lowSemi: 'fifthLow', highSemi: 'fifthHigh' }
+const COUPLER: Record<TrailerId, CouplerKind> = { compact: 'ball', utility: 'hook', drawbar: 'hook', lowSemi: 'fifthLow', highSemi: 'fifthHigh' }
 
 /**
  * A vehicle on its wheels and a trailer parked just behind, its coupler in reach; returns both,
@@ -157,6 +172,8 @@ const coupled = (
   vehicle: VehicleId,
   trailer: TrailerId,
   payload = 0,
+  /** Goods in the towing vehicle's own bay, in kg. */
+  ownPayload = 0,
 ): { v: VehicleSim; t: Trailer<string>; hitch: { x: number; y: number; z: number } } => {
   const v = create(world, vehicle)
   const tuning = VEHICLES[vehicle].tuning
@@ -181,7 +198,7 @@ const coupled = (
   const bay = t.spec.cargo?.center ?? t.spec.centerOfMass
   t.setPayload(payload, bay)
   const hitchSpec = VEHICLES[vehicle].spec.hitch!
-  v.setPayload(0, ZERO, LEVELING, {
+  v.setPayload(ownPayload, ownPayload ? VEHICLES[vehicle].spec.cargo!.center : ZERO, LEVELING, {
     load: couplerLoad(t.spec, payload, bay),
     point: hitch,
     towed: t.spec.mass + payload,
@@ -215,6 +232,8 @@ describe('towing', () => {
     ['sedan', 'compact'],
     ['van4x4', 'utility'],
     ['truck', 'utility'],
+    ['rigidTruck', 'drawbar'],
+    ['rigidTruck', 'utility'],
     ['tractor', 'lowSemi'],
     ['heavyTractor', 'lowSemi'],
     ['heavyTractor', 'highSemi'],
@@ -318,6 +337,10 @@ describe('towing', () => {
     // Higher pintle hooks: the adjustable drawbar is set up to them.
     ['truck', 'utility'],
     ['military', 'utility'],
+    ['rigidTruck', 'drawbar'],
+    ['rigidTruck', 'utility'],
+    ['truck', 'drawbar'],
+    ['military', 'drawbar'],
     ['tractor', 'lowSemi'],
     ['heavyTractor', 'lowSemi'],
     ['heavyTractor', 'highSemi'],
@@ -376,5 +399,115 @@ describe('towing', () => {
     // Tires squash a few centimeters; the air suspension takes back the springs' sag.
     expect(solo.chassis.translation().y - v.chassis.translation().y).toBeLessThan(0.07)
     expect(Math.abs(attitudeOf(t.chassis.rotation()).pitch) * DEG).toBeLessThan(1)
+  })
+})
+
+describe('rigid truck and drawbar trailer', () => {
+  const heading = (b: { chassis: RigidBody }): number => headingOf(b.chassis.rotation())
+  const truck = VEHICLES.rigidTruck.spec
+  const spec = TRAILERS.drawbar.spec
+  const train = (): { v: VehicleSim; t: Trailer<string> } => {
+    const { v, t } = coupled(createFlatWorld(), 'rigidTruck', 'drawbar')
+    return { v, t }
+  }
+
+  it('puts the wheels where the photo has them', () => {
+    const rear = truck.axles.slice(1).map((a) => a.z)
+    // 6x4: one steered axle, a driven tandem about 1.35 m apart far back under the box.
+    expect(truck.axles.map((a) => a.steer)).toEqual([1, 0, 0])
+    expect(truck.axles.map((a) => a.driven)).toEqual([false, true, true])
+    expect(rear[1]! - rear[0]!).toBeCloseTo(1.35, 1)
+    const { min, max } = bodyBounds(truck)
+    const length = max.z - min.z
+    expect(length).toBeGreaterThan(9.5)
+    expect(length).toBeLessThan(10.5)
+    // Front axle just behind the nose, the tandem's middle a third of the length from the tail.
+    expect(truck.axles[0]!.z - min.z).toBeCloseTo(1.05, 1)
+    expect((max.z - (rear[0]! + rear[1]!) / 2) / length).toBeGreaterThan(0.3)
+    expect((max.z - (rear[0]! + rear[1]!) / 2) / length).toBeLessThan(0.4)
+    expect(truck.wheelBase).toBeCloseTo((rear[0]! + rear[1]!) / 2 - truck.axles[0]!.z, 1)
+    // The trailer's tandem sits under the middle of its box, a little behind it.
+    const box = spec.body[0]!
+    const mid = (spec.axles[0]!.z + spec.axles[1]!.z) / 2
+    expect(spec.axles[1]!.z - spec.axles[0]!.z).toBeCloseTo(1.35, 1)
+    expect(mid).toBeGreaterThan(box.center.z)
+    expect(mid).toBeLessThan(box.center.z + 0.15 * 2 * box.halfExtents.z)
+    expect(spec.axles.every((a) => !a.driven && a.steer === 0)).toBe(true)
+  })
+
+  it('stays within the 18.75 m of a road train, boxes at the same height', () => {
+    const t = bodyBounds(truck)
+    const d = bodyBounds(spec)
+    const hook = truck.hitch!.mount.z
+    // Truck's nose to the hook, then the trailer from its eye to its tail.
+    const total = hook - t.min.z + (d.max.z - spec.coupler.mount.z)
+    expect(total).toBeLessThan(18.75)
+    expect(total).toBeGreaterThan(17)
+    // Same roof line, within 0.1 m, once settled.
+    const { v, t: tr } = train()
+    const roof = (s: typeof truck | typeof spec, y: number): number => Math.max(...s.body.map((b) => b.center.y + b.halfExtents.y)) + y
+    const gap = Math.abs(roof(truck, v.chassis.translation().y) - roof(spec, tr.chassis.translation().y))
+    expect(gap).toBeLessThan(0.1)
+  })
+
+  it('hangs its hook under the box, level with the eye', () => {
+    const { max } = bodyBounds(truck)
+    expect(max.z - truck.hitch!.mount.z).toBeGreaterThan(1)
+    expect(accepts(truck.hitch!.kind, spec.coupler.kind)).toBe(true)
+    const { v, t } = train()
+    const h = toWorld(v.chassis.translation(), v.chassis.rotation(), truck.hitch!.mount)
+    expect(Math.abs(t.couplerPoint().y - h.y)).toBeLessThan(0.02)
+    expect(h.y).toBeGreaterThan(0.6)
+    expect(h.y).toBeLessThan(0.8)
+  })
+
+  it('backs up straight and round a bend without folding', () => {
+    const world = createFlatWorld()
+    const { v, t, hitch } = coupled(world, 'rigidTruck', 'drawbar')
+    drive(world, v, t, 'rigidTruck', 6, -0.6, 0)
+    expect(v.forwardSpeed()).toBeLessThan(-1)
+    expect(Math.abs(heading(t) - heading(v))).toBeLessThan(0.15)
+    drive(world, v, t, 'rigidTruck', 2, -0.4, 0.2)
+    expect(Math.abs(heading(t) - heading(v))).toBeLessThan(0.8)
+    expect(separation(v, t, hitch)).toBeLessThan(0.02)
+  })
+
+  it('pulls both loaded, takes full-lock turns upright, and holds highway speed', () => {
+    for (const kmh of [30, 50]) {
+      const world = createFlatWorld()
+      const { v, t, hitch } = coupled(world, 'rigidTruck', 'drawbar', 12000, 11000)
+      for (const b of [...v.bodies, t.chassis]) b.setLinvel({ x: 0, y: 0, z: -kmh / 3.6 }, true)
+      expect(drive(world, v, t, 'rigidTruck', 6, 0.4, 1), `${kmh} km/h`).toBeLessThan(0.3)
+      expect(separation(v, t, hitch)).toBeLessThan(0.02)
+    }
+    const flat = bigWorld(0)
+    const a = coupled(flat, 'rigidTruck', 'drawbar', 12000, 11000)
+    drive(flat, a.v, a.t, 'rigidTruck', 60, 1, 0)
+    expect(a.v.forwardSpeed() * 3.6).toBeGreaterThan(70)
+    // Up to speed on the flat, then a 5 % grade a few hundred meters on.
+    const hill = rampWorld(Math.atan(0.05), 300)
+    const b = coupled(hill, 'rigidTruck', 'drawbar', 12000, 11000)
+    drive(hill, b.v, b.t, 'rigidTruck', 60, 1, 0)
+    // A 5 % grade, about 40 t: well onto the ramp by then.
+    expect(b.v.chassis.translation().z).toBeLessThan(-350)
+    expect(b.v.forwardSpeed() * 3.6).toBeGreaterThan(25)
+  })
+
+  it('keeps its ride height and level under a full load', () => {
+    const world = createFlatWorld()
+    const { v, t } = coupled(world, 'rigidTruck', 'drawbar', 12000, 11000)
+    drive(world, v, t, 'rigidTruck', 3, 0, 0)
+    for (const b of [v.chassis, t.chassis]) expect(Math.abs(attitudeOf(b.rotation()).pitch) * (180 / Math.PI)).toBeLessThan(1.2)
+    expect(Math.abs(attitudeOf(v.chassis.rotation()).roll) * (180 / Math.PI)).toBeLessThan(0.5)
+  })
+
+  it('parks level on its jockey wheel once uncoupled', () => {
+    const world = createFlatWorld()
+    const { v, t } = coupled(world, 'rigidTruck', 'drawbar', 6000)
+    drive(world, v, t, 'rigidTruck', 2, 0, 0)
+    t.uncouple()
+    drive(world, v, t, 'rigidTruck', 3, 0.5, 0)
+    expect(Math.abs(attitudeOf(t.chassis.rotation()).pitch) * (180 / Math.PI)).toBeLessThan(1)
+    expect(Math.abs(t.sim.forwardSpeed())).toBeLessThan(0.1)
   })
 })

@@ -206,7 +206,7 @@ export interface VehicleTuning {
   rollAssist?: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'tractor' | 'heavyTractor' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'tractor' | 'heavyTractor' | 'rigidTruck' | 'military'
 
 const SHARED_BODY = {
   // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
@@ -892,6 +892,90 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       handbrake: 800,
       coastBrake: 15,
       maxSteer: 0.55,
+      steerRate: 1.3,
+      rollAssist: 60,
+    },
+  },
+  rigidTruck: {
+    spec: {
+      kind: 'solidAxle',
+      name: 'Rigid truck 6x4',
+      lampY: -0.2,
+      // On the box's rear bumper, under its floor.
+      tailLamps: { x: 1, y: 0.07 },
+      // Pintle hook under the box, 1.25 m ahead of its tail, about 0.7 m up (the chassis rides about 0.9 m): a drawbar trailer's eye reaches it under the floor.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.2, z: 3.75 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -4.9 } },
+        { label: 'rear', mount: { x: 0, y: -0.3, z: 4.9 } },
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -3.3 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -3.3 } },
+      ],
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 8200,
+      damageCapacity: 1700,
+      // About 300 kW: the heavy tractor's close-ratio box, for a 40 t train.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
+      // Engine under the cab, a box over the tandem: about a third of the weight on the steered axle.
+      centerOfMass: { x: 0, y: 0.6, z: -0.65 },
+      body: [
+        // Frame rails and the box's subframe, bumper to the hook: the trailer's drawbar runs on under the box.
+        { halfExtents: { x: 0.5, y: 0.2, z: 4.25 }, center: { x: 0, y: -0.01, z: -0.65 } },
+        // Cab over the engine.
+        { halfExtents: { x: 1.25, y: 1.4, z: 1.025 }, center: { x: 0, y: 1.4, z: -3.975 } },
+        // Front bumper and steps, under the cab.
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -4.4 } },
+        // Curtain-sider box, floor 1.1 m up like the trailer's, roof at 4 m; it overhangs the hook.
+        { halfExtents: { x: 1.28, y: 1.45, z: 3.925 }, center: { x: 0, y: 1.64, z: 1.075 } },
+      ],
+      // Inside the box.
+      cargo: { center: { x: 0, y: 1.64, z: 1.1 }, halfExtents: { x: 1.22, y: 1.4, z: 3.8 }, maxMass: 11000, maxVolume: 50 },
+      wheelBase: 5.5,
+      // Steered front axle, tandem drive bogie far back under the box: 6x4.
+      axles: [
+        { z: -3.95, steer: 1, driven: false },
+        { z: 0.875, steer: 0, driven: true },
+        { z: 2.225, steer: 0, driven: true },
+      ],
+      track: 2.05,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      axleMass: 700,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      tireStiffness: 900000,
+      tireDamping: 6000,
+      // 400 L tank on the left rail, between the axles. Diesel.
+      fuel: {
+        capacity: 400,
+        idleFlow: 2.5,
+        fullFlow: 90,
+        fillRate: 120,
+        tanks: [{ shape: 'cylinder', center: { x: -0.85, y: -0.1, z: -0.5 }, size: { x: 0.6, y: 0.6, z: 1.5 } }],
+        filler: { x: -1.05, y: 0.2, z: -0.8 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 13,
+      compression: 2.2,
+      relaxation: 3,
+      restLength: 0.55,
+      maxTravel: 0.25,
+      antiRoll: 25,
+      rollCenter: 1,
+      engineForce: 9200,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      lowRangeRatio: 1.8,
+      steerFadeSpeed: 16,
+      brake: 400,
+      handbrake: 800,
+      coastBrake: 15,
+      maxSteer: 0.5,
       steerRate: 1.3,
       rollAssist: 60,
     },
