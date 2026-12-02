@@ -577,7 +577,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       wheelRadius: 0.4,
       wheelWidth: 0.27,
       axleMass: 230,
-      springSpacing: 0.6,
+      // Springs out near the wheels: the lift puts the body high above the axles, it needs the roll stiffness.
+      springSpacing: 0.72,
       // Lift brackets: spring tops dropped below the frame, so the springs keep the solid axle 4x4's length.
       springTopY: -0.22,
       seatY: 0.08,
@@ -595,9 +596,10 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       relaxation: 4,
       restLength: 0.5,
       maxTravel: 0.3,
-      // No bar, like the solid axle 4x4: on solid axles it rocks the tall body side to side over bumps. Panhard rods high.
+      // No bar, like the solid axle 4x4: on solid axles it rocks the tall body side to side over bumps. Panhard rods
+      // raised with the lift.
       antiRoll: 0,
-      rollCenter: 0.6,
+      rollCenter: 0.7,
       // 7600 N in all.
       engineForce: 1900,
       maxSpeed: 38,

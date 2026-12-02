@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { attitudeOf } from './attitude'
 import { axleSpringScales } from './suspension'
 import { IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck, run } from './testBench'
 import { VEHICLES, type VehicleId } from './vehicleConfig'
@@ -41,5 +42,7 @@ describe('level ride', () => {
       const q = sim.chassis.rotation()
       const pitch = Math.asin(2 * (q.w * q.x - q.y * q.z))
       expect(Math.abs(pitch) * (180 / Math.PI), id).toBeLessThan(0.3)
+      // No lean either: every wheel pair reads its speeds before any impulse lands.
+      expect(Math.abs(attitudeOf(q).roll) * (180 / Math.PI), id).toBeLessThan(0.05)
     })
 })

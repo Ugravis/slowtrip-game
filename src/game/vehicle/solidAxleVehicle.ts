@@ -35,6 +35,13 @@ export interface RapierApi extends WheelProbeApi {
 const LOCKED_AXES = 1 | 2 | 8 | 32
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
 const ZERO = { x: 0, y: 0, z: 0 }
+
+/** A tire's impulse on its axle, held until every wheel has read its speed. */
+interface TirePush {
+  axle: RigidBody
+  push: Vec3
+  point: Vec3
+}
 const UP = { x: 0, y: 1, z: 0 }
 const DOWN = { x: 0, y: -1, z: 0 }
 /**
@@ -71,6 +78,9 @@ export class SolidAxleVehicle implements VehicleSim {
   private readonly joints: ImpulseJoint[]
   private readonly probe: WheelProbe
   private readonly spin: number[]
+  /** This step's coil-over impulses, applied once every rate is read (see `step`). */
+  private readonly springImpulses: { impulse: number; mount: Vec3; seat: Vec3 }[]
+  private readonly tirePushes: TirePush[] = []
   private readonly hold: StandstillHold
   private readonly impacts: ImpactAbsorber[]
   private steer = 0
@@ -117,6 +127,7 @@ export class SolidAxleVehicle implements VehicleSim {
     this.articulation = spec.axles.map(() => 0)
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.spin = this.wheels.map(() => 0)
+    this.springImpulses = this.wheels.map(() => ({ impulse: 0, mount: ZERO, seat: ZERO }))
     this.hold = new StandstillHold(this.wheels.length)
     this.drivetrain = new Drivetrain(this.wheels, this.spec.axles.length, this.spec.gearbox, totalMass(this.spec), this.spec.driveline)
     this.steering = new Steering(this.spec, this.wheels)
@@ -159,7 +170,11 @@ export class SolidAxleVehicle implements VehicleSim {
     const up = rotate(cq, UP)
     this.applyAntiRoll(cq, tuning.antiRoll * spec.mass * dt)
 
-    // Coil-overs: equal and opposite impulses on chassis and axle, along the chassis up axis.
+    // Coil-overs: equal and opposite impulses on chassis and axle, along the chassis up axis. Every
+    // rate is read before any impulse lands: applied as they come, each spring would see the body
+    // already moved by the ones before it, a damping bias that leans the body to one side.
+    const springs = this.springImpulses
+    const pushes = this.tirePushes
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
       const axle = this.axles[w.axle]!
@@ -173,13 +188,20 @@ export class SolidAxleVehicle implements VehicleSim {
       const elastic = springAccel(length, 0, tuning, false, rate) * sprung
       const maxDamping = Math.abs(rate) * spec.axleMass * 0.5
       const impulse = elastic + clamp(springAccel(length, rate, tuning, true) * sprung - elastic, -maxDamping, maxDamping)
-      chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
-      axle.applyImpulseAtPoint(scale(up, -impulse), seat, true)
+      const spring = springs[i]!
+      spring.impulse = impulse
+      spring.mount = mount
+      spring.seat = seat
       // Closing onto the bump stop: the body slams the axle.
       if (length < tuning.restLength - tuning.maxTravel) this.bumpSpeed = Math.max(this.bumpSpeed, -rate)
       const s = wheelStates[i]!
       s.suspensionLength = length
       s.travel = travelRatio(length, tuning)
+    }
+    for (let i = 0; i < wheels.length; i++) {
+      const { impulse, mount, seat } = springs[i]!
+      chassis.applyImpulseAtPoint(scale(up, impulse), mount, true)
+      this.axles[wheels[i]!.axle]!.applyImpulseAtPoint(scale(up, -impulse), seat, true)
     }
 
     const massShare = (totalMass(spec) + this.payloadMass) / wheels.length
@@ -214,7 +236,7 @@ export class SolidAxleVehicle implements VehicleSim {
       let main: TireContact | null = null
       for (const c of [edge, floor]) {
         if (!c) continue
-        const l = this.pushTire(axle, c, c === edge, spec, tire, dt)
+        const l = this.pushTire(axle, c, c === edge, spec, tire, dt, pushes)
         if (l > load) {
           load = l
           main = c
@@ -258,6 +280,10 @@ export class SolidAxleVehicle implements VehicleSim {
       this.spin[i] = input.handbrake ? 0 : vLong / (r - s.deflection)
       s.rotation -= this.spin[i]! * dt
     }
+    // Tire pushes land together, like the springs': applied as they come, the second wheel of an
+    // axle would damp against the speed the first one gave it, and the axle would sit tilted.
+    for (const p of pushes) p.axle.applyImpulseAtPoint(p.push, p.point, true)
+    pushes.length = 0
 
     // Last, once every wheel has pushed: no tire sinks into a face the sweeps missed or could not hold.
     for (let i = 0; i < wheels.length; i++) {
@@ -325,7 +351,7 @@ export class SolidAxleVehicle implements VehicleSim {
    * body moves off it (`edgeRebound`), instead of throwing the vehicle back off an edge it cannot climb.
    * Judged on the chassis: the light axle's own jitter would ratchet the tire into the face.
    */
-  private pushTire(axle: RigidBody, c: TireContact, edge: boolean, spec: SolidAxleSpec, tire: TireEffect, dt: number): number {
+  private pushTire(axle: RigidBody, c: TireContact, edge: boolean, spec: SolidAxleSpec, tire: TireEffect, dt: number, pushes: TirePush[]): number {
     const vn = dot(axle.velocityAtPoint(c.point as Vector), c.normal)
     // Damping follows √stiffness: the same damping ratio at every pressure.
     const load = tireLoad(Math.min(c.squash, MAX_SQUASH), vn, spec.tireStiffness * tire.stiffness, spec.tireDamping * Math.sqrt(tire.stiffness))
@@ -340,7 +366,7 @@ export class SolidAxleVehicle implements VehicleSim {
       const opening = dot(this.chassis.velocityAtPoint(c.point as Vector), c.normal)
       push = add(lift, scale(sub(push, lift), edgeRebound(opening)))
     }
-    axle.applyImpulseAtPoint(push, c.point, true)
+    pushes.push({ axle, push, point: c.point })
     return load
   }
 
