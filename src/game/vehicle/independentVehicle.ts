@@ -81,6 +81,10 @@ export class IndependentVehicle implements VehicleSim {
   payloadMass = 0
   /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
   private rollMass: number
+  /** Ground under the wheels at rest, chassis space (y). */
+  private readonly groundY: number
+  /** Height above the ground of what the bars carry (see `rollMass`): the roll assist's lever. */
+  private rollHeight: number
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
@@ -94,6 +98,8 @@ export class IndependentVehicle implements VehicleSim {
   ) {
     this.bodies = [chassis]
     this.rollMass = spec.mass
+    this.groundY = spec.mountHeight - tuning.restLength - spec.wheelRadius
+    this.rollHeight = spec.centerOfMass.y - this.groundY
     this.springScale = factorySpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Otherwise only applied at the next world step.
@@ -124,6 +130,7 @@ export class IndependentVehicle implements VehicleSim {
     const sprung = withPointLoad(props, hitch.load, hitch.point)
     // Bars rated like the springs: a loaded body (a semitrailer, a tractor under one) rolls no more than empty.
     this.rollMass = sprung.mass
+    this.rollHeight = sprung.centerOfMass.y - this.groundY
     levelSprings(this.spec, sprung, hitch.load > 0 ? Math.max(leveling, hitch.leveling) : leveling, this.springScale)
     this.drivetrain.setMass(totalMass(this.spec) + mass + hitch.towed)
   }
@@ -297,7 +304,7 @@ export class IndependentVehicle implements VehicleSim {
       const right = wheelStates[a * 2 + 1]!.suspensionLength
       this.articulation[a] = Math.atan2(right - left, spec.track)
     }
-    if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt)
+    if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt, this.rollMass, this.rollHeight)
     this.impacts.capture(this.world, dt)
   }
 

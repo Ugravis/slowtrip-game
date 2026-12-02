@@ -12,12 +12,10 @@ const ROLL_DAMPING = 12
 const CORNERING_FROM = 1
 const CORNERING_TO = 3
 /**
- * Most it pushes: this share of the turn's overturning moment, taken about a lever of `LEVER` meters
- * (the height a loaded semitrailer's weight sits above its roll axis). The rest still leans the body:
- * a turn taken far too fast still tips it over.
+ * Most it pushes: this share of the turn's overturning moment (what it carries, times the cornering,
+ * times that weight's height). The rest still leans the body: a turn taken far too fast still tips it over.
  */
-const SHARE = 0.8
-const LEVER = 1
+const SHARE = 0.4
 
 const UP = { x: 0, y: 1, z: 0 }
 const FORWARD = { x: 0, y: 0, z: -1 }
@@ -25,11 +23,13 @@ const FORWARD = { x: 0, y: 0, z: -1 }
 /**
  * Arcade roll assist against cornering: while the body turns hard and leans out of the turn past
  * `FREE_ROLL`, a torque about its forward axis pulls it back upright (`stiffness`, 1/s², per radian
- * beyond it) and damps its roll rate, never more than a share of what the turn tips it with (`SHARE`). Neither the steering nor the speed is touched: a loaded
- * semitrailer train leans and slides in a turn taken too fast, it does not tip over. Nothing holds a
- * vehicle that tips without turning, off a curb or on a side slope too steep. Call once per physics step.
+ * beyond it) and damps its roll rate, never more than a share of what the turn tips it with (`SHARE`):
+ * `mass`, kg, what the body carries (its load, a trailer's weight on its hitch), at `height` m above the
+ * ground. A tractor alone gets little help, under a loaded semitrailer much more. Neither the steering
+ * nor the speed is touched. Nothing holds a vehicle that tips without turning, off a curb or on a side
+ * slope too steep. Call once per physics step.
  */
-export const assistRoll = (body: RigidBody, stiffness: number, dt: number): void => {
+export const assistRoll = (body: RigidBody, stiffness: number, dt: number, mass: number, height: number): void => {
   // Centripetal acceleration of the turn, world space: yaw rate × velocity.
   const yaw = body.angvel().y
   const v = body.linvel()
@@ -52,7 +52,7 @@ export const assistRoll = (body: RigidBody, stiffness: number, dt: number): void
   const rate = dot(body.angvel(), forward)
   const inertia = body.principalInertia().z
   const wanted = share * inertia * (stiffness * excess * Math.sign(roll) - ROLL_DAMPING * rate)
-  const cap = SHARE * body.mass() * cornering * LEVER
+  const cap = SHARE * mass * cornering * height
   const torque = Math.max(-cap, Math.min(cap, wanted)) * dt
   body.applyTorqueImpulse({ x: forward.x * torque, y: forward.y * torque, z: forward.z * torque }, true)
 }
