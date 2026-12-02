@@ -4,7 +4,7 @@ import { dot, relativeRoll, rotate, rotateForward, toWorld, yawQuat, type Quat }
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { axleSpringScales, edgeRebound, springAccel, tireLoad, travelRatio } from './suspension'
+import { factorySpringScales, edgeRebound, springAccel, tireLoad, travelRatio } from './suspension'
 import { add, applyGrip, guardTire, pointMass, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, approachPressure, tireEffect, type TireEffect } from './tirePressure'
@@ -19,7 +19,7 @@ import {
   type WheelSpec,
 } from './vehicleConfig'
 import { ImpactAbsorber } from './impactAbsorber'
-import { applyChassisMass, chassisMass, levelSprings } from './payload'
+import { applyChassisMass, chassisMass, levelSprings, NO_HITCH_LOAD, withPointLoad, type HitchLoad } from './payload'
 import { WheelProbe, onPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 
 /** The Rapier classes this module instantiates, injected so it never initializes the WASM itself. */
@@ -92,7 +92,7 @@ export class SolidAxleVehicle implements VehicleSim {
   payloadMass = 0
   private tuning: VehicleTuning
   readonly bodies: readonly RigidBody[]
-  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`); the load re-levels it (see `levelSprings`). */
+  /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
 
   constructor(
@@ -105,7 +105,7 @@ export class SolidAxleVehicle implements VehicleSim {
   ) {
     this.tuning = tuning
     this.bodies = [chassis, ...axles]
-    this.springScale = axleSpringScales(spec)
+    this.springScale = factorySpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Rapier applies additional mass at the next world step: the first spring impulses would hit
     // near-massless bodies and blow the vehicle apart. Apply it now.
@@ -139,12 +139,14 @@ export class SolidAxleVehicle implements VehicleSim {
     this.tuning = t
   }
 
-  setPayload(mass: number, center: Vec3, leveling: number): void {
+  setPayload(mass: number, center: Vec3, leveling: number, hitch: HitchLoad = NO_HITCH_LOAD): void {
     this.payloadMass = mass
     const props = chassisMass(this.spec, mass, center, this.spec.cargo?.halfExtents ?? center)
     applyChassisMass(this.chassis, props)
-    levelSprings(this.spec, props, leveling, this.springScale)
-    this.drivetrain.setMass(totalMass(this.spec) + mass)
+    // The springs carry the trailer's share at the hitch too; the body's mass does not change (the joint pushes).
+    const sprung = withPointLoad(props, hitch.load, hitch.point)
+    levelSprings(this.spec, sprung, hitch.load > 0 ? Math.max(leveling, hitch.leveling) : leveling, this.springScale)
+    this.drivetrain.setMass(totalMass(this.spec) + mass + hitch.towed)
   }
 
   forwardSpeed(): number {

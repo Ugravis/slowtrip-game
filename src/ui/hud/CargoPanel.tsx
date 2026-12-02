@@ -1,4 +1,4 @@
-import { GOOD_IDS, GOODS } from '@/game/cargo'
+import { GOOD_IDS, GOODS, type CargoHold } from '@/game/cargo'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import { useVehicleStore } from '@/state/vehicleStore'
@@ -21,6 +21,33 @@ const Gauge = ({ label, value, max, unit }: { label: string; value: number; max:
   </>
 )
 
+/** A hold's weight and volume against its ratings, units per good; `null` without a load bay. */
+export const HoldReadout = ({ hold }: { hold: CargoHold }) => {
+  const t = useT()
+  const bay = hold.bay
+  if (!bay) return null
+  return (
+    <div>
+      <Gauge label={t('cargo.mass')} value={hold.mass} max={bay.maxMass} unit="kg" />
+      <Gauge label={t('cargo.volume')} value={hold.volume} max={bay.maxVolume} unit="m³" />
+      {hold.empty ? (
+        <div className="gearbox__readout gearbox__readout--small">{t('cargo.empty')}</div>
+      ) : (
+        <ul className="cargo__list">
+          {GOOD_IDS.filter((id) => hold.counts[id] > 0).map((id) => (
+            <li key={id} className="gearbox__readout gearbox__readout--small">
+              <span>
+                <span className="cargo__swatch" style={{ background: GOODS[id].color }} /> {t(`cargo.good.${id}`)}
+              </span>
+              <span>× {hold.counts[id]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** Load of the active vehicle: weight and volume against its ratings, units per good. Renders on load changes only. */
 export const CargoPanel = () => {
   const t = useT()
@@ -28,31 +55,9 @@ export const CargoPanel = () => {
   // Re-reads the hold when a load or delivery bumps it.
   useCargoStore((s) => s.revision)
   const hold = vehicleCargo[active]
-  const bay = hold.bay
   return (
-    <HudPanel title={t('cargo.title')} className="cargo" startCollapsed={!bay}>
-      {!bay ? (
-        <div className="gearbox__readout gearbox__readout--small">{t('cargo.none')}</div>
-      ) : (
-        <div>
-          <Gauge label={t('cargo.mass')} value={hold.mass} max={bay.maxMass} unit="kg" />
-          <Gauge label={t('cargo.volume')} value={hold.volume} max={bay.maxVolume} unit="m³" />
-          {hold.empty ? (
-            <div className="gearbox__readout gearbox__readout--small">{t('cargo.empty')}</div>
-          ) : (
-            <ul className="cargo__list">
-              {GOOD_IDS.filter((id) => hold.counts[id] > 0).map((id) => (
-                <li key={id} className="gearbox__readout gearbox__readout--small">
-                  <span>
-                    <span className="cargo__swatch" style={{ background: GOODS[id].color }} /> {t(`cargo.good.${id}`)}
-                  </span>
-                  <span>× {hold.counts[id]}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+    <HudPanel title={t('cargo.title')} className="cargo" startCollapsed={!hold.bay}>
+      {hold.bay ? <HoldReadout hold={hold} /> : <div className="gearbox__readout gearbox__readout--small">{t('cargo.none')}</div>}
     </HudPanel>
   )
 }

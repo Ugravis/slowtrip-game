@@ -130,6 +130,7 @@ export const applyGrip = (
   const up = rotate(chassis.rotation(), { x: 0, y: 1, z: 0 })
   chassis.applyImpulseAtPoint(scale(fwd, out.longImpulse), c.point, true)
   chassis.applyImpulseAtPoint(scale(lat, out.latImpulse), add(c.point, scale(up, tuning.rollCenter)), true)
-  // Wheel spin follows the real rolling speed, not the hold target.
-  return c.hold ? dot(raw, fwd) : vLong
+  // Held at a standstill, the wheel stands still: what the contact reads then is solver jitter (a
+  // coupled trailer's joint keeps some), not rolling.
+  return c.hold ? 0 : vLong
 }

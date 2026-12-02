@@ -4,6 +4,7 @@ import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
 import type { TowPointSpec, WinchSpec } from '@/game/winch'
 import type { CargoBaySpec } from '@/game/cargo'
+import type { HitchSpec } from '@/game/trailer/hitch'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -44,6 +45,11 @@ interface VehicleSpecBase {
   roadLayout?: 'transverse' | 'mid'
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
+  /**
+   * Tail lamps on a bar across the frame end (trucks with no rear body): their spread from the center
+   * line and height, chassis space. Absent: in the body's rear face, at the headlights' height.
+   */
+  tailLamps?: { x: number; y: number }
   /** Tank, filler and consumption figures. */
   fuel: FuelSpec
   /** Damage points taken before the engine breaks: `DEFAULT_CAPACITY` when absent, more for vehicles built to take hits (see `VehicleDamage`). */
@@ -62,6 +68,13 @@ interface VehicleSpecBase {
    * sills. The front one sits on the center line, under the winch where there is one.
    */
   towPoints: TowPointSpec[]
+  /** Trailer hitch at the rear, if any (see `HitchKind`). */
+  hitch?: HitchSpec
+  /**
+   * Spring rate of each axle relative to the tuning's, when the wheels carry only part of the weight
+   * (a trailer's coupler takes the rest). Absent: rated from the weight spread (see `axleSpringScales`).
+   */
+  springScales?: number[]
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -188,13 +201,14 @@ export interface VehicleTuning {
   steerRate: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'tractor' | 'heavyTractor' | 'military'
 
 const SHARED_BODY = {
-  // Recovery points on the frame ends (about 0.7 m up), side ones on the rock sliders between the axles.
+  // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
+  // side ones on the rock sliders between the axles.
   towPoints: [
     { label: 'front', mount: { x: 0, y: -0.12, z: -2.42 } },
-    { label: 'rear', mount: { x: 0, y: -0.12, z: 2.42 } },
+    { label: 'rear', mount: { x: 0, y: 0.08, z: 2.42 } },
     { label: 'left', mount: { x: -0.98, y: -0.1, z: 0 } },
     { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
   ] satisfies TowPointSpec[],
@@ -265,7 +279,8 @@ const ROAD_DRIVELINE: DrivelineSpec = { allWheelDrive: false, diffLock: false }
 const VAN_BODY = {
   towPoints: [
     { label: 'front', mount: { x: 0, y: -0.35, z: -2.85 } },
-    { label: 'rear', mount: { x: 0, y: -0.35, z: 3.14 } },
+    // On the rear bumper, above the hitch.
+    { label: 'rear', mount: { x: 0, y: -0.15, z: 3.14 } },
     { label: 'left', mount: { x: -1.02, y: -0.45, z: 0 } },
     { label: 'right', mount: { x: 1.02, y: -0.45, z: 0 } },
   ] satisfies TowPointSpec[],
@@ -394,10 +409,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'independent',
       name: 'Compact sedan',
+      // Detachable tow ball under the rear bumper, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.26, z: 2.45 } },
       // Screw-in tow eyes, low in the bumpers.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.3, z: -2.25 } },
-        { label: 'rear', mount: { x: 0, y: -0.3, z: 2.3 } },
+        // Under the tow ball.
+        { label: 'rear', mount: { x: 0, y: -0.42, z: 2.3 } },
         { label: 'left', mount: { x: -0.92, y: -0.45, z: 0 } },
         { label: 'right', mount: { x: 0.92, y: -0.45, z: 0 } },
       ],
@@ -469,6 +487,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       fuel: SHARED_FUEL,
       kind: 'independent',
       name: 'Independent 4x4',
+      // Tow ball on a drop plate under the rear crossmember, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.4, z: 2.57 } },
       winches: [WINCH_4X4],
       mass: 1800,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
@@ -496,6 +516,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       fuel: SHARED_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
+      // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 2.6 } },
       winches: [WINCH_4X4],
       mass: 1600,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
@@ -528,6 +550,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Independent front and rear (one suspension kind per vehicle).
       kind: 'independent',
       name: 'Panel van',
+      // Tow ball under the rear doors, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.4, z: 3.28 } },
       mass: 2200,
       damageCapacity: 900,
       driveline: ROAD_DRIVELINE,
@@ -564,6 +588,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
       kind: 'solidAxle',
       name: 'Panel van 4x4',
+      // Ball on a pintle hook, both drawbar trailers, on a deep drop plate (the lift): the ball at the standard height.
+      hitch: { kind: 'combined', mount: { x: 0, y: -0.59, z: 3.31 } },
       mass: 2200,
       driveline: FULL_DRIVELINE,
       gearbox: { ...VAN_BODY.gearbox, lowRange: true },
@@ -615,6 +641,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
+      // Pintle hook under the rear winch, about 0.7 m up.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.25, z: 3.62 } },
       // Hydraulic winches under the front bumper and the rear crossmember.
       winches: [
         { label: 'front', mount: { x: 0, y: 0.3, z: -3.75 } },
@@ -623,7 +651,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Recovery points on the frame ends (about 0.85 m up), the rear one under the winch; side ones between the front and middle axles.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
-        { label: 'rear', mount: { x: 0, y: -0.12, z: 3.47 } },
+        // Under the pintle hook.
+        { label: 'rear', mount: { x: 0, y: -0.45, z: 3.47 } },
         { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
         { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
       ],
@@ -696,16 +725,177 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       steerRate: 1.4,
     },
   },
+  tractor: {
+    spec: {
+      kind: 'solidAxle',
+      name: 'Road tractor 4x2',
+      // Headlights in the bumper, tail lamps on a bar across the frame end.
+      lampY: -0.2,
+      tailLamps: { x: 0.9, y: 0.02 },
+      // Low fifth wheel just ahead of the drive axle, about 1.1 m up: low semitrailers.
+      hitch: { kind: 'fifthLow', mount: { x: 0, y: 0.365, z: 1.6 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -3.1 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 2.6 } },
+        // Side ones on the cab steps.
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -2.5 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -2.5 } },
+      ],
+      // Road truck: rear-wheel drive, a lockable rear differential, no transfer case.
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 6200,
+      damageCapacity: 1500,
+      gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 600, peakRpm: 1500, maxRpm: 2100, lowRange: false, converterRatio: 1.9 },
+      // Engine under the cab: nose-heavy without a trailer (about 60 % on the front axle).
+      centerOfMass: { x: 0, y: 0.35, z: -0.3 },
+      body: [
+        // Frame rails, bumper to tail: their top stays under the semitrailers' floor; the tail ends just
+        // behind the drive wheels.
+        { halfExtents: { x: 0.5, y: 0.13, z: 2.875 }, center: { x: 0, y: -0.02, z: -0.275 } },
+        // Cab over the engine.
+        { halfExtents: { x: 1.25, y: 1.3, z: 1.1 }, center: { x: 0, y: 1.25, z: -2 } },
+        // Front bumper and steps, under the cab.
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.5 } },
+      ],
+      wheelBase: 3.7,
+      axles: [
+        { z: -1.8, steer: 1, driven: false },
+        { z: 1.9, steer: 0, driven: true },
+      ],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      // Drive axle with twin wheels: heavy, which also keeps the stiff tires stable at the physics step.
+      axleMass: 900,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      // Twin rear tires and a fifth wheel's load: stiff, and damped for the axle mass.
+      tireStiffness: 1000000,
+      tireDamping: 7300,
+      // 400 L tank on the left rail, behind the cab. Diesel.
+      fuel: {
+        capacity: 400,
+        idleFlow: 2.5,
+        fullFlow: 90,
+        fillRate: 120,
+        tanks: [{ shape: 'cylinder', center: { x: -0.85, y: -0.1, z: 0 }, size: { x: 0.6, y: 0.6, z: 1.5 } }],
+        filler: { x: -1.05, y: 0.2, z: -0.3 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 16,
+      compression: 2.4,
+      relaxation: 3.3,
+      restLength: 0.45,
+      maxTravel: 0.22,
+      antiRoll: 25,
+      rollCenter: 0.55,
+      // Per wheel, 36 kN in all: built to pull a loaded semitrailer, about 37 t.
+      engineForce: 9000,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      steerFadeSpeed: 18,
+      brake: 400,
+      handbrake: 700,
+      coastBrake: 15,
+      maxSteer: 0.6,
+      steerRate: 1.4,
+    },
+  },
+  heavyTractor: {
+    spec: {
+      kind: 'solidAxle',
+      name: 'Heavy tractor 6x4',
+      lampY: -0.2,
+      tailLamps: { x: 0.9, y: 0 },
+      // Height-adjustable fifth wheel ahead of the rear bogie, at its high level about 1.4 m up (1.1 m lowered):
+      // the frame stays under both semitrailer floors.
+      hitch: { kind: 'fifthCombined', mount: { x: 0, y: 0.47, z: 1.8 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -3.35 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 3.35 } },
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -2.75 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -2.75 } },
+      ],
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 7600,
+      damageCapacity: 1800,
+      gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
+      centerOfMass: { x: 0, y: 0.35, z: -0.2 },
+      body: [
+        { halfExtents: { x: 0.5, y: 0.13, z: 3.35 }, center: { x: 0, y: -0.05, z: 0 } },
+        { halfExtents: { x: 1.25, y: 1.4, z: 1.15 }, center: { x: 0, y: 1.4, z: -2.2 } },
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.75 } },
+      ],
+      wheelBase: 4.075,
+      // Steered front axle, tandem drive bogie: 6x4.
+      axles: [
+        { z: -2, steer: 1, driven: false },
+        { z: 1.4, steer: 0, driven: true },
+        { z: 2.75, steer: 0, driven: true },
+      ],
+      track: 2.05,
+      wheelRadius: 0.55,
+      wheelWidth: 0.4,
+      axleMass: 700,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      tireStiffness: 900000,
+      tireDamping: 6000,
+      fuel: {
+        capacity: 600,
+        idleFlow: 3,
+        fullFlow: 110,
+        fillRate: 150,
+        tanks: [
+          { shape: 'cylinder', center: { x: -0.85, y: -0.1, z: -0.2 }, size: { x: 0.6, y: 0.6, z: 1.3 } },
+          { shape: 'cylinder', center: { x: 0.85, y: -0.1, z: -0.2 }, size: { x: 0.6, y: 0.6, z: 1.3 } },
+        ],
+        filler: { x: -1.05, y: 0.2, z: -0.5 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 13,
+      compression: 2.2,
+      relaxation: 3,
+      restLength: 0.55,
+      maxTravel: 0.25,
+      antiRoll: 25,
+      rollCenter: 0.55,
+      // Per wheel, 40 kN in all.
+      engineForce: 6700,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      lowRangeRatio: 1.8,
+      steerFadeSpeed: 16,
+      brake: 400,
+      handbrake: 800,
+      coastBrake: 15,
+      maxSteer: 0.55,
+      steerRate: 1.3,
+    },
+  },
   military: {
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',
+      // Pintle hook on the hull's tail, about 0.9 m up.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.2, z: 5.42 } },
       // Recovery winch in the nose of the hull.
       winches: [{ label: 'front', mount: { x: 0, y: 0.4, z: -5.35 } }],
       // Tow eyes on the hull's lower edge (about 1 m up), front one under the winch; side ones in the gap between the axle groups.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.12, z: -5.27 } },
-        { label: 'rear', mount: { x: 0, y: -0.12, z: 5.27 } },
+        // Under the pintle hook.
+        { label: 'rear', mount: { x: 0, y: -0.42, z: 5.27 } },
         { label: 'left', mount: { x: -1.28, y: -0.1, z: -0.75 } },
         { label: 'right', mount: { x: 1.28, y: -0.1, z: -0.75 } },
       ],

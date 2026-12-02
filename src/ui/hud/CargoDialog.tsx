@@ -2,17 +2,21 @@ import { useEffect, useState, type PointerEvent } from 'react'
 import { GOOD_IDS, GOODS, type GoodId } from '@/game/cargo'
 import { useT, type MessageKey } from '@/i18n'
 import { closeCargo, transferCargo, useCargoStore, vehicleCargo } from '@/state/cargoStore'
+import { trailerCargo, useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import './CargoDialog.css'
 
 type Tab = 'vehicle' | 'site'
+/** Where goods go and come from: the vehicle and its trailer are two separate holds. */
+type Container = 'vehicle' | 'trailer'
 
 /** Keeps the keys for driving: a clicked button must not take the focus. */
 const noFocus = (e: PointerEvent): void => e.preventDefault()
 
 /**
  * Cargo window of the pad in reach, center screen: the vehicle's load and the site's goods, each a
- * tab listing goods with their actions. The game keeps running; E, Escape or driving off closes it.
+ * tab listing goods with their actions. With a trailer coupled, the player picks which hold the
+ * goods go into and come out of: the vehicle's or the trailer's. The game keeps running; E, Escape or driving off closes it.
  */
 export const CargoDialog = () => {
   const t = useT()
@@ -21,10 +25,14 @@ export const CargoDialog = () => {
   useCargoStore((s) => s.revision)
   const active = useVehicleStore((s) => s.active)
   const [tab, setTab] = useState<Tab>('site')
+  const coupled = useTrailerStore((s) => s.coupled)
+  const [container, setContainer] = useState<Container>('vehicle')
 
   useEffect(() => {
     if (!zone) return
     setTab(zone.site.spec.supplies.length > 0 ? 'site' : 'vehicle')
+    // A vehicle without a bay (a tractor) loads its trailer.
+    setContainer(vehicleCargo[useVehicleStore.getState().active].bay ? 'vehicle' : 'trailer')
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') closeCargo()
     }
@@ -34,11 +42,13 @@ export const CargoDialog = () => {
 
   if (!zone) return null
   const site = zone.site
-  const hold = vehicleCargo[active]
+  const trailerHold = coupled && trailerCargo[coupled].bay ? trailerCargo[coupled] : null
+  const inTrailer = container === 'trailer' && trailerHold !== null
+  const hold = inTrailer ? trailerHold : vehicleCargo[active]
   const bay = hold.bay
   const name = (id: GoodId) => t(`cargo.good.${id}`)
   const unit = (id: GoodId) => t('cargo.dialog.unit', { mass: GOODS[id].mass, volume: Math.round(GOODS[id].volume * 1000) })
-  const move = (id: GoodId, n: number) => () => transferCargo(active, id, n)
+  const move = (id: GoodId, n: number) => () => transferCargo(hold, id, n)
   const button = (label: string, onClick: () => void, disabled = false, title?: string, extra = '') => (
     <button className={`cargo-dialog__action ${extra}`} disabled={disabled} onPointerDown={noFocus} onClick={onClick} title={title} aria-label={title}>
       {label}
@@ -56,12 +66,30 @@ export const CargoDialog = () => {
           ✕
         </button>
       </div>
+      {trailerHold && (
+        <div className="cargo-dialog__containers" role="radiogroup" aria-label={t('cargo.dialog.container')}>
+          <span>{t('cargo.dialog.container')}</span>
+          {(['vehicle', 'trailer'] as const).map((id) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={(id === 'trailer') === inTrailer}
+              className={`cargo-dialog__container ${(id === 'trailer') === inTrailer ? 'is-active' : ''}`}
+              disabled={id === 'vehicle' && !vehicleCargo[active].bay}
+              onPointerDown={noFocus}
+              onClick={() => setContainer(id)}
+            >
+              {id === 'vehicle' ? t('cargo.dialog.vehicle') : t(`trailer.${coupled!}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="cargo-dialog__tabs" role="tablist">
         {(['vehicle', 'site'] as const).map((id) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`cargo-dialog__tab ${tab === id ? 'is-active' : ''}`} onPointerDown={noFocus} onClick={() => setTab(id)}>
             {id === 'vehicle' ? (
               <>
-                {t('cargo.dialog.vehicle')} {units > 0 && badge(units)}
+                {inTrailer ? t(`trailer.${coupled!}`) : t('cargo.dialog.vehicle')} {units > 0 && badge(units)}
               </>
             ) : (
               t('cargo.dialog.site')

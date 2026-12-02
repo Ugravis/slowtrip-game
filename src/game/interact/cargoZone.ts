@@ -34,7 +34,7 @@ export class CargoZone extends InteractableZone {
   }
 
   offer(actor: Interactor): ZoneOffer & { prompt: CargoPrompt } {
-    if (!actor.spec.cargo) return { prompt: 'noCargoBay', usable: false }
+    if (!actor.spec.cargo && !actor.trailerBay) return { prompt: 'noCargoBay', usable: false }
     if (Math.abs(actor.speed) > STILL_SPEED) {
       this.open = false
       return { prompt: 'stopToLoad', usable: false }

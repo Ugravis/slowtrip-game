@@ -63,6 +63,10 @@ export const axleSpringScales = (spec: Pick<VehicleSpec, 'axles' | 'centerOfMass
   return raw.map((k) => Math.max(MIN_SPRING_SCALE, k / mean))
 }
 
+/** Spring rates as built: the spec's own when it has them, otherwise rated from the weight spread. */
+export const factorySpringScales = (spec: Pick<VehicleSpec, 'axles' | 'centerOfMass' | 'springScales'>): number[] =>
+  spec.springScales ? [...spec.springScales] : axleSpringScales(spec)
+
 /** Position within the travel: 0 full droop, 0.5 rest length, 1 full bump. */
 export const travelRatio = (length: number, t: VehicleTuning): number =>
   clamp((t.restLength + t.maxTravel - length) / (2 * t.maxTravel), 0, 1)

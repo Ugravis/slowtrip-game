@@ -38,11 +38,13 @@ export const closeCargo = (): void => {
   useCargoStore.setState({ zone: null })
 }
 
-/** Loads (n > 0) or unloads (n < 0) units of `good` at the open pad; returns how many moved. */
-export const transferCargo = (vehicle: VehicleId, good: GoodId, n: number): number => {
+/**
+ * Loads (n > 0) or unloads (n < 0) units of `good` at the open pad, into or out of `hold`: the
+ * vehicle's or its trailer's, as the player picks. Returns how many moved.
+ */
+export const transferCargo = (hold: CargoHold, good: GoodId, n: number): number => {
   const { zone, revision } = useCargoStore.getState()
   if (!zone) return 0
-  const hold = vehicleCargo[vehicle]
   const moved = n > 0 ? zone.site.loadInto(hold, good, n) : zone.site.unloadFrom(hold, good, -n)
   if (moved > 0) useCargoStore.setState({ revision: revision + 1 })
   return moved

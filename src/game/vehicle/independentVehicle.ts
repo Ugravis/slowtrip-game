@@ -4,7 +4,7 @@ import { dot, rotate, rotateForward, toWorld, yawQuat } from './attitude'
 import { computeDrive, type DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, Drivetrain } from './drivetrain'
 import { Steering } from './steering'
-import { axleSpringScales, edgeRebound, springAccel, travelRatio } from './suspension'
+import { factorySpringScales, edgeRebound, springAccel, travelRatio } from './suspension'
 import { add, applyGrip, guardTire, scale, sub } from './tireContact'
 import { StandstillHold } from './standstillHold'
 import { NOMINAL_PRESSURE, NOMINAL_TIRE, approachPressure, tireEffect } from './tirePressure'
@@ -12,7 +12,7 @@ import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import { boxInertia, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleTuning, type WheelSpec } from './vehicleConfig'
 import { WheelProbe, onPlane, restOnPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 import { ImpactAbsorber } from './impactAbsorber'
-import { applyChassisMass, chassisMass, levelSprings } from './payload'
+import { applyChassisMass, chassisMass, levelSprings, NO_HITCH_LOAD, withPointLoad, type HitchLoad } from './payload'
 
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
 const ZERO = { x: 0, y: 0, z: 0 }
@@ -79,7 +79,7 @@ export class IndependentVehicle implements VehicleSim {
   knockSpeed = 0
   payloadMass = 0
   readonly bodies: readonly RigidBody[]
-  /** Spring rate of each axle relative to the tuning's (see `axleSpringScales`); the load re-levels it (see `levelSprings`). */
+  /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
   private readonly springScale: number[]
 
   constructor(
@@ -90,7 +90,7 @@ export class IndependentVehicle implements VehicleSim {
     tuning: VehicleTuning,
   ) {
     this.bodies = [chassis]
-    this.springScale = axleSpringScales(spec)
+    this.springScale = factorySpringScales(spec)
     chassis.setAdditionalMassProperties(spec.mass, spec.centerOfMass, boxInertia(spec), IDENTITY, true)
     // Otherwise only applied at the next world step.
     chassis.recomputeMassPropertiesFromColliders()
@@ -112,12 +112,14 @@ export class IndependentVehicle implements VehicleSim {
     // Tuning is read every step.
   }
 
-  setPayload(mass: number, center: Vec3, leveling: number): void {
+  setPayload(mass: number, center: Vec3, leveling: number, hitch: HitchLoad = NO_HITCH_LOAD): void {
     this.payloadMass = mass
     const props = chassisMass(this.spec, mass, center, this.spec.cargo?.halfExtents ?? center)
     applyChassisMass(this.chassis, props)
-    levelSprings(this.spec, props, leveling, this.springScale)
-    this.drivetrain.setMass(totalMass(this.spec) + mass)
+    // The springs carry the trailer's share at the hitch too; the body's mass does not change (the joint pushes).
+    const sprung = withPointLoad(props, hitch.load, hitch.point)
+    levelSprings(this.spec, sprung, hitch.load > 0 ? Math.max(leveling, hitch.leveling) : leveling, this.springScale)
+    this.drivetrain.setMass(totalMass(this.spec) + mass + hitch.towed)
   }
 
   forwardSpeed(): number {
@@ -135,7 +137,7 @@ export class IndependentVehicle implements VehicleSim {
     const wheelForce = this.drivetrain.force
     this.steer = cmd.steer
     this.steering.update(cmd.steer, input.rearSteer ?? false, speed, dt)
-    this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0, input.handbrake)
+    this.hold.update(this.forwardSpeed(), cmd.engineForce !== 0 || input.freeRolling === true, input.handbrake)
     const cp = chassis.translation()
     const cq = chassis.rotation()
     const up = rotate(cq, UP)

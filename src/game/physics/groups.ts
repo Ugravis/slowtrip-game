@@ -4,12 +4,18 @@ export const PROP_GROUP = 3
 /** Collision group of solid axle housings: the wheel probes sweep right past them. */
 export const AXLE_GROUP = 2
 
+/** Collision group of trailers: bodies, stands. The wheel probes sweep right past them. */
+export const TRAILER_GROUP = 5
+
+/** Trailers collide with everything, like a vehicle chassis. */
+export const TRAILER_COLLIDER_GROUPS = ((1 << TRAILER_GROUP) << 16) | 0xffff
+
 /**
- * Wheel probe query groups: everything but props and axles. A wheel landing on a
+ * Wheel probe query groups: everything but props, axles and trailers. A wheel landing on a
  * cone tip reads as an instant 1 m step and launches the vehicle; an axle housing
- * sits inside its own wheels.
+ * sits inside its own wheels; a tractor's drive wheels sit under the nose of its semitrailer.
  */
-export const WHEEL_QUERY_GROUPS = ((0xffff << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << AXLE_GROUP))) >>> 0
+export const WHEEL_QUERY_GROUPS = ((0xffff << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << AXLE_GROUP) & ~(1 << TRAILER_GROUP))) >>> 0
 
 /** Collision group of the walker's capsule. */
 export const WALKER_GROUP = 4

@@ -138,4 +138,10 @@ describe('InteractionSystem with a cargo pad', () => {
     expect(zone.open).toBe(false)
     expect(system.offer).toEqual({ prompt: 'noCargoBay', usable: false })
   })
+
+  it('opens for a vehicle without a load bay whose trailer has one', () => {
+    const { system, zone } = pad()
+    system.update({ ...sedanAt(1), spec: VEHICLES.tractor.spec, trailerBay: true }, true, 0.1)
+    expect(zone.open).toBe(true)
+  })
 })
