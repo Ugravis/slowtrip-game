@@ -33,6 +33,21 @@ export const DEFAULT_DRIVETRAIN: DrivetrainState = {
 const FORCE_TAU = 0.1
 /** Off the throttle, the eased force bleeds away over this time constant (it is not applied meanwhile). */
 const IDLE_TAU = 0.5
+/**
+ * Launch: below this forward speed (m/s) the drive force builds progressively, whatever the gear and
+ * range, so a full pedal from a standstill eases the vehicle off instead of jolting it (low range
+ * included: the limit is on the vehicle's acceleration, not on the pedal). It fades out toward this speed.
+ */
+const LAUNCH_SPEED = 3
+/**
+ * At a standstill the drive force rises by at most this much vehicle acceleration per second (m/s³),
+ * and by the second while an obstacle slows the vehicle down (nothing to jolt, and a slow build would
+ * let a rock stop it dead). Blended over decelerations up to `LAUNCH_ACCEL` (m/s²).
+ */
+const LAUNCH_JERK = 5
+const BLOCKED_JERK = 30
+const LAUNCH_ACCEL = 1
+const G = 9.81
 /** Engine load and the limit diagnosis are smoothed over these time constants, in seconds. */
 const ACCEL_TAU = 0.25
 const LOAD_TAU = 0.3
@@ -129,6 +144,9 @@ export class Drivetrain {
   private speed = Number.NaN
   /** Low-passed acceleration along the chassis forward axis, in m/s². */
   private accel = 0
+  /** Most drive force the launch allows this step, in N (see `LAUNCH_SPEED`). */
+  private launch = 0
+  private launchSign = 0
   private gripLimited = 0
   private powerLimited = 0
   private readonly loads: number[]
@@ -180,13 +198,16 @@ export class Drivetrain {
    * Each wheel's force then eases toward its share (driveline inertia), so a tire whose load
    * bounces does not pulse the torque; lifting off the throttle drops it at once.
    * Uses the settings of the last `update`, as far as the hardware honors them.
+   * `grade`: sine of the chassis pitch, positive nose up (the launch holds the vehicle on a slope at once).
    */
   split(
     total: number,
     wheelLoads: readonly { load: number }[],
     tuning: Pick<VehicleTuning, 'frictionSlip' | 'lowRangeRatio' | 'engineForce'>,
     dt: number,
+    grade = 0,
   ): void {
+    total = this.limitLaunch(total, grade, dt)
     this.rangeRatio = this.lowRange ? tuning.lowRangeRatio : 1
     for (let i = 0; i < wheelLoads.length; i++) this.loads[i] = wheelLoads[i]!.load
     distributeDrive(total, this.wheels, this.loads, this.axleCount, this.effective, tuning.frictionSlip, this.target)
@@ -200,6 +221,32 @@ export class Drivetrain {
       this.force[i] = total === 0 ? 0 : this.eased[i]!
     }
     this.diagnose(total, tuning.engineForce, dt)
+  }
+
+  /**
+   * Caps the drive force near a standstill: it builds at `LAUNCH_JERK` (faster as the speed rises, or
+   * while an obstacle slows the vehicle), from the force that holds the vehicle on the slope. Lifting
+   * off lets the cap bleed slowly, so short pedal taps resume where the last one left off. Before any
+   * `update` (speed unknown), no cap.
+   */
+  private limitLaunch(total: number, grade: number, dt: number): number {
+    const sign = Math.sign(total)
+    if (sign === 0) {
+      this.launch *= Math.exp(-dt / IDLE_TAU)
+      return 0
+    }
+    if (sign !== this.launchSign) this.launch = 0
+    this.launchSign = sign
+    const want = Math.abs(total)
+    const s = Math.abs(this.speed) / LAUNCH_SPEED
+    if (!(s < 1)) {
+      this.launch = want
+      return total
+    }
+    const hold = this.mass * G * Math.max(0, sign * grade)
+    const jerk = BLOCKED_JERK + (LAUNCH_JERK - BLOCKED_JERK) * clamp(1 + (sign * this.accel) / LAUNCH_ACCEL, 0, 1)
+    this.launch = Math.min(want, Math.max(hold, this.launch + (jerk * this.mass * dt) / (1 - s)))
+    return sign * this.launch
   }
 
   /** Engine load and drive limit, from the push placed on the tires and how the vehicle answers. */
