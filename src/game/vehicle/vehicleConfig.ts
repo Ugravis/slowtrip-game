@@ -544,7 +544,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       compression: 1.6,
       relaxation: 2.3,
       restLength: 0.5,
-      maxTravel: 0.2,
+      // Enough travel not to bottom out over bumps at speed.
+      maxTravel: 0.26,
       // Tall body: firm bars.
       antiRoll: 25,
       rollCenter: 0.2,
@@ -588,14 +589,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
     tuning: {
       ...VAN_DRIVE,
-      // Static sag ≈ 12 cm; damping ratio ≈ 0.5 / 0.7, for the heavy axles.
+      // Static sag ≈ 12 cm; damping ratio ≈ 0.6 / 0.9: the tall body rocks on lighter dampers.
       stiffness: 20,
-      compression: 2.2,
-      relaxation: 3.1,
+      compression: 2.8,
+      relaxation: 4,
       restLength: 0.5,
       maxTravel: 0.3,
-      // Tall body: some bar, Panhard rods high.
-      antiRoll: 15,
+      // No bar, like the solid axle 4x4: on solid axles it rocks the tall body side to side over bumps. Panhard rods high.
+      antiRoll: 0,
       rollCenter: 0.6,
       // 7600 N in all.
       engineForce: 1900,
