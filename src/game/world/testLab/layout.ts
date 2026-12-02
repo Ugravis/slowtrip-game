@@ -1,4 +1,5 @@
 import { blockHeightAt, toWorld, type HeightBlock } from './blocks'
+import { depotAndRefuge } from './cargoSites'
 import { fuelStation } from './fuelStation'
 import { repairShop } from './repairShop'
 import { laneChange, skidPad, straight } from './courseStations'
@@ -12,6 +13,8 @@ import type { LabStation, TestLabLayout } from './types'
 import { propAnchorCandidates, winchPark } from './winchStation'
 
 const SIZE = 800
+/** Where the mountain road starts, heading north. */
+const MOUNTAIN_ROAD = { x: -130, z: -40 }
 
 export interface LabVehicleSize {
   wheelBase: number
@@ -29,6 +32,8 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   const fuel = fuelStation(40, 25)
   // East of the fuel station, same row.
   const repair = repairShop(65, 25)
+  // East of the repair shop, same row; the refuge it supplies just beyond, past one bend.
+  const { depot, refuge } = depotAndRefuge(92, 25)
   const out: StationOut[] = [
     steppedRamp(-90),
     continuousRamp(-75),
@@ -46,9 +51,11 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     hardGround(105),
     skidPad(110),
     straight(270, -340, 340),
-    mountainRoad(-130, -40),
+    mountainRoad(MOUNTAIN_ROAD.x, MOUNTAIN_ROAD.z),
     fuel,
     repair,
+    depot,
+    refuge,
     // West of the fleet.
     ...winchPark(),
   ]
@@ -65,6 +72,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     rings: out.flatMap((o) => o.rings ?? []),
     pumps: fuel.pumps,
     repairBays: repair.bays,
+    cargoSites: [depot.site, refuge.site],
     bollards: out.flatMap((o) => o.bollards ?? []),
     anchors: [],
     anchorCandidates: [],

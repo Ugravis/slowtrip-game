@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import { VEHICLES, totalMass } from '@/game/vehicle'
 import { useT } from '@/i18n'
+import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import './VehicleHud.css'
 
@@ -31,6 +32,8 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
+  // The weight counts the load: re-read when it changes.
+  useCargoStore((s) => s.revision)
   const { toggleHandbrake, toggleLights } = useVehicleStore.getState()
   const engineRef = useRef<HTMLButtonElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
@@ -63,7 +66,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
       )}
       <span className="vehicle-hud__name">{t(`vehicle.${active}`)}</span>
       <span className="vehicle-hud__weight" title={t('hud.totalWeight')}>
-        {formatWeight(totalMass(VEHICLES[active].spec))}
+        {formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass)}
       </span>
       <span className="vehicle-hud__speed">
         <span ref={speedRef}>0</span> km/h

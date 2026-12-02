@@ -1,5 +1,6 @@
 import { useT, type MessageKey } from '@/i18n'
 import { useInteractStore } from '@/state/interactStore'
+import { zoneIcon } from './zoneIcon'
 import './InteractPrompt.css'
 
 /** Driving: what the interactive zone in reach offers, and the key held to use it. */
@@ -12,7 +13,7 @@ export const ZonePrompt = ({ touch }: { touch: boolean }) => {
   return (
     <div className={`interact-prompt interact-prompt--zone ${touch ? 'is-touch' : ''}`}>
       {usable && !touch && <kbd>E</kbd>}
-      {usable && touch && '⛽ '}
+      {usable && touch && `${zoneIcon(prompt)} `}
       {text}
     </div>
   )

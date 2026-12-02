@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/game/core/math'
 import type { Anchor } from '@/game/winch'
-import type { HeightBlock } from './blocks'
+import type { GoodId } from '@/game/cargo'
+import type { HeightBlock, Placement } from './blocks'
 
 /** Text painted on a surface. Reads upright for a driver heading `yaw`; `pitch` tilts it onto a slope. */
 export interface LabLabel {
@@ -78,6 +79,20 @@ export interface LabRepairBay {
   length: number
 }
 
+/** Loading / unloading pad: what it supplies and takes (see `CargoSite`), its goods on the pad's right. */
+export interface LabCargoSite {
+  id: string
+  /** Props: stacked goods (depot), a woodpile and a fire ring (refuge). */
+  kind: 'depot' | 'refuge'
+  supplies: GoodId[]
+  accepts: GoodId[]
+  /** Pad center, on the floor, and heading: also the reach center. */
+  place: Placement
+  /** Pad extents, in meters: across, along the heading. */
+  width: number
+  length: number
+}
+
 /** Steel recovery post, standing on `base`: a winch anchor. */
 export interface LabBollard {
   base: Vec3
@@ -102,6 +117,7 @@ export interface TestLabLayout {
   rings: LabRing[]
   pumps: LabFuelPump[]
   repairBays: LabRepairBay[]
+  cargoSites: LabCargoSite[]
   bollards: LabBollard[]
   /** Winch anchors: the bollards, plus every prop strong enough to pull on. */
   anchors: Anchor[]

@@ -198,7 +198,7 @@ export const burnFuel = (tank: FuelTank, sim: VehicleSim, running: boolean, dt: 
     diffLock: effective.diffLock,
     lowRange: effective.lowRange,
     tirePressure: sim.tirePressure,
-    mass: totalMass(spec),
+    mass: totalMass(spec) + sim.payloadMass,
     dragArea: vehicleDragArea(spec),
   })
   tank.consume(flow, dt, scale)

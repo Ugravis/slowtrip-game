@@ -165,8 +165,8 @@ export class Drivetrain {
     private readonly wheels: readonly WheelSpec[],
     private readonly axleCount: number,
     gearbox: GearboxSpec,
-    /** Total vehicle mass, in kg. */
-    private readonly mass: number,
+    /** Total vehicle mass, in kg, load included (see `setMass`). */
+    private mass: number,
     private readonly driveline: DrivelineSpec = FULL_DRIVELINE,
   ) {
     this.gearbox = new Gearbox(gearbox)
@@ -175,6 +175,11 @@ export class Drivetrain {
     this.loads = wheels.map(() => 0)
     this.target = wheels.map(() => 0)
     this.eased = wheels.map(() => 0)
+  }
+
+  /** The vehicle took on or dropped a load: total mass, in kg. */
+  setMass(mass: number): void {
+    this.mass = mass
   }
 
   /** Settles the range, gear and driven wheels; call before `computeDrive`, with `gearbox.traction`. */

@@ -3,6 +3,7 @@ import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
 import type { TowPointSpec, WinchSpec } from '@/game/winch'
+import type { CargoBaySpec } from '@/game/cargo'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -52,6 +53,8 @@ interface VehicleSpecBase {
    * vehicle's weight (see `Winch`).
    */
   winches?: WinchSpec[]
+  /** Load bay, if the vehicle has room to haul goods: the race car has none. */
+  cargo?: CargoBaySpec
   /**
    * Tow points, front, rear and on both sides: where another vehicle's winch cable hooks (never
    * this vehicle's own). Recovery points on off-roaders, on the ladder frame (its ends, under the
@@ -202,6 +205,8 @@ const SHARED_BODY = {
     // Cab.
     { halfExtents: { x: 0.89, y: 0.35, z: 0.875 }, center: { x: 0, y: 1.05, z: 0.05 } },
   ],
+  // Pick-up bed behind the cab: from the bed floor, inside the lower body's sides, up past their top.
+  cargo: { center: { x: 0, y: 0.7, z: 1.68 }, halfExtents: { x: 0.8, y: 0.4, z: 0.72 }, maxMass: 800, maxVolume: 1.4 },
   wheelBase: 2.9,
   // Rear-wheel drive; the front axle joins with all-wheel drive.
   axles: [
@@ -359,6 +364,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cabin.
         { halfExtents: { x: 0.72, y: 0.295, z: 1.25 }, center: { x: 0, y: 0.475, z: 0.15 } },
       ],
+      // Boot behind the cabin, inside the lower body.
+      cargo: { center: { x: 0, y: -0.1, z: 1.82 }, halfExtents: { x: 0.6, y: 0.25, z: 0.37 }, maxMass: 300, maxVolume: 0.4 },
       wheelBase: 2.65,
       // Front-wheel drive.
       axles: [
@@ -495,6 +502,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cargo box.
         { halfExtents: { x: 1.15, y: 0.6, z: 2.1 }, center: { x: 0, y: 1.2, z: 1.3 } },
       ],
+      // Inside the cargo box.
+      cargo: { center: { x: 0, y: 1.2, z: 1.3 }, halfExtents: { x: 1.05, y: 0.55, z: 2 }, maxMass: 6000, maxVolume: 8 },
       // Front axle to the middle of the rear tandem.
       wheelBase: 4.1,
       // Steered front axle, tandem rear bogie: 6x4, all six wheels with all-wheel drive.
@@ -576,6 +585,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Mission module.
         { halfExtents: { x: 1.25, y: 0.8, z: 3.3 }, center: { x: 0, y: 1.7, z: 1.6 } },
       ],
+      // Inside the mission module.
+      cargo: { center: { x: 0, y: 1.7, z: 1.6 }, halfExtents: { x: 1.15, y: 0.7, z: 3.1 }, maxMass: 10000, maxVolume: 14 },
       // Front axle to the middle axle of the rear group.
       wheelBase: 6.5,
       // Two steered axles up front (the second turns less, from the Ackermann geometry), three

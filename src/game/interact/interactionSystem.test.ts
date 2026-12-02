@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '@/game/core/math'
 import { FuelTank, VEHICLES, VehicleDamage } from '@/game/vehicle'
+import { CargoSite } from '@/game/cargo'
+import { CargoZone } from './cargoZone'
 import { FuelPumpZone, HOSE_REACH } from './fuelPumpZone'
 import { REPAIR_REACH, RepairZone } from './repairZone'
 import type { Interactor } from './interactableZone'
@@ -99,5 +101,41 @@ describe('InteractionSystem with a repair bay', () => {
     expect(moving.damage.level).toBe(0.5)
     system.update(sedanAt(REPAIR_REACH + 1), true, 0.1)
     expect(system.offer).toBeNull()
+  })
+})
+
+describe('InteractionSystem with a cargo pad', () => {
+  const pad = () => {
+    const system = new InteractionSystem()
+    const zone = new CargoZone(new CargoSite({ id: 'c', supplies: ['food'], accepts: [] }), { x: 0, y: 0, z: 0 })
+    system.add(zone)
+    return { system, zone }
+  }
+
+  it('toggles the window once per press, not while held', () => {
+    const { system, zone } = pad()
+    const actor = sedanAt(1)
+    system.update(actor, true, 0.1)
+    system.update(actor, true, 0.1)
+    expect(zone.open).toBe(true)
+    expect(system.offer?.prompt).toBe('closeCargo')
+    system.update(actor, false, 0.1)
+    system.update(actor, true, 0.1)
+    expect(zone.open).toBe(false)
+  })
+
+  it('closes the window when the vehicle drives off', () => {
+    const { system, zone } = pad()
+    system.update(sedanAt(1), true, 0.1)
+    system.update({ ...sedanAt(1), speed: 2 }, false, 0.1)
+    expect(zone.open).toBe(false)
+    expect(system.offer).toEqual({ prompt: 'stopToLoad', usable: false })
+  })
+
+  it('has nothing for a vehicle without a load bay', () => {
+    const { system, zone } = pad()
+    system.update({ ...sedanAt(1), spec: VEHICLES.gt3.spec }, true, 0.1)
+    expect(zone.open).toBe(false)
+    expect(system.offer).toEqual({ prompt: 'noCargoBay', usable: false })
   })
 })

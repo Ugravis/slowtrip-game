@@ -1,0 +1,180 @@
+/* Centered card, no backdrop: the scene stays visible and the touch controls usable. */
+.cargo-dialog {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(60vh, 460px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: rgb(24 26 30 / 0.92);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);
+  color: #fff;
+  font: 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: auto;
+}
+.cargo-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px 14px;
+  font-size: 15px;
+}
+.cargo-dialog__close {
+  all: unset;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  opacity: 0.7;
+}
+.cargo-dialog__close:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.1);
+}
+.cargo-dialog__tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.cargo-dialog__tab {
+  all: unset;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-bottom: 2px solid transparent;
+  opacity: 0.65;
+}
+.cargo-dialog__tab.is-active {
+  border-color: #c9a46a;
+  opacity: 1;
+}
+.cargo-dialog__list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+}
+.cargo-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+}
+.cargo-dialog__row + .cargo-dialog__row {
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+.cargo-dialog__swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.cargo-dialog__name {
+  flex: 1;
+  min-width: 0;
+}
+.cargo-dialog__count {
+  font-size: 11px;
+  opacity: 0.65;
+}
+.cargo-dialog__action {
+  all: unset;
+  cursor: pointer;
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 12px;
+}
+.cargo-dialog__action:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.cargo-dialog__action:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.cargo-dialog__note,
+.cargo-dialog__empty,
+.cargo-dialog__accepts {
+  font-size: 12px;
+  opacity: 0.65;
+}
+.cargo-dialog__empty {
+  padding: 14px 4px;
+  text-align: center;
+}
+.cargo-dialog__accepts {
+  padding: 8px 4px 2px;
+}
+.cargo-dialog__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  font-size: 11px;
+  opacity: 0.8;
+}
+/* Touch: bigger targets. */
+@media (pointer: coarse) {
+  .cargo-dialog__cell,
+  .cargo-dialog__bulk {
+    height: 36px;
+    line-height: 36px;
+  }
+  .cargo-dialog__cell {
+    width: 38px;
+  }
+}
+/* Stepper: minus, quantity and plus share one size, so every row lines up. */
+.cargo-dialog__stepper {
+  display: inline-flex;
+  gap: 4px;
+}
+.cargo-dialog__cell {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  font-weight: 600;
+}
+.cargo-dialog__qty {
+  border-radius: 5px;
+  background: rgb(201 164 106 / 0.25);
+  font-size: 12px;
+}
+.cargo-dialog__bulk {
+  box-sizing: border-box;
+  width: 48px;
+  height: 28px;
+  padding: 0;
+  text-align: center;
+  line-height: 28px;
+}
+.cargo-dialog__badge {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #c9a46a;
+  color: #1a1a1a;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+}
+.cargo-dialog__badge.is-zero {
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.6);
+}
+.cargo-dialog__tab .cargo-dialog__badge {
+  margin-left: 4px;
+}
