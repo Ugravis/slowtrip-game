@@ -13,7 +13,7 @@ const MAX_AXLES = 5
 export interface WheelTelemetry {
   /** Vertical load, in N. */
   load: number
-  /** Load relative to the static share (total weight, load included / wheel count): 1 = level and at rest. */
+  /** Load relative to the static share (total weight / wheel count): 1 = level and at rest. */
   loadRatio: number
   /** 0 full droop, 0.5 rest, 1 full bump. */
   travel: number
@@ -111,8 +111,7 @@ export const writeTelemetry = (
   fuel: FuelTank,
   engineRunning: boolean,
 ): void => {
-  // The load on board counts: a loaded vehicle at rest reads level, not overloaded.
-  const staticLoad = ((totalMass(sim.spec) + sim.payloadMass) * G) / sim.wheels.length
+  const staticLoad = (totalMass(sim.spec) * G) / sim.wheels.length
   const att = attitudeOf(sim.chassis.rotation())
   t.id = id
   t.name = sim.spec.name
