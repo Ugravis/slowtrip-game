@@ -53,8 +53,9 @@ export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Ve
         const side = Math.sign(a.x)
         const inner = RAIL_X
         const outer = Math.abs(a.x) + 0.09
-        const bottom = railBottom
-        const top = a.y + 0.03
+        // Up from the rail to the anchor, or down to it when the anchor hangs below the rail (lift brackets).
+        const bottom = Math.min(railBottom, a.y - 0.03)
+        const top = Math.max(railBottom, a.y + 0.03)
         return (
           <group key={i}>
             <mesh

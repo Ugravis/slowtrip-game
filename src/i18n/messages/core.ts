@@ -5,6 +5,8 @@ export const coreEn = {
   'vehicle.independent': 'Independent 4x4',
   'vehicle.solidAxle': 'Solid axle 4x4',
   'vehicle.truck': 'Truck 6x6',
+  'vehicle.van': 'Panel van',
+  'vehicle.van4x4': 'Panel van 4x4',
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
@@ -24,7 +26,7 @@ export const coreEn = {
   'welcome.title': 'Slow Trip',
   'welcome.subtitle': 'Off-road driving sandbox, early prototype.',
   'welcome.featuresTitle': 'What is in place',
-  'welcome.feature.fleet': 'Six vehicles, from a GT3 race car to a 10x10 military truck, parked at the spawn.',
+  'welcome.feature.fleet': 'Eight vehicles, from a GT3 race car to a 10x10 military truck, parked at the spawn from lightest to heaviest.',
   'welcome.feature.physics': 'Mechanics: suspension, tire grip and pressure, gearbox, all-wheel drive, diff lock and rear-wheel steering.',
   'welcome.feature.testLab':
     'Test lab: side slope, rock field, forest track, mountain road, skid pad and more; jump between stations from the top bar.',
@@ -61,6 +63,8 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.solidAxle': '4x4 essieux rigides',
   'vehicle.truck': 'Camion 6x6',
   'vehicle.military': 'Militaire 10x10',
+  'vehicle.van': 'Fourgon',
+  'vehicle.van4x4': 'Fourgon 4x4',
 
   'controls.driving':
     'Clic maintenu pour regarder · ZQSD conduire · A sortir · C maintenu démarrer / C couper le moteur · E maintenu faire le plein / E réparer / E charger · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
@@ -79,7 +83,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.title': 'Slow Trip',
   'welcome.subtitle': 'Bac à sable de conduite tout-terrain, prototype.',
   'welcome.featuresTitle': 'Ce qui est en place',
-  'welcome.feature.fleet': 'Six véhicules, de la voiture de course GT3 au camion militaire 10x10, garés au point de départ.',
+  'welcome.feature.fleet': 'Huit véhicules, de la voiture de course GT3 au camion militaire 10x10, garés au point de départ du plus léger au plus lourd.',
   'welcome.feature.physics':
     'Mécanismes : suspensions, adhérence et pression des pneus, boîte de vitesses, transmission intégrale, blocage de différentiel et roues arrière directrices.',
   'welcome.feature.testLab':

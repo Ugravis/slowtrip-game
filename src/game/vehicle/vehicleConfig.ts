@@ -188,7 +188,7 @@ export interface VehicleTuning {
   steerRate: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'truck' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'van' | 'van4x4' | 'truck' | 'military'
 
 const SHARED_BODY = {
   // Recovery points on the frame ends (about 0.7 m up), side ones on the rock sliders between the axles.
@@ -261,8 +261,58 @@ export interface VehicleDefinition {
 /** Road cars: one driven axle, open differentials, no transfer case. */
 const ROAD_DRIVELINE: DrivelineSpec = { allWheelDrive: false, diffLock: false }
 
+/** Both panel vans: a long high-roof van on a ladder frame. Screw-in tow eyes in the bumpers and sills. */
+const VAN_BODY = {
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.35, z: -2.85 } },
+    { label: 'rear', mount: { x: 0, y: -0.35, z: 3.14 } },
+    { label: 'left', mount: { x: -1.02, y: -0.45, z: 0 } },
+    { label: 'right', mount: { x: 1.02, y: -0.45, z: 0 } },
+  ] satisfies TowPointSpec[],
+  // Diesel four-cylinder and a 9-speed automatic, its spread narrowed like the 4x4s' (1st puts down the engine force).
+  gearbox: { ratios: [5.6, 4.1, 3.0, 2.3, 1.85, 1.5, 1.27, 1.12, 1], idleRpm: 750, peakRpm: 3200, maxRpm: 4200, lowRange: false, converterRatio: 2 },
+  // About 0.4 m above the sills, nose-heavy: engine up front, empty load box.
+  centerOfMass: { x: 0, y: 0.1, z: -0.3 },
+  body: [
+    // Lower body, bumper to bumper.
+    { halfExtents: { x: 1.0, y: 0.46, z: 2.965 }, center: { x: 0, y: -0.06, z: 0.145 } },
+    // Cab.
+    { halfExtents: { x: 0.98, y: 0.74, z: 0.72 }, center: { x: 0, y: 1.14, z: -1.03 } },
+    // High-roof load box, behind the cab.
+    { halfExtents: { x: 1.0, y: 0.74, z: 1.71 }, center: { x: 0, y: 1.14, z: 1.4 } },
+  ],
+  // Inside the load box, from its floor to the roof.
+  cargo: { center: { x: 0, y: 0.91, z: 1.425 }, halfExtents: { x: 0.88, y: 0.95, z: 1.625 }, maxMass: 1300, maxVolume: 9.5 },
+  wheelBase: 3.665,
+  // Rear-wheel drive; on the 4x4 the front axle joins with all-wheel drive.
+  axles: [
+    { z: -1.8325, steer: 1, driven: false },
+    { z: 1.8325, steer: 0, driven: true },
+  ],
+  track: 1.72,
+  lampY: 0.25,
+  // 80 L tank under the floor, ahead of the rear axle; filler on the left, behind the driver's door.
+  fuel: {
+    capacity: 80,
+    idleFlow: 0.9,
+    fullFlow: 40,
+    fillRate: 40,
+    tanks: [{ shape: 'box', center: { x: -0.45, y: -0.4, z: 0.6 }, size: { x: 0.6, y: 0.22, z: 0.7 } }],
+    filler: { x: -1.0, y: 0.15, z: -0.2 },
+  } satisfies FuelSpec,
+}
+
+const VAN_DRIVE = {
+  ...SHARED_DRIVE,
+  reverseRatio: 0.5,
+  steerFadeSpeed: 40,
+  maxSteer: 0.55,
+  highSpeedSteer: 0.25,
+  steerRate: 1.6,
+}
+
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
-  // Listed in spawn order, left to right (see `buildSpawnLayout`).
+  // Listed in spawn order, left to right (see `buildSpawnLayout`): lightest to heaviest.
   gt3: {
     spec: {
       kind: 'independent',
@@ -270,7 +320,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Screw-in tow eyes, low in the bumpers.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.45, z: -2.38 } },
-        { label: 'rear', mount: { x: 0.35, y: -0.4, z: 2.28 } },
+        { label: 'rear', mount: { x: 0, y: -0.4, z: 2.28 } },
         { label: 'left', mount: { x: -1.05, y: -0.55, z: 0 } },
         { label: 'right', mount: { x: 1.05, y: -0.55, z: 0 } },
       ],
@@ -347,7 +397,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Screw-in tow eyes, low in the bumpers.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.3, z: -2.25 } },
-        { label: 'rear', mount: { x: 0.35, y: -0.3, z: 2.3 } },
+        { label: 'rear', mount: { x: 0, y: -0.3, z: 2.3 } },
         { label: 'left', mount: { x: -0.92, y: -0.45, z: 0 } },
         { label: 'right', mount: { x: 0.92, y: -0.45, z: 0 } },
       ],
@@ -472,6 +522,93 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollCenter: 0.5,
     },
   },
+  van: {
+    spec: {
+      ...VAN_BODY,
+      // Independent front and rear (one suspension kind per vehicle).
+      kind: 'independent',
+      name: 'Panel van',
+      mass: 2200,
+      damageCapacity: 900,
+      driveline: ROAD_DRIVELINE,
+      wheelRadius: 0.36,
+      wheelWidth: 0.235,
+      // Spring mounts dropped below the frame: the body rides high on 4x4-length springs.
+      mountHeight: -0.1,
+      springSpacing: 0.55,
+    },
+    tuning: {
+      ...VAN_DRIVE,
+      // About 1.5 Hz with an 11 cm static sag; damping ratio ≈ 0.35 / 0.5. Sills about 33 cm off the ground.
+      stiffness: 22,
+      compression: 1.6,
+      relaxation: 2.3,
+      restLength: 0.5,
+      // Enough travel not to bottom out over bumps at speed.
+      maxTravel: 0.26,
+      // Tall body: firm bars, and a roll center high enough that it leans in fast turns without rolling over.
+      antiRoll: 25,
+      rollCenter: 0.35,
+      frictionSlip: 1.15,
+      // 7000 N in all, on the rear wheels.
+      engineForce: 1750,
+      maxSpeed: 44,
+      brake: 70,
+      handbrake: 160,
+      coastBrake: 5,
+    },
+  },
+  van4x4: {
+    spec: {
+      ...VAN_BODY,
+      // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
+      kind: 'solidAxle',
+      name: 'Panel van 4x4',
+      mass: 2200,
+      driveline: FULL_DRIVELINE,
+      gearbox: { ...VAN_BODY.gearbox, lowRange: true },
+      cargo: { ...VAN_BODY.cargo, maxMass: 1000 },
+      // Long-range 110 L tank in place of the 80 L one.
+      fuel: {
+        ...VAN_BODY.fuel,
+        capacity: 110,
+        tanks: [{ shape: 'box', center: { x: -0.4, y: -0.4, z: 0.6 }, size: { x: 0.7, y: 0.25, z: 0.75 } }],
+      },
+      wheelRadius: 0.4,
+      wheelWidth: 0.27,
+      axleMass: 230,
+      // Springs out near the wheels: the lift puts the body high above the axles, it needs the roll stiffness.
+      springSpacing: 0.72,
+      // Lift brackets: spring tops dropped below the frame, so the springs keep the solid axle 4x4's length.
+      springTopY: -0.22,
+      seatY: 0.08,
+      housingHalfExtents: { x: 0.56, y: 0.08, z: 0.08 },
+      diffRadius: 0.17,
+      // Scaled with the axle mass from the solid axle 4x4's.
+      tireStiffness: 140000,
+      tireDamping: 1450,
+    },
+    tuning: {
+      ...VAN_DRIVE,
+      // Static sag ≈ 12 cm; damping ratio ≈ 0.6 / 0.9: the tall body rocks on lighter dampers.
+      stiffness: 20,
+      compression: 2.8,
+      relaxation: 4,
+      restLength: 0.5,
+      maxTravel: 0.3,
+      // No bar, like the solid axle 4x4: on solid axles it rocks the tall body side to side over bumps. Panhard rods
+      // raised with the lift.
+      antiRoll: 0,
+      rollCenter: 0.7,
+      // 7600 N in all.
+      engineForce: 1900,
+      maxSpeed: 38,
+      lowRangeRatio: 1.42,
+      brake: 85,
+      handbrake: 190,
+      coastBrake: 6,
+    },
+  },
   truck: {
     spec: {
       kind: 'solidAxle',
@@ -481,10 +618,10 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'front', mount: { x: 0, y: 0.3, z: -3.75 } },
         { label: 'rear', mount: { x: 0, y: 0.3, z: 3.55 } },
       ],
-      // Recovery points on the frame ends (about 0.85 m up), the rear one beside the winch; side ones between the front and middle axles.
+      // Recovery points on the frame ends (about 0.85 m up), the rear one under the winch; side ones between the front and middle axles.
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
-        { label: 'rear', mount: { x: 0.7, y: -0.12, z: 3.47 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 3.47 } },
         { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
         { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
       ],

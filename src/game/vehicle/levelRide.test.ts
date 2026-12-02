@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { attitudeOf } from './attitude'
 import { axleSpringScales } from './suspension'
 import { IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck, run } from './testBench'
 import { VEHICLES, type VehicleId } from './vehicleConfig'
@@ -26,6 +27,8 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   sedan: (w) => createIndependent(w, 1.2, undefined, 'sedan'),
   independent: (w) => createIndependent(w),
   solidAxle: (w) => createSolid(w),
+  van: (w) => createIndependent(w, 1.2, undefined, 'van'),
+  van4x4: (w) => createSolid(w, 1.4, undefined, 'van4x4'),
   truck: (w) => createTruck(w),
   military: (w) => createMilitary(w),
 }
@@ -39,5 +42,20 @@ describe('level ride', () => {
       const q = sim.chassis.rotation()
       const pitch = Math.asin(2 * (q.w * q.x - q.y * q.z))
       expect(Math.abs(pitch) * (180 / Math.PI), id).toBeLessThan(0.3)
+      // No lean either: every wheel pair reads its speeds before any impulse lands.
+      expect(Math.abs(attitudeOf(q).roll) * (180 / Math.PI), id).toBeLessThan(0.05)
+    })
+})
+
+describe('fast turns', () => {
+  for (const id of Object.keys(MAKERS) as VehicleId[])
+    it(`${id} stays on its wheels at full lock from 16 m/s`, () => {
+      const world = createFlatWorld()
+      const sim = MAKERS[id](world)
+      run(world, sim, VEHICLES[id].tuning, 2, { ...IDLE, handbrake: true })
+      // Launched north (-Z), axles too.
+      for (const b of sim.bodies) b.setLinvel({ x: 0, y: 0, z: -16 }, true)
+      run(world, sim, VEHICLES[id].tuning, 3, { throttle: 0.6, steer: 1, handbrake: false })
+      expect(Math.abs(attitudeOf(sim.chassis.rotation()).roll) * (180 / Math.PI), id).toBeLessThan(20)
     })
 })

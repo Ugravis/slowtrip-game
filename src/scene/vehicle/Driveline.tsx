@@ -145,15 +145,20 @@ export const Driveline = ({
         gearbox: transverse ? new Vector3(-0.42, y + 0.05, z) : new Vector3(0, y, z + 0.3),
         gearboxSize,
         gearboxOut: null,
+        propFrom: null,
       }
     }
     const zs = spec.axles.map((a) => a.z)
     const caseZ = zs.reduce((s, z) => s + z, 0) / zs.length
     const caseY = RAIL_Y - 0.2
+    const gearboxOut = new Vector3(0, caseY, caseZ - 0.6 + 0.22)
+    // Two-wheel drive only: no transfer case, the propshaft runs from the gearbox to the driven axle.
+    const transferCase = spec.driveline.allWheelDrive ? new Vector3(0, caseY, caseZ) : null
     return {
-      transferCase: new Vector3(0, caseY, caseZ),
+      transferCase,
       gearbox: new Vector3(0, caseY + 0.05, caseZ - 0.6),
-      gearboxOut: new Vector3(0, caseY, caseZ - 0.6 + 0.22),
+      gearboxOut: transferCase ? gearboxOut : null,
+      propFrom: transferCase ?? gearboxOut,
       engine: new Vector3(0, caseY + 0.12, caseZ - 1.2),
       engineSize: [0.55, 0.45, 0.8] as Size,
       gearboxSize: [0.3, 0.3, 0.45] as Size,
@@ -259,7 +264,7 @@ export const Driveline = ({
       const driven = dt.driven[li]!
       const group = axleGroups?.[a]
       if (!layout.transferCase) {
-        shafts.setMatrixAt(a, HIDDEN)
+        if (!layout.propFrom || !l.driven) shafts.setMatrixAt(a, HIDDEN)
         if (!l.driven) {
           diffs.setMatrixAt(a, HIDDEN)
           shafts.setMatrixAt(axleCount + li, HIDDEN)
@@ -286,7 +291,7 @@ export const Driveline = ({
         propSum += angles[a]!
         propCount++
       }
-      if (layout.transferCase) placeShaft(a, layout.transferCase, diff, PROP_RADIUS)
+      if (layout.propFrom) placeShaft(a, layout.propFrom, diff, PROP_RADIUS)
 
       for (const [k, w] of [l, r].entries()) {
         const i = li + k

@@ -34,6 +34,8 @@ const MAKERS: Partial<Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof c
   sedan: (w) => createIndependent(w, 1.2, undefined, 'sedan'),
   independent: (w) => createIndependent(w),
   solidAxle: (w) => createSolid(w),
+  van: (w) => createIndependent(w, 1.2, undefined, 'van'),
+  van4x4: (w) => createSolid(w, 1.4, undefined, 'van4x4'),
   truck: (w) => createTruck(w),
   military: (w) => createMilitary(w),
 }
