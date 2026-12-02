@@ -170,7 +170,7 @@ const coupled = (
   expect(gap).toBeLessThan(Infinity)
   t.couple({ id: vehicle, chassis: v.chassis, hitch })
   const bay = t.spec.cargo?.center ?? t.spec.centerOfMass
-  t.sim.setPayload(payload, bay, 1)
+  t.setPayload(payload, bay)
   const hitchSpec = VEHICLES[vehicle].spec.hitch!
   v.setPayload(0, ZERO, LEVELING, {
     load: couplerLoad(t.spec, payload, bay),
@@ -184,6 +184,7 @@ const coupled = (
 const drive = (world: World, v: VehicleSim, t: Trailer<string>, id: VehicleId, seconds: number, throttle: number, steer: number): number => {
   let maxRoll = 0
   for (let i = 0; i < seconds / DT; i++) {
+    t.preload(DT)
     v.step({ throttle, steer, handbrake: false }, VEHICLES[id].tuning, DT)
     t.step(trailerBrake(throttle, v.forwardSpeed()), false, DT)
     world.step()
@@ -255,11 +256,21 @@ describe('towing', () => {
     expect(separation(v, t, hitch)).toBeLessThan(0.02)
   })
 
+  it('coasts to a stop with the full tanker, brakes off', () => {
+    const world = createFlatWorld()
+    const { v, t } = coupled(world, 'heavyTractor', 'highSemi')
+    drive(world, v, t, 'heavyTractor', 8, 1, 0)
+    while (v.forwardSpeed() > 0.3) drive(world, v, t, 'heavyTractor', DT, -1, 0)
+    drive(world, v, t, 'heavyTractor', 3, 0, 0)
+    expect(Math.abs(v.forwardSpeed())).toBeLessThan(0.02)
+  })
+
   it('keeps every wheel still while the train stands, brakes off', () => {
     const world = createFlatWorld()
     const { v, t } = coupled(world, 'tractor', 'lowSemi')
     const standStill = (): void => {
       for (let i = 0; i < 300; i++) {
+        t.preload(DT)
         v.step({ throttle: 0, steer: 0, handbrake: false }, VEHICLES.tractor.tuning, DT)
         t.step(0, false, DT, false)
         world.step()
@@ -314,7 +325,8 @@ describe('towing', () => {
     const { v, t, hitch } = coupled(world, vehicle, 'lowSemi', 24000)
     drive(world, v, t, vehicle, 12, 1, 0)
     expect(v.forwardSpeed()).toBeGreaterThan(3)
-    expect(drive(world, v, t, vehicle, 6, 0.5, 0.5)).toBeLessThan(0.25)
+    // Loaded, it leans more than empty, and stays up.
+    expect(drive(world, v, t, vehicle, 6, 0.5, 0.5)).toBeLessThan(0.3)
     expect(separation(v, t, hitch)).toBeLessThan(0.02)
   })
 

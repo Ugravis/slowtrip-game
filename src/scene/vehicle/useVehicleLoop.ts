@@ -9,7 +9,7 @@ import { TRAILERS, couplerLoad, hitchPoint, canUncouple, isFifthWheel, trailerBr
 import { useDebugStore } from '@/state/debugStore'
 import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
-import { publishTrailers, resetCoupled, towBrakes, trailerCargo, trailerOf, uncoupleFrom } from '@/state/trailerStore'
+import { publishTrailers, resetCoupled, towBrakes, trailerCargo, trailerOf, trailers, uncoupleFrom } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
@@ -212,6 +212,8 @@ export const useVehicleLoop = (
       running = false
     }
     const { vehicle, fuelScale } = useDebugStore.getState()
+    // Its trailer's static load, handed over before either simulation steps (see `Trailer.preload`).
+    if (coupled) trailers[coupled]?.preload(world.timestep)
     // Overrun brakes: the trailer brakes with the pedal pressed against the motion.
     towBrakes[id].brake = trailerBrake(throttle, s.forwardSpeed())
     towBrakes[id].rolling = Math.abs(throttle) > THROTTLE_DEADZONE || !canUncouple(s.forwardSpeed())

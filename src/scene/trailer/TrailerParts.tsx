@@ -1,9 +1,34 @@
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, CylinderGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { VehicleTuning } from '@/game/vehicle'
+import type { BodyVolume, VehicleTuning } from '@/game/vehicle'
 import type { TrailerSpec } from '@/game/trailer'
+import { ShellBoxes } from '@/scene/vehicle/BodyShell'
 import { ghost, metal } from '@/scene/vehicle/materials'
+
+/**
+ * Semitrailers' bodywork, drawn like the body shell (visual only): a skirt over each side's wheels,
+ * from the wheels' top up to the floor (deep under the tanker's high subframe), and the rear underrun
+ * bar carrying the tail lamps, on posts up to the floor.
+ */
+const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[] => {
+  if (spec.look !== 'boxVan' && spec.look !== 'tanker') return []
+  const first = spec.axles[0]!.z
+  const last = spec.axles[spec.axles.length - 1]!.z
+  const r = spec.wheelRadius
+  const wheelTop = spec.mountHeight - tuning.restLength + r + 0.06
+  const height = Math.max(0.04, -wheelTop)
+  const rear = Math.max(...spec.body.map((v) => v.center.z + v.halfExtents.z))
+  const lamps = spec.tailLamps
+  const out: BodyVolume[] = [-1, 1].map((side) => ({
+    halfExtents: { x: (spec.wheelWidth + 0.12) / 2, y: height / 2, z: (last - first + 2 * r + 0.3) / 2 },
+    center: { x: (side * spec.track) / 2, y: wheelTop + height / 2, z: (first + last) / 2 },
+  }))
+  out.push({ halfExtents: { x: lamps.x + 0.1, y: 0.05, z: 0.04 }, center: { x: 0, y: lamps.y, z: rear - 0.04 } })
+  for (const side of [-1, 1])
+    out.push({ halfExtents: { x: 0.03, y: -lamps.y / 2, z: 0.03 }, center: { x: side * lamps.x * 0.6, y: lamps.y / 2, z: rear - 0.1 } })
+  return out
+}
 
 interface Part {
   geometry: BufferGeometry
@@ -27,6 +52,7 @@ export const TrailerParts = ({
   coupled: boolean
   drawbarOffset?: number
 }) => {
+  const bodywork = useMemo(() => trailerBodywork(spec, tuning), [spec, tuning])
   const materials = useMemo(
     () => ({
       steel: metal('#3b3f45', 0.5),
@@ -83,38 +109,8 @@ export const TrailerParts = ({
     else if (spec.look === 'tanker')
       out.push({ geometry: new CylinderGeometry(h.x - 0.05, h.x - 0.05, h.z * 2 - 0.1, 24).rotateX(Math.PI / 2), material: materials.tank, position: [b.x, b.y, b.z] })
 
-    if (spec.look === 'boxVan' || spec.look === 'tanker') {
-      // Bodywork over the wheels: mudguards over each side's wheels, from the wheels' top up to the floor
-      // (the tanker's subframe sits high: a deep skirt); the rear underrun bar carrying the lamps.
-      const first = spec.axles[0]!.z
-      const last = spec.axles[spec.axles.length - 1]!.z
-      const r = spec.wheelRadius
-      const span = last - first + 2 * r + 0.3
-      const wheelTop = spec.mountHeight - tuning.restLength + r + 0.06
-      const top = 0
-      const height = Math.max(0.04, top - wheelTop)
-      for (const side of [-1, 1])
-        out.push({
-          geometry: new BoxGeometry(spec.wheelWidth + 0.12, height, span),
-          material: spec.look === 'tanker' ? materials.tank : materials.walls,
-          position: [side * spec.track / 2, wheelTop + height / 2, (first + last) / 2],
-        })
-      const rear = Math.max(...spec.body.map((v) => v.center.z + v.halfExtents.z))
-      out.push({
-        geometry: new BoxGeometry(spec.tailLamps.x * 2 + 0.2, 0.1, 0.08),
-        material: materials.steel,
-        position: [0, spec.tailLamps.y, rear - 0.04],
-      })
-      // Its posts up to the floor.
-      for (const side of [-1, 1])
-        out.push({
-          geometry: new BoxGeometry(0.06, -spec.tailLamps.y, 0.06),
-          material: materials.steel,
-          position: [side * spec.tailLamps.x * 0.6, spec.tailLamps.y / 2, rear - 0.1],
-        })
-    }
     return out
-  }, [spec, tuning, materials])
+  }, [spec, materials])
   useEffect(
     () => () => {
       for (const p of parts) p.geometry.dispose()
@@ -134,6 +130,7 @@ export const TrailerParts = ({
   const firstStand = 1
   return (
     <group>
+      <ShellBoxes volumes={bodywork} />
       {adjustable && (
         <mesh material={materials.steel} position={[c.x, c.y + drawbarOffset / 2, (hingeZ + c.z) / 2]} rotation-x={barTilt}>
           <boxGeometry args={[0.1, 0.08, barLength]} />

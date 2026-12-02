@@ -16,11 +16,6 @@ import { TrailerParts } from './TrailerParts'
 
 /** Drop above its resting height when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 0.3
-/**
- * Springs rated for the full load (a trailer carries more than its own weight): a load keeps the
- * ride height (see `levelSprings`).
- */
-const TRAILER_LEVELING = 1
 
 interface Props {
   id: TrailerId
@@ -86,7 +81,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
     if (!t || !parking.current) return
     const hold = trailerCargo[id]
     if (payload.current !== hold.version) {
-      t.sim.setPayload(hold.mass, hold.center, TRAILER_LEVELING)
+      t.setPayload(hold.mass, hold.center)
       payload.current = hold.version
       t.chassis.wakeUp()
     }

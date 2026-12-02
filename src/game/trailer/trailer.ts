@@ -6,7 +6,7 @@ import { IndependentVehicle, type DriveInput, type VehicleTuning } from '@/game/
 import type { WheelProbeApi } from '@/game/vehicle/wheelProbe'
 import { alignToHitch, drawbarSetting, trailerPedal } from './coupling'
 import { createCouplingJoint, type JointApi } from './joint'
-import type { TrailerSpec } from './trailerConfig'
+import { couplerLoad, type TrailerSpec } from './trailerConfig'
 
 const ZERO = { x: 0, y: 0, z: 0 }
 
@@ -27,6 +27,8 @@ export class Trailer<Id = string> {
   tractor: Tractor<Id> | null = null
   /** How far an adjustable drawbar's eye is set above its built height, in meters (0 uncoupled). */
   drawbarOffset = 0
+  /** Static load on the coupler with the current payload, in kg (see `couplerLoad`). */
+  staticLoad: number
   private readonly input: DriveInput = { throttle: 0, steer: 0, handbrake: true, engineOn: false }
   /** Axle group center at the spring mounts, chassis space: what the trailer pitches about when coupled. */
   private readonly pivot: Vec3
@@ -42,6 +44,28 @@ export class Trailer<Id = string> {
     this.sim = new IndependentVehicle(world, rapier, chassis, spec, tuning)
     const z = spec.axles.reduce((s, a) => s + a.z, 0) / spec.axles.length
     this.pivot = { x: 0, y: spec.mountHeight - tuning.restLength, z }
+    this.staticLoad = couplerLoad(spec, 0, spec.centerOfMass)
+  }
+
+  /** Puts `mass` kg of goods centered at `center` (chassis space) on board: its springs rated for the full load. */
+  setPayload(mass: number, center: Vec3): void {
+    this.sim.setPayload(mass, center, 1)
+    this.staticLoad = couplerLoad(this.spec, mass, center)
+  }
+
+  /**
+   * Coupled, hands the coupler's static load from the trailer to its tractor up front, each physics
+   * step before either simulation steps: equal and opposite pushes, the joint left with what moves.
+   * Otherwise each one's suspension, rated for that load, pitches its body within its own step until
+   * the joint catches up, and the tires read that pitch as rolling: a stopped heavy train creeps on.
+   */
+  preload(dt: number): void {
+    const tractor = this.tractor
+    if (!tractor) return
+    const impulse = this.staticLoad * 9.81 * dt
+    const at = this.couplerPoint()
+    tractor.chassis.applyImpulseAtPoint({ x: 0, y: -impulse, z: 0 }, at, true)
+    this.chassis.applyImpulseAtPoint({ x: 0, y: impulse, z: 0 }, at, true)
   }
 
   get chassis(): RigidBody {
