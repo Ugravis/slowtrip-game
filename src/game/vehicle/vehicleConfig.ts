@@ -533,7 +533,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       driveline: ROAD_DRIVELINE,
       wheelRadius: 0.36,
       wheelWidth: 0.235,
-      mountHeight: 0,
+      // Spring mounts dropped below the frame: the body rides high on 4x4-length springs.
+      mountHeight: -0.1,
       springSpacing: 0.55,
     },
     tuning: {
@@ -542,7 +543,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       stiffness: 22,
       compression: 1.6,
       relaxation: 2.3,
-      restLength: 0.6,
+      restLength: 0.5,
       maxTravel: 0.2,
       // Tall body: firm bars.
       antiRoll: 25,
@@ -559,7 +560,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   van4x4: {
     spec: {
       ...VAN_BODY,
-      // Lifted overland conversion: solid axles, long springs, all-terrain tires, sills about 52 cm off the ground.
+      // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
       kind: 'solidAxle',
       name: 'Panel van 4x4',
       mass: 2200,
@@ -576,7 +577,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       wheelWidth: 0.27,
       axleMass: 230,
       springSpacing: 0.6,
-      springTopY: 0.1,
+      // Lift brackets: spring tops dropped below the frame, so the springs keep the solid axle 4x4's length.
+      springTopY: -0.22,
       seatY: 0.08,
       housingHalfExtents: { x: 0.56, y: 0.08, z: 0.08 },
       diffRadius: 0.17,
@@ -590,9 +592,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       stiffness: 20,
       compression: 2.2,
       relaxation: 3.1,
-      restLength: 0.82,
+      restLength: 0.5,
       maxTravel: 0.3,
-      // Tall body on long springs: some bar, Panhard rods high.
+      // Tall body: some bar, Panhard rods high.
       antiRoll: 15,
       rollCenter: 0.6,
       // 7600 N in all.
