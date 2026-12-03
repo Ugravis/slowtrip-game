@@ -448,7 +448,7 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
         capacity: 40000,
         ramps: { kind: 'flip', hinge: { y: 0, z: 6.75 }, length: 2.6, lanes: [-0.85, 0.85], width: 0.9, thickness: 0.08, maxAngle: 0.7 },
         // Short and steep (about 33°), within the deck's width.
-        steps: { low: { y: 0, z: -1.35 }, high: { y: 0.64, z: -2.35 }, lanes: [-0.8, 0.8], width: 0.9, thickness: 0.06 },
+        steps: { low: { y: 0, z: -1.35 }, high: { y: 0.64, z: -2.35 }, lanes: [-0.8, 0.8], width: 0.9, thickness: 0.02 },
       },
       // Between the step ramps, at the foot of the neck: pulls vehicles up the deck from behind.
       winches: [{ label: 'deck', mount: { x: 0, y: 0.12, z: -2.25 } }],

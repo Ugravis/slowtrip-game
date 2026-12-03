@@ -38,6 +38,9 @@ const trailerBodywork = (spec: TrailerSpec, tuning: VehicleTuning): BodyVolume[]
 
 /** A carrier's floor: deck plates and the step ramps up to a gooseneck. */
 export const DECK_COLOR = '#5a5f66'
+/** Deck plates: their thickness, and how far their top rises above the deck volume's (coplanar faces flicker). */
+export const PLATE_THICKNESS = 0.02
+export const PLATE_LIFT = 0.016
 
 interface Part {
   geometry: BufferGeometry
@@ -124,7 +127,11 @@ export const TrailerParts = ({
     // shell's (coplanar faces flicker), sunk into it below.
     for (const i of spec.carrier?.deck ?? []) {
       const { halfExtents: d, center: o } = spec.body[i]!
-      out.push({ geometry: new BoxGeometry(d.x * 2 - 0.02, 0.02, d.z * 2 - 0.02), material: materials.deck, position: [o.x, o.y + d.y + 0.006, o.z] })
+      out.push({
+        geometry: new BoxGeometry(d.x * 2 - 0.02, PLATE_THICKNESS, d.z * 2 - 0.02),
+        material: materials.deck,
+        position: [o.x, o.y + d.y + PLATE_LIFT - PLATE_THICKNESS / 2, o.z],
+      })
     }
 
     return out

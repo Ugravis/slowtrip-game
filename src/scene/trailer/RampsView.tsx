@@ -4,7 +4,7 @@ import { BoxGeometry, type Group } from 'three'
 import { rampPose, stepRampBox, type CarrierSpec, type RampPose, type Trailer } from '@/game/trailer'
 import type { BodyVolume } from '@/game/vehicle'
 import { metal } from '@/scene/vehicle/materials'
-import { DECK_COLOR } from './TrailerParts'
+import { DECK_COLOR, PLATE_LIFT } from './TrailerParts'
 
 const pose: RampPose = { tilt: 0, slide: 0, drop: 0 }
 
@@ -23,7 +23,8 @@ export const RampsView = ({ spec, body, trailer }: { spec: CarrierSpec; body: re
   const step = useMemo(() => {
     if (!steps) return null
     const b = stepRampBox(steps)
-    return { ...b, geometry: new BoxGeometry(steps.width, steps.thickness, b.halfLength * 2) }
+    // Drawn like the plates it joins: its top on theirs, a little into them at both ends (no gap).
+    return { ...b, y: b.y + PLATE_LIFT, geometry: new BoxGeometry(steps.width, steps.thickness, b.halfLength * 2 + 0.03) }
   }, [steps])
   const material = useMemo(() => metal('#8d949c', 0.45), [])
   // The step ramps are part of the floor: its color.
