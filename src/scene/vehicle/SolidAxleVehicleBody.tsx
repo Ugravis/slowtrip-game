@@ -15,6 +15,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
+import { CockpitView } from './CockpitView'
 import { CargoBayView } from './CargoBayView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
@@ -86,6 +87,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         <VehicleHitch id={id} />
           <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
         </group>
       </RigidBody>
       {spec.axles.map((_, axle) => {

@@ -33,6 +33,22 @@ export { BOTTOM_OUT, BREAKING_HIT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_
 export { Ignition, crankDisplay, crankGlow, crankTimeFor } from './ignition'
 export { Parking } from './parking'
 export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
+export {
+  BODY,
+  EYE_FROM_NECK,
+  cockpitEye,
+  cockpitWindowX,
+  createDriverPose,
+  neckPivot,
+  rimPoint,
+  seatBoxes,
+  steeringWheelAngle,
+  updateDriverPose,
+  type CockpitSpec,
+  type DriverPose,
+  type SeatBox,
+  type SteeringWheelSpec,
+} from './cockpit'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
 export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'

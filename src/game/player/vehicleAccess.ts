@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
-import type { VehicleSpec } from '@/game/vehicle'
+import { cockpitEye, type CockpitSpec } from '@/game/vehicle'
 
 /** Where a vehicle stands: chassis origin and heading (0 faces -Z). */
 export interface VehiclePose {
@@ -61,12 +61,8 @@ export const nearestInReach = <Id>(
   return best
 }
 
-/** Driver's eye in chassis space: left side of the cab (second body volume), near its top. */
-export const driverEye = (spec: VehicleSpec): Vec3 => {
-  const cab = spec.body[1] ?? spec.body[0]!
-  const { center: c, halfExtents: h } = cab
-  return { x: c.x - h.x * 0.45, y: c.y + h.y * 0.45, z: c.z + h.z * 0.15 }
-}
+/** Driver's eye in chassis space, head facing ahead: in the seated mannequin's head (see `cockpitEye`). */
+export const driverEye = (spec: { cockpit: CockpitSpec }): Vec3 => cockpitEye(spec.cockpit)
 
 /**
  * Where to stand after getting out, in order of preference (world XZ): driver's
