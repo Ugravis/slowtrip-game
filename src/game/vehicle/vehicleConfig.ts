@@ -294,15 +294,16 @@ const F250_BODY = {
 }
 
 /**
- * The full-size pick-up: an 80 L steel tank hung outside the left frame rail, between the cab and the
- * rear axle; the filler sits on the left flank above it. Petrol V8.
+ * The full-size pick-up: a 140 L steel tank hung outside the left frame rail, from the cab's back to
+ * the rear wheel; the filler sits on the left flank above it. The 7.3 L petrol V8 drinks about 1.6
+ * times the mid-size pick-up's V6: twice its idle, near twice its full-power flow.
  */
 const F250_FUEL: FuelSpec = {
-  capacity: 80,
-  idleFlow: 1,
-  fullFlow: 45,
+  capacity: 140,
+  idleFlow: 2,
+  fullFlow: 80,
   fillRate: 40,
-  tanks: [{ shape: 'box', center: { x: -0.68, y: -0.15, z: 1.15 }, size: { x: 0.4, y: 0.3, z: 0.75 } }],
+  tanks: [{ shape: 'box', center: { x: -0.69, y: -0.19, z: 1.225 }, size: { x: 0.42, y: 0.38, z: 0.9 } }],
   filler: { x: -0.95, y: 0.5, z: 1.25 },
 }
 
@@ -361,9 +362,12 @@ const RANGER_BODY = {
   driveline: FULL_DRIVELINE,
 }
 
-/** The mid-size pick-up: the same tank ahead of the rear wheels, under the cab's back; the filler on the bed's flank. */
+/** The mid-size pick-up: an 80 L tank ahead of the rear wheels, under the cab's back; the filler on the bed's flank. V6. */
 const RANGER_FUEL: FuelSpec = {
-  ...F250_FUEL,
+  capacity: 80,
+  idleFlow: 1,
+  fullFlow: 45,
+  fillRate: 40,
   tanks: [{ shape: 'box', center: { x: -0.62, y: -0.15, z: 0.55 }, size: { x: 0.38, y: 0.3, z: 0.75 } }],
   filler: { x: -0.93, y: 0.45, z: 1.25 },
 }
@@ -813,9 +817,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       engine: { ...F250_BODY.engine, center: { ...F250_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
       // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
       hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 3.565 } },
-      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: the bed's room for goods goes to it.
+      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: it shares the bed with the goods,
+      // one or the other (see `usableHitches`).
       gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.3, z: 2.135 } },
-      cargo: undefined,
       winches: [F250_WINCH],
       mass: 2400,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },

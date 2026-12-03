@@ -1,5 +1,6 @@
 import { useEffect, useState, type PointerEvent } from 'react'
 import { GOOD_IDS, GOODS, type GoodId } from '@/game/cargo'
+import { TRAILERS, bedLoadable } from '@/game/trailer'
 import { useT, type MessageKey } from '@/i18n'
 import { closeCargo, transferCargo, useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import { trailerCargo, useTrailerStore } from '@/state/trailerStore'
@@ -31,8 +32,10 @@ export const CargoDialog = () => {
   useEffect(() => {
     if (!zone) return
     setTab(zone.site.spec.supplies.length > 0 ? 'site' : 'vehicle')
-    // A vehicle without a bay (a tractor) loads its trailer.
-    setContainer(vehicleCargo[useVehicleStore.getState().active].bay ? 'vehicle' : 'trailer')
+    // A vehicle without a bay (a tractor), or whose bed holds a gooseneck, loads its trailer.
+    const towing = useTrailerStore.getState().coupled
+    const bedFree = bedLoadable(towing ? TRAILERS[towing].spec.coupler.kind : undefined)
+    setContainer(vehicleCargo[useVehicleStore.getState().active].bay && bedFree ? 'vehicle' : 'trailer')
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') closeCargo()
     }
@@ -46,6 +49,8 @@ export const CargoDialog = () => {
   const inTrailer = container === 'trailer' && trailerHold !== null
   const hold = inTrailer ? trailerHold : vehicleCargo[active]
   const bay = hold.bay
+  // A gooseneck trailer's ball takes the bed: goods may come out, none go in.
+  const bedLocked = !inTrailer && !bedLoadable(coupled ? TRAILERS[coupled].spec.coupler.kind : undefined)
   const name = (id: GoodId) => t(`cargo.good.${id}`)
   const unit = (id: GoodId) => t('cargo.dialog.unit', { mass: GOODS[id].mass, volume: Math.round(GOODS[id].volume * 1000) })
   const move = (id: GoodId, n: number) => () => transferCargo(hold, id, n)
@@ -98,13 +103,14 @@ export const CargoDialog = () => {
         ))}
       </div>
       <ul className="cargo-dialog__list">
+        {bedLocked && <li className="cargo-dialog__note">{t('cargo.dialog.bedLocked')}</li>}
         {tab === 'vehicle' && onBoard.length === 0 && <li className="cargo-dialog__empty">{t('cargo.dialog.vehicleEmpty')}</li>}
         {tab === 'site' && site.spec.supplies.length === 0 && <li className="cargo-dialog__empty">{t('cargo.dialog.siteEmpty')}</li>}
         {(tab === 'vehicle' ? onBoard : site.spec.supplies).map((id) => {
           const count = hold.counts[id]
           const room = hold.room(id)
           const canUnload = count > 0 && site.takes(id)
-          const canLoad = site.supplies(id) && room > 0
+          const canLoad = site.supplies(id) && room > 0 && !bedLocked
           const note = tab === 'vehicle' ? (site.takes(id) ? null : t('cargo.dialog.notTaken')) : unit(id)
           return (
             <li key={id} className="cargo-dialog__row">

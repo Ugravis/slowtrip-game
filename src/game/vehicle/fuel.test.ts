@@ -39,7 +39,7 @@ describe('fuelFlow', () => {
     const load = { rpm: 2500, throttle: 0.5, speed: 8 }
     const spec = VEHICLES.solidAxle.spec
     const ratio = flow({ ...load, allWheelDrive: true, diffLock: true, lowRange: true }, spec) / flow(load, spec)
-    expect(ratio).toBeGreaterThan(1.7)
+    expect(ratio).toBeGreaterThan(1.65)
     // Standing still at idle, the options cost nothing.
     expect(flow({ allWheelDrive: true, diffLock: true, lowRange: true, tirePressure: 1 })).toBeCloseTo(flow({}))
   })

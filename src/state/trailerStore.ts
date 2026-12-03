@@ -10,6 +10,7 @@ import {
   hitchFor,
   hitchPoint,
   nearestCoupler,
+  usableHitches,
   type CouplerCandidate,
   type CouplerKind,
   type RampPhase,
@@ -18,7 +19,7 @@ import {
 } from '@/game/trailer'
 import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { headingOf, rotate, toWorld, yawQuat } from '@/game/vehicle/attitude'
-import { useCargoStore } from './cargoStore'
+import { useCargoStore, vehicleCargo } from './cargoStore'
 import { vehicleChassis, winchTowing } from './winchStore'
 
 /** What each trailer carries. Kept across hot updates, like the vehicles' holds. */
@@ -137,10 +138,10 @@ const local: Vec3 = { x: 0, y: 0, z: 0 }
  */
 export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boolean): void => {
   const coupled = trailerOf(active)
-  const spec = sim.spec
+  const hitches = usableHitches(sim.spec, !vehicleCargo[active].empty)
   let offer: TrailerId | null = null
   const speed = sim.forwardSpeed()
-  if (driving && (spec.hitch || spec.gooseneck) && !coupled && canCouple(speed)) {
+  if (driving && (hitches.hitch || hitches.gooseneck) && !coupled && canCouple(speed)) {
     for (const c of candidates) {
       const t = trailers[c.id]
       c.free = t !== null && t.tractor === null
@@ -150,8 +151,8 @@ export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boo
     const p = sim.chassis.translation()
     offer = nearestCoupler(
       candidates,
-      (kind) => hitchFor(spec, kind) !== undefined,
-      (kind: CouplerKind) => toWorld(p, q, hitchPoint(hitchFor(spec, kind)!, kind, local)),
+      (kind) => hitchFor(hitches, kind) !== undefined,
+      (kind: CouplerKind) => toWorld(p, q, hitchPoint(hitchFor(hitches, kind)!, kind, local)),
     )
   }
   const stopped = canUncouple(speed)
@@ -228,7 +229,7 @@ export const coupleOffered = (active: VehicleId): void => {
   const { offer } = useTrailerStore.getState()
   const trailer = offer ? trailers[offer] : null
   const chassis = vehicleChassis[active]
-  const hitch = trailer ? hitchFor(VEHICLES[active].spec, trailer.spec.coupler.kind) : undefined
+  const hitch = trailer ? hitchFor(usableHitches(VEHICLES[active].spec, !vehicleCargo[active].empty), trailer.spec.coupler.kind) : undefined
   if (!trailer || !chassis || !hitch || trailer.tractor) return
   trailer.couple({ id: active, chassis, hitch: hitchPoint(hitch, trailer.spec.coupler.kind, { x: 0, y: 0, z: 0 }) })
   useTrailerStore.setState({ offer: null, coupled: offer })

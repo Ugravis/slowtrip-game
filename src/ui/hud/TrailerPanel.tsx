@@ -2,7 +2,7 @@ import type { PointerEvent } from 'react'
 import { TRAILERS } from '@/game/trailer'
 import { VEHICLES } from '@/game/vehicle'
 import { useT } from '@/i18n'
-import { useCargoStore } from '@/state/cargoStore'
+import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import {
   coupleOffered,
   lowerRamps,
@@ -146,6 +146,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
           ) : (
             <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.approach')}</div>
           )}
+          {gooseneck && !vehicleCargo[active].empty && <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.bedLoaded')}</div>}
         </>
       )}
     </HudPanel>
