@@ -56,7 +56,16 @@ export const hitchFor = (vehicle: Hitches, coupler: CouplerKind): HitchSpec | un
   return undefined
 }
 
-export const isFifthWheel = (kind: HitchKind | CouplerKind): boolean => kind.startsWith('fifth')
+/**
+ * The bed is shared: a gooseneck ball sits on its floor, under the goods. Goods in the bed rule the
+ * gooseneck out; a gooseneck trailer coupled rules loading the bed out.
+ */
+export const usableHitches = (vehicle: Hitches, bedLoaded: boolean): Hitches => (bedLoaded && vehicle.gooseneck ? { hitch: vehicle.hitch } : vehicle)
+
+/** Whether goods may go into the vehicle's bed, given the coupler of the trailer it tows (if any). */
+export const bedLoadable = (towing: CouplerKind | undefined): boolean => towing !== 'gooseneck'
+
+export const isFifthWheel =(kind: HitchKind | CouplerKind): boolean => kind.startsWith('fifth')
 
 /**
  * Height between the two fifth-wheel levels, in meters: an adjustable saddle set to its high level

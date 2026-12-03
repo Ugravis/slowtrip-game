@@ -5,7 +5,7 @@ import { bodyBounds } from '@/game/vehicle/vehicleConfig'
 import { attitudeOf, headingOf, toWorld, yawQuat } from '@/game/vehicle/attitude'
 import { DT, createBumpyWorld, createFlatWorld, createIndependent, createSolid } from '@/game/vehicle/testBench'
 import { alignToHitch, canCouple, canUncouple, nearestCoupler, trailerBrake, trailerPedal } from './coupling'
-import { FIFTH_WHEEL_STEP, accepts, couplingGap, hitchFor, hitchPoint, isFifthWheel, type CouplerKind, type HitchKind } from './hitch'
+import { FIFTH_WHEEL_STEP, accepts, bedLoadable, couplingGap, hitchFor, hitchPoint, isFifthWheel, usableHitches, type CouplerKind, type HitchKind } from './hitch'
 import type { Trailer } from './trailer'
 import { createTrailer } from './trailerBench'
 import { TRAILERS, TRAILER_IDS, couplerLoad, wheelShare, type TrailerId } from './trailerConfig'
@@ -56,9 +56,17 @@ describe('hitches', () => {
     expect(hitchFor(pickup, 'ball')).toBe(pickup.hitch)
     expect(hitchFor(pickup, 'hook')).toBe(pickup.hitch)
     expect(hitchFor(pickup, 'fifthLow')).toBeUndefined()
-    // The bed's room for goods goes to the ball.
-    expect(pickup.cargo).toBeUndefined()
-    expect(VEHICLES.independent.spec.cargo).toBeDefined()
+    expect(pickup.cargo).toBeDefined()
+  })
+
+  it('shares the bed: goods rule the gooseneck out, a gooseneck trailer rules loading out', () => {
+    const pickup = VEHICLES.solidAxle.spec
+    expect(hitchFor(usableHitches(pickup, true), 'gooseneck')).toBeUndefined()
+    expect(hitchFor(usableHitches(pickup, true), 'ball')).toBe(pickup.hitch)
+    expect(hitchFor(usableHitches(pickup, false), 'gooseneck')).toBe(pickup.gooseneck)
+    expect(bedLoadable('gooseneck')).toBe(false)
+    expect(bedLoadable('ball')).toBe(true)
+    expect(bedLoadable(undefined)).toBe(true)
   })
 
   it('lowers an adjustable fifth wheel for a low kingpin', () => {
