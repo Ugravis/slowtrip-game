@@ -367,6 +367,14 @@ export class IndependentVehicle implements VehicleSim {
     this.hold.reset()
   }
 
+  hubPosition(i: number, out: Vec3): Vec3 {
+    const m = this.wheels[i]!.mount
+    this.hubAt.x = m.x
+    this.hubAt.y = m.y - this.wheelStates[i]!.suspensionLength
+    this.hubAt.z = m.z
+    return Object.assign(out, toWorld(this.chassis.translation(), this.chassis.rotation(), this.hubAt))
+  }
+
   dispose(): void {
     // Besides the bodies, which React owns: the solid wheels.
     this.solidWheels.dispose()

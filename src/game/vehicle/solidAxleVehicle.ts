@@ -421,6 +421,12 @@ export class SolidAxleVehicle implements VehicleSim {
     return load
   }
 
+  hubPosition(i: number, out: Vec3): Vec3 {
+    const w = this.wheels[i]!
+    const axle = this.axles[w.axle]!
+    return Object.assign(out, toWorld(axle.translation(), axle.rotation(), w.mount))
+  }
+
   dispose(): void {
     for (const j of this.joints) this.world.removeImpulseJoint(j, true)
     this.solidWheels.dispose()

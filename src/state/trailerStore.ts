@@ -196,7 +196,7 @@ export const strapCoupled = (active: VehicleId): void => {
   if (!t || !id || !useTrailerStore.getState().stopped) return
   for (const v of strappable(id, ready)) {
     const sim = vehicleSims[v]!
-    t.strap(v, sim.bodies, sim.spec.mass + sim.payloadMass, sim.spec)
+    t.strap(v, sim.bodies, sim.spec.mass + sim.payloadMass, sim)
   }
   bumpLoad()
 }

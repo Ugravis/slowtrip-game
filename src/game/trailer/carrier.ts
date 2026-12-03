@@ -98,39 +98,60 @@ export interface StrapPoint {
   y: number
   z: number
   radius: number
-  width: number
   /** The wheel's heading about +Y relative to the trailer, in radians. */
   yaw: number
+  /** How far below the hub the deck is under the strap's front and back legs, in meters. */
+  drop: [number, number]
 }
 
+/** What `strapPoints` needs of a vehicle: its spec, and where its hubs are. */
+export interface StrappableSim {
+  spec: VehicleSpec
+  chassis: RigidBody
+  wheelStates: readonly unknown[]
+  hubPosition(i: number, out: Vec3): Vec3
+}
+
+/** The trailer's surface under a world point, going down: its world height, or null when nothing is under it. */
+export type DeckProbe = (x: number, y: number, z: number) => number | null
+
+/** Clearance of a strap's legs ahead of and behind the tire, in meters. */
+const LEG_GAP = 0.02
+const hubWorld: Vec3 = { x: 0, y: 0, z: 0 }
+const along: Vec3 = { x: 0, y: 0, z: 0 }
+
 /**
- * Where a vehicle's wheels stand on a carrier, for their straps: each axle end, in the trailer's
- * chassis space, the hub one wheel radius above the deck under it.
+ * Where a vehicle's straps go, one per wheel, in the trailer's chassis space: over each tire as the
+ * simulation left it, each leg down to whatever part of the trailer is under it (`deck`).
  */
-export const strapPoints = (trailer: TrailerSpec, trailerPose: Placement, vehicle: VehicleSpec, vehiclePose: Placement): StrapPoint[] => {
-  const deck = trailer.carrier?.deck ?? []
-  // Heading of the vehicle's +Z in the trailer's frame.
-  conjugate(trailerPose.rotation, inverse)
-  rotateByQuat(vehiclePose.rotation, { x: 0, y: 0, z: 1 }, scratch)
-  const dir = rotateByQuat(inverse, scratch, { x: 0, y: 0, z: 0 })
+export const strapPoints = (trailerPose: Placement, sim: StrappableSim): StrapPoint[] => {
+  const q = sim.chassis.rotation()
+  // The vehicle's rear axis in the world, and seen from the trailer.
+  rotateByQuat(q, { x: 0, y: 0, z: 1 }, along)
+  const dir = rotateByQuat(conjugate(trailerPose.rotation, inverse), along, { x: 0, y: 0, z: 0 })
   const yaw = Math.atan2(dir.x, dir.z)
-  const out: StrapPoint[] = []
-  for (const axle of vehicle.axles) {
-    for (const side of [-1, 1]) {
-      local.x = (side * vehicle.track) / 2
-      local.y = 0
-      local.z = axle.z
-      fromFrame(vehiclePose, local, local)
-      toFrame(trailerPose, local, local)
-      let top = 0
-      for (const i of deck) {
-        const { halfExtents: h, center: c } = trailer.body[i]!
-        if (Math.abs(local.x - c.x) <= h.x + DECK_EDGE && Math.abs(local.z - c.z) <= h.z) top = Math.max(top, c.y + h.y)
-      }
-      out.push({ x: local.x, y: top + vehicle.wheelRadius, z: local.z, radius: vehicle.wheelRadius, width: vehicle.wheelWidth, yaw })
+  const r = sim.spec.wheelRadius
+  return sim.wheelStates.map((_, i) => {
+    sim.hubPosition(i, hubWorld)
+    const hub = toFrame(trailerPose, hubWorld, { x: 0, y: 0, z: 0 })
+    return { x: hub.x, y: hub.y, z: hub.z, radius: r, yaw, drop: [r, r] as [number, number] }
+  })
+}
+
+/** Measures each strap leg's drop to the trailer under it (`deck`, world), the hubs at `sim`'s. */
+export const measureDrops = (points: StrapPoint[], sim: StrappableSim, deck: DeckProbe): void => {
+  rotateByQuat(sim.chassis.rotation(), { x: 0, y: 0, z: 1 }, along)
+  points.forEach((p, i) => {
+    sim.hubPosition(i, hubWorld)
+    const reach = p.radius + LEG_GAP
+    for (const [k, side] of [
+      [0, -1],
+      [1, 1],
+    ] as const) {
+      const y = deck(hubWorld.x + along.x * side * reach, hubWorld.y, hubWorld.z + along.z * side * reach)
+      if (y !== null) p.drop[k] = Math.max(0.05, hubWorld.y - y)
     }
-  }
-  return out
+  })
 }
 
 /** A vehicle strapped on a carrier: frozen in place on the deck, its weight the trailer's. */

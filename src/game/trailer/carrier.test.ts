@@ -184,7 +184,15 @@ describe('loading', () => {
     expect(onDeck(t.spec, poseOf(t.chassis), v.spec, poseOf(v.chassis))).toBe(true)
     const mass = v.spec.mass
     const before = t.chassis.translation().y
-    t.strap(vehicle, v.bodies, mass)
+    t.strap(vehicle, v.bodies, mass, v)
+    // A strap per wheel, over its hub, both legs down on the deck (a hub one radius up, less the squash).
+    const straps = t.strapped[0]!.straps
+    expect(straps).toHaveLength(v.wheelStates.length)
+    for (const s of straps)
+      for (const drop of s.drop) {
+        expect(drop).toBeGreaterThan(0.7 * s.radius)
+        expect(drop).toBeLessThan(1.1 * s.radius)
+      }
     t.ramps!.raise()
     expect(t.payloadMass).toBe(mass)
     expect(t.overloaded).toBe(mass > t.spec.carrier!.capacity)

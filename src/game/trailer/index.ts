@@ -32,5 +32,17 @@ export {
   type TrailerLook,
   type TrailerSpec,
 } from './trailerConfig'
-export { onDeck, followTrailer, releaseVehicle, strapPoints, strapVehicle, type Placement, type StrapPoint, type StrappedVehicle } from './carrier'
+export {
+  onDeck,
+  followTrailer,
+  measureDrops,
+  releaseVehicle,
+  strapPoints,
+  strapVehicle,
+  type DeckProbe,
+  type Placement,
+  type StrapPoint,
+  type StrappableSim,
+  type StrappedVehicle,
+} from './carrier'
 export { MIN_RAMP_ANGLE, RAMP_TIME, Ramps, fitRampAngle, rampPose, type GroundProbe, type RampCollider, type RampPhase, type RampPose } from './ramps'

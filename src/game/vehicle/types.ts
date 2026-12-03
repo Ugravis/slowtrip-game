@@ -62,6 +62,8 @@ export interface VehicleSim {
    */
   afterStep(): number
   applyTuning(tuning: VehicleTuning): void
+  /** Wheel `i`'s hub center in the world, as of the last step, written into `out`. */
+  hubPosition(i: number, out: Vec3): Vec3
   /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
   forwardSpeed(): number
   /** Teleports the vehicle upright, facing `yaw` (0 = -Z), at rest. */

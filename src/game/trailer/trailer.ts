@@ -2,9 +2,9 @@ import type { Collider, ImpulseJoint, RigidBody, World } from '@dimforge/rapier3
 import type { Vec3 } from '@/game/core/math'
 import { TRAILER_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { toWorld } from '@/game/vehicle/attitude'
-import { IndependentVehicle, type DriveInput, type VehicleSpec, type VehicleTuning } from '@/game/vehicle'
+import { IndependentVehicle, type DriveInput, type VehicleTuning } from '@/game/vehicle'
 import type { WheelProbeApi } from '@/game/vehicle/wheelProbe'
-import { followTrailer, releaseVehicle, strapPoints, strapVehicle, type StrappedVehicle } from './carrier'
+import { followTrailer, measureDrops, releaseVehicle, strapPoints, strapVehicle, type StrappableSim, type StrappedVehicle } from './carrier'
 import { alignToHitch, drawbarSetting, trailerPedal } from './coupling'
 import { createCouplingJoint, type JointApi } from './joint'
 import { Ramps, type GroundProbe, type RampCollider } from './ramps'
@@ -108,12 +108,13 @@ export class Trailer<Id = string> {
 
   /**
    * Straps a vehicle standing on the deck (its `bodies`, the chassis first, `mass` its weight, load
-   * included); `vehicle`, its spec, places the straps on its wheels.
+   * included); `sim`, its simulation, places the straps on its wheels, down to the deck.
    */
-  strap(id: Id, bodies: readonly RigidBody[], mass: number, vehicle?: VehicleSpec): void {
+  strap(id: Id, bodies: readonly RigidBody[], mass: number, sim?: StrappableSim): void {
     if (this.strapped.some((v) => v.id === id)) return
     const frame = { position: this.chassis.translation(), rotation: this.chassis.rotation() }
-    const straps = vehicle ? strapPoints(this.spec, frame, vehicle, { position: bodies[0]!.translation(), rotation: bodies[0]!.rotation() }) : []
+    const straps = sim ? strapPoints(frame, sim) : []
+    if (sim) measureDrops(straps, sim, this.deckProbe)
     this.strapped.push(strapVehicle(id, bodies, mass, this.chassis, straps))
     this.applyLoad()
   }
@@ -129,6 +130,14 @@ export class Trailer<Id = string> {
       changed = true
     }
     if (changed) this.applyLoad()
+  }
+
+  /** This trailer's own surface under a world point, straight down (deck, ramps, gooseneck): its world height. */
+  private readonly deckProbe = (x: number, y: number, z: number): number | null => {
+    const ray = new this.rapier.Ray({ x, y, z }, { x: 0, y: -1, z: 0 })
+    const own = this.chassis.handle
+    const hit = this.world.castRay(ray, 4, true, undefined, undefined, undefined, undefined, (c) => c.parent()?.handle === own)
+    return hit ? y - hit.timeOfImpact : null
   }
 
   /** After the world stepped: the strapped vehicles move with the deck. */
