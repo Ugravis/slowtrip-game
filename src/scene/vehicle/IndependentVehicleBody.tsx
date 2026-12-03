@@ -16,6 +16,7 @@ import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
 import { IndependentRig } from './IndependentRig'
+import { CockpitView } from './CockpitView'
 
 interface Props {
   id: VehicleId
@@ -62,6 +63,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
         <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         <VehicleHitch id={id} />
         <IndependentRig spec={spec} sim={sim} />
+        <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
         <Driveline spec={spec} sim={sim} chassisRef={chassisRef} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
       </group>
     </RigidBody>
