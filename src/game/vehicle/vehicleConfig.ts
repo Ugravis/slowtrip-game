@@ -5,6 +5,7 @@ import type { GearboxSpec } from './gearbox'
 import type { TowPointSpec, WinchSpec } from '@/game/winch'
 import type { CargoBaySpec } from '@/game/cargo'
 import type { HitchSpec } from '@/game/trailer/hitch'
+import type { CockpitSpec } from './cockpit'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -18,6 +19,11 @@ interface VehicleSpecBase {
   centerOfMass: Vec3
   /** Body boxes in chassis space: the chassis colliders, also drawn as the see-through body. */
   body: BodyVolume[]
+  /**
+   * Driver's seat, pedals and steering wheel, rendering and first-person view only: the eyes sit in
+   * the seated mannequin's head (see `cockpitEye`). Every vehicle has one (`VehicleDefinition`); trailers none.
+   */
+  cockpit?: CockpitSpec
   /** Distance between the front axle and the rear axle (or rear bogie center), in meters. */
   wheelBase: number
   /** Axles from front to back: position along the chassis and role. */
@@ -259,6 +265,13 @@ const SHARED_BODY = {
     // Cab.
     { halfExtents: { x: 0.89, y: 0.35, z: 0.875 }, center: { x: 0, y: 1.05, z: 0.05 } },
   ],
+  // Floor on the frame, heels at the firewall; an SUV seat, the wheel well up between the knees.
+  cockpit: {
+    hip: { x: -0.42, y: 0.38, z: -0.05 },
+    recline: 0.38,
+    heel: { y: 0.05, z: -0.7 },
+    wheel: { center: { x: -0.42, y: 0.75, z: -0.33 }, radius: 0.19, tilt: 0.45, ratio: 17 },
+  },
   // Pick-up bed behind the cab: from the bed floor, inside the lower body's sides, up past their top.
   cargo: { center: { x: 0, y: 0.7, z: 1.68 }, halfExtents: { x: 0.8, y: 0.4, z: 0.72 }, maxMass: 800, maxVolume: 1.4 },
   wheelBase: 2.9,
@@ -312,7 +325,7 @@ export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
 
 export interface VehicleDefinition {
   category: VehicleCategory
-  spec: VehicleSpec
+  spec: VehicleSpec & { cockpit: CockpitSpec }
   tuning: VehicleTuning
 }
 
@@ -350,6 +363,14 @@ const VAN_BODY = {
     // High-roof load box, behind the cab.
     { halfExtents: { x: 1.0, y: 0.74, z: 1.71 }, center: { x: 0, y: 1.14, z: 1.4 } },
   ],
+  // Upright seat (12°) high in the cab, floor 0.75 m up on the van: thighs level, shins near upright,
+  // heels at the firewall; a flatter wheel.
+  cockpit: {
+    hip: { x: -0.5, y: 0.33, z: -0.75 },
+    recline: 0.21,
+    heel: { y: -0.1, z: -1.25 },
+    wheel: { center: { x: -0.5, y: 0.74, z: -1.08 }, radius: 0.19, tilt: 0.75, ratio: 17 },
+  },
   // Inside the load box, from its floor to the roof.
   cargo: { center: { x: 0, y: 0.91, z: 1.425 }, halfExtents: { x: 0.88, y: 0.95, z: 1.625 }, maxMass: 1300, maxVolume: 9.5 },
   wheelBase: 3.665,
@@ -410,6 +431,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Rear wing.
         { halfExtents: { x: 0.85, y: 0.04, z: 0.18 }, center: { x: 0, y: 0.47, z: 2.05 } },
       ],
+      // Race seat 36 cm off the ground, lying back ahead of the engine; legs out to the pedals behind the
+      // front axle, a small upright wheel close to the chest, quick steering.
+      cockpit: {
+        hip: { x: -0.38, y: -0.39, z: -0.3 },
+        recline: 0.55,
+        heel: { y: -0.62, z: -1.06 },
+        wheel: { center: { x: -0.38, y: -0.06, z: -0.47 }, radius: 0.165, tilt: 0.25, ratio: 12 },
+      },
       wheelBase: 2.6,
       // Rear-wheel drive.
       axles: [
@@ -497,6 +526,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cabin.
         { halfExtents: { x: 0.72, y: 0.295, z: 1.25 }, center: { x: 0, y: 0.475, z: 0.15 } },
       ],
+      // City car: seat 58 cm off the ground, 33 cm over the floor; eyes about 1.25 m up.
+      cockpit: {
+        hip: { x: -0.36, y: -0.13, z: 0 },
+        recline: 0.4,
+        heel: { y: -0.46, z: -0.72 },
+        wheel: { center: { x: -0.36, y: 0.22, z: -0.3 }, radius: 0.185, tilt: 0.4, ratio: 15 },
+      },
       // Boot behind the cabin, inside the lower body.
       cargo: { center: { x: 0, y: -0.1, z: 1.82 }, halfExtents: { x: 0.6, y: 0.25, z: 0.37 }, maxMass: 300, maxVolume: 0.4 },
       wheelBase: 2.65,
@@ -758,6 +794,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cargo box.
         { halfExtents: { x: 1.15, y: 0.6, z: 2.1 }, center: { x: 0, y: 1.2, z: 1.3 } },
       ],
+      // Over the front axle, beside the engine tunnel. Upright truck seat (10°), thighs level: the floor
+      // sits low in the body so the head clears the low roof; a big wheel lying back.
+      cockpit: {
+        hip: { x: -0.68, y: 0.73, z: -2.55 },
+        recline: 0.17,
+        heel: { y: 0.3, z: -3.05 },
+        wheel: { center: { x: -0.68, y: 1.12, z: -2.95 }, radius: 0.23, tilt: 0.9, ratio: 20 },
+      },
       // Inside the cargo box.
       cargo: { center: { x: 0, y: 1.2, z: 1.3 }, halfExtents: { x: 1.05, y: 0.55, z: 2 }, maxMass: 6000, maxVolume: 8 },
       // Front axle to the middle of the rear tandem.
@@ -856,6 +900,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Front bumper and steps, under the cab.
         { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.5 } },
       ],
+      // Cab-over: floor 1.35 m up, beside the engine tunnel; upright truck seat (10°), thighs level, eyes
+      // about 2.5 m up, a wheel lying back.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -2.15 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -2.65 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -2.55 }, radius: 0.225, tilt: 0.9, ratio: 20 },
+      },
       wheelBase: 3.7,
       axles: [
         { z: -1.8, steer: 1, driven: false },
@@ -942,6 +994,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { halfExtents: { x: 1.25, y: 1.4, z: 1.15 }, center: { x: 0, y: 1.4, z: -2.2 } },
         { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.75 } },
       ],
+      // As the road tractor's, over its front axle; a 50 cm wheel.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -2.4 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -2.9 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -2.8 }, radius: 0.25, tilt: 0.9, ratio: 22 },
+      },
       wheelBase: 4.075,
       // Steered front axle, tandem drive bogie: 6x4.
       axles: [
@@ -1036,6 +1095,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Curtain-sider box, floor 1.1 m up like the trailer's, roof at 4 m; it overhangs the hook.
         { halfExtents: { x: 1.28, y: 1.45, z: 3.925 }, center: { x: 0, y: 1.64, z: 1.075 } },
       ],
+      // As the road tractor's, over its front axle.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -4.05 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -4.55 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -4.45 }, radius: 0.225, tilt: 0.9, ratio: 20 },
+      },
       // Inside the box.
       cargo: { center: { x: 0, y: 1.64, z: 1.1 }, halfExtents: { x: 1.22, y: 1.4, z: 3.8 }, maxMass: 11000, maxVolume: 50 },
       wheelBase: 5.5,
@@ -1129,6 +1195,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Mission module.
         { halfExtents: { x: 1.25, y: 0.8, z: 3.3 }, center: { x: 0, y: 1.7, z: 1.6 } },
       ],
+      // Armored cab: floor sunk into the hull, 1.85 m up, beside the engine tunnel, so the upright seat's
+      // head clears the low roof.
+      cockpit: {
+        hip: { x: -0.76, y: 1.18, z: -4.25 },
+        recline: 0.17,
+        heel: { y: 0.75, z: -4.75 },
+        wheel: { center: { x: -0.76, y: 1.57, z: -4.65 }, radius: 0.225, tilt: 0.9, ratio: 22 },
+      },
       // Inside the mission module.
       cargo: { center: { x: 0, y: 1.7, z: 1.6 }, halfExtents: { x: 1.15, y: 0.7, z: 3.1 }, maxMass: 10000, maxVolume: 14 },
       // Front axle to the middle axle of the rear group.
