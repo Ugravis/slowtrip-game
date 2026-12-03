@@ -6,7 +6,7 @@ import { onEdit } from './levaUtils'
 
 const label = (lang: Lang): string => lang.toUpperCase()
 
-/** UI language, under the map switch. */
+/** UI language, first row of the panel. */
 export const useLanguageControls = (): void => {
   const [, set] = useControls(() => ({
     language: segmented({

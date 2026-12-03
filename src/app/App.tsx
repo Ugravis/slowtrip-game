@@ -28,6 +28,7 @@ import { StationBar } from '@/ui/hud/StationBar'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
 import { WinchPanel } from '@/ui/hud/WinchPanel'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
+import '@/styles/global.css'
 
 export const App = () => {
   const isTouch = useIsTouchDevice()

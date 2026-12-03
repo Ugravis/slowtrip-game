@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { BoxGeometry, type Group } from 'three'
-import { rampPose, stepRampBox, type CarrierSpec, type RampPose, type Trailer } from '@/game/trailer'
+import { rampPose, slideDepth, stepRampBox, type CarrierSpec, type RampPose, type Trailer } from '@/game/trailer'
 import type { BodyVolume } from '@/game/vehicle'
 import { metal } from '@/scene/vehicle/materials'
 import { DECK_COLOR, PLATE_LIFT } from './TrailerParts'
@@ -15,9 +15,7 @@ const pose: RampPose = { tilt: 0, slide: 0, drop: 0 }
  */
 export const RampsView = ({ spec, body, trailer }: { spec: CarrierSpec; body: readonly BodyVolume[]; trailer: RefObject<Trailer<unknown> | null> }) => {
   const r = spec.ramps
-  // Slid under the deck: one deck depth and a ramp's thickness down.
-  const deck = body[spec.deck[spec.deck.length - 1]!]!
-  const depth = deck.halfExtents.y * 2 + r.thickness
+  const depth = slideDepth(spec, body)
   const geometry = useMemo(() => new BoxGeometry(r.width, r.thickness, r.length).translate(0, -r.thickness / 2, r.length / 2), [r.width, r.thickness, r.length])
   const steps = spec.steps
   const step = useMemo(() => {

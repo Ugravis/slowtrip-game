@@ -44,6 +44,10 @@ export interface CarrierSpec {
   steps?: StepRampSpec
 }
 
+/** How far a slide ramp stows under the deck's tail: one deck depth and a ramp's thickness down. */
+export const slideDepth = (c: CarrierSpec, body: readonly BodyVolume[]): number =>
+  body[c.deck[c.deck.length - 1]!]!.halfExtents.y * 2 + c.ramps.thickness
+
 /** Center, half extents and tilt about +X (positive points +Z down) of a step ramp's plank, chassis space. */
 export const stepRampBox = (s: StepRampSpec): { y: number; z: number; halfLength: number; tilt: number } => {
   const dz = s.low.z - s.high.z

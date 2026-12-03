@@ -9,12 +9,14 @@ export {
   type BodyVolume,
   type IndependentSpec,
   type SolidAxleSpec,
+  type VehicleCategory,
+  type VehicleDefinition,
   type VehicleId,
   type VehicleSpec,
   type VehicleTuning,
   type WheelSpec,
 } from './vehicleConfig'
-export { DIFF_DROP, buildDrivelineLayout, frameRails, type Box, type DrivelineLayout } from './drivelineLayout'
+export { DIFF_DROP, RAIL_X, armPivotY, buildDrivelineLayout, buildFrameLayout, frameRails, type Box, type DrivelineLayout, type FrameLayout } from './drivelineLayout'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
 export { factorySpringScales } from './suspension'
 export {

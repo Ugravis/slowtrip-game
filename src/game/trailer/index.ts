@@ -23,6 +23,7 @@ export {
   TRAILER_IDS,
   couplerLoad,
   wheelShare,
+  slideDepth,
   stepRampBox,
   type CarrierSpec,
   type StepRampSpec,

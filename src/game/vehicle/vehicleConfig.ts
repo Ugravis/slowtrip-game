@@ -50,7 +50,8 @@ interface VehicleSpecBase {
   engine: EngineSpec
   /**
    * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
-   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`) have none.
+   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails, low along
+   * the sills and cut around each axle (see `buildFrameLayout`).
    */
   frame?: { bottom: number; top: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
@@ -306,7 +307,11 @@ const SHARED_DRIVE = {
   steerRate: 1.8,
 }
 
+/** What a vehicle is for, shown on the blueprint page: road car, off-roader, van or truck. */
+export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
+
 export interface VehicleDefinition {
+  category: VehicleCategory
   spec: VehicleSpec
   tuning: VehicleTuning
 }
@@ -378,6 +383,7 @@ const VAN_DRIVE = {
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   // Listed in spawn order, left to right (see `buildSpawnLayout`): lightest to heaviest.
   gt3: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'GT3 race car',
@@ -418,6 +424,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.55,
       lampY: -0.25,
       roadLayout: 'mid',
+      // Floor rails along the sills, under the engine and the tank.
+      frame: { bottom: -0.65, top: -0.55 },
       // Flat-six, wide and low, lengthwise between the cockpit and the rear axle; transaxle behind it.
       engine: {
         center: { x: 0, y: -0.3, z: 0.6 },
@@ -462,6 +470,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   sedan: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'Compact sedan',
@@ -503,6 +512,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.5,
       lampY: 0,
       roadLayout: 'transverse',
+      // Floor rails along the sills, under the engine and the tank.
+      frame: { bottom: -0.53, top: -0.43 },
       // 1.5 L four across, just ahead of the front axle, the gearbox at its left end.
       engine: {
         center: { x: 0.1, y: -0.13, z: -1.45 },
@@ -544,6 +555,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   independent: {
+    category: 'offroad',
     spec: {
       ...SHARED_BODY,
       fuel: SHARED_FUEL,
@@ -573,6 +585,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   solidAxle: {
+    category: 'offroad',
     spec: {
       ...SHARED_BODY,
       fuel: SHARED_FUEL,
@@ -609,6 +622,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   van: {
+    category: 'van',
     spec: {
       ...VAN_BODY,
       // Independent front and rear (one suspension kind per vehicle).
@@ -647,6 +661,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   van4x4: {
+    category: 'van',
     spec: {
       ...VAN_BODY,
       // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
@@ -702,6 +717,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   truck: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
@@ -798,6 +814,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   tractor: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Road tractor 4x2',
@@ -892,6 +909,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   heavyTractor: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Heavy tractor 6x4',
@@ -979,6 +997,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   rigidTruck: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Rigid truck 6x4',
@@ -1070,6 +1089,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   military: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',
