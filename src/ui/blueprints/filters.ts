@@ -78,6 +78,7 @@ export const buildFilterGroups = (traits: Traits[]): FilterGroup[] => {
         { id: 'winch', label: 'bp.equip.winch', test: onVehicle((t) => t.winches > 0) },
         { id: 'hitch', label: 'bp.equip.hitch', test: onVehicle((t) => t.hitch !== null && !isFifth(t)) },
         { id: 'fifth', label: 'bp.equip.fifth', test: onVehicle(isFifth) },
+        { id: 'gooseneck', label: 'trailer.hitch.gooseneck', test: onVehicle((t) => t.gooseneck) },
         { id: 'cargo', label: 'bp.equip.cargo', test: onVehicle((t) => t.cargo) },
         { id: 'rearSteer', label: 'bp.equip.rearSteer', test: onVehicle((t) => t.rearSteer) },
       ],
@@ -92,7 +93,7 @@ export const buildFilterGroups = (traits: Traits[]): FilterGroup[] => {
       id: 'coupler',
       label: 'bp.filter.coupler',
       scope: 'trailer',
-      options: (['ball', 'hook', 'fifthLow', 'fifthHigh'] as const).map((c) => ({ id: c, label: `trailer.hitch.${c}`, test: onTrailer((t) => t.coupler === c) })),
+      options: (['ball', 'hook', 'fifthLow', 'fifthHigh', 'gooseneck'] as const).map((c) => ({ id: c, label: `trailer.hitch.${c}`, test: onTrailer((t) => t.coupler === c) })),
     },
     { id: 'trailerAxles', label: 'bp.filter.axles', scope: 'trailer', options: axleOptions(traits, 'trailer') },
   ]

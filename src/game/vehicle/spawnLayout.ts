@@ -12,7 +12,7 @@ const TRAILER_GAP = 14
 
 /**
  * The vehicle each trailer parks behind: one whose hitch takes it, or for the carriers one worth loading (the
- * heavy tractor, the only one taking them, backs up to them between the rows).
+ * heavy tractor, the only one taking them, backs up to them between the rows). One trailer per vehicle.
  */
 const TRAILER_BEHIND: Record<TrailerId, VehicleId> = {
   compact: 'sedan',
@@ -23,6 +23,7 @@ const TRAILER_BEHIND: Record<TrailerId, VehicleId> = {
   carTrailer: 'independent',
   lowboy: 'military',
   flatbed: 'truck',
+  caravan: 'solidAxle',
 }
 
 /** Offset from the map spawn point, on the ground plane. */

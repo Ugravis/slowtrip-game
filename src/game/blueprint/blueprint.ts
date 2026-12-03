@@ -211,6 +211,7 @@ const drivelineParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPar
   add(boxPart('engine', layout.engine))
   if (layout.sump) add(boxPart('engine', layout.sump))
   if (spec.hitch) add({ layer: 'hitch', shape: 'point', at: { ...spec.hitch.mount } })
+  if (spec.gooseneck) add({ layer: 'hitch', shape: 'point', at: { ...spec.gooseneck.mount } })
 }
 
 /** Coupler, stands, and a carrier's ramps stowed for the road (see `RampsView`). */
@@ -280,6 +281,8 @@ export interface VehicleTraits {
   construction: 'unibody' | 'ladder'
   winches: number
   hitch: HitchKind | null
+  /** A gooseneck ball in the bed, besides the rear hitch. */
+  gooseneck: boolean
   cargo: boolean
   rearSteer: boolean
   totalMass: number
@@ -301,6 +304,7 @@ export const vehicleTraits = (def: VehicleDefinition): VehicleTraits => {
     construction: spec.roadLayout ? 'unibody' : 'ladder',
     winches: spec.winches?.length ?? 0,
     hitch: spec.hitch?.kind ?? null,
+    gooseneck: spec.gooseneck !== undefined,
     cargo: spec.cargo !== undefined,
     rearSteer: spec.rearSteerCenter !== undefined && spec.axles.some((a) => a.rearSteer),
     totalMass: totalMass(spec),

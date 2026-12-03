@@ -40,7 +40,8 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
   const carriedOn = useTrailerStore((s) => s.carriedOn)
   // Re-reads the trailer's hold when a load or delivery bumps it.
   useCargoStore((s) => s.revision)
-  const hitch = VEHICLES[active].spec.hitch
+  const { hitch: rear, gooseneck } = VEHICLES[active].spec
+  const hitch = rear ?? gooseneck
   const hold = coupled ? trailerCargo[coupled] : null
   const action = `trailer__action ${touch ? 'is-touch' : ''}`
   const carrier = coupled ? TRAILERS[coupled].spec.carrier : undefined
@@ -52,7 +53,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
     <HudPanel title={t('trailer.title')} className="trailer" startCollapsed={!hitch} badge={coupled ? '1' : undefined}>
       <div className="gearbox__readout gearbox__readout--small">
         <span>{t('trailer.hitch')}</span>
-        <span>{hitch ? t(`trailer.hitch.${hitch.kind}`) : t('trailer.noHitch')}</span>
+        <span>{hitch ? [rear, gooseneck].flatMap((h) => (h ? [t(`trailer.hitch.${h.kind}`)] : [])).join(' + ') : t('trailer.noHitch')}</span>
       </div>
       {carriedOn && (
         <>

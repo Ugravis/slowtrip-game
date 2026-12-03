@@ -48,6 +48,8 @@ const hitchGeometry = (kind: HitchSpec['kind'], lowered: boolean): BufferGeometr
     return merge([plate, riser])
   }
   if (kind === 'hook') return merge(hookParts({ x: 0, y: 0, z: 0 }))
+  // Gooseneck: a large ball standing on a plate bolted flush with the bed floor.
+  if (kind === 'gooseneck') return merge([new SphereGeometry(0.04, 10, 8), new CylinderGeometry(0.025, 0.03, 0.03, 8).translate(0, -0.035, 0), box(0.3, 0.015, 0.3, 0, -0.05, 0)])
   if (kind === 'ball') return merge([...ballParts(), box(0.06, 0.06, 0.25, 0, -0.1, -0.15)])
   // Combined, like a pintle hook with a ball: the ball on the jaw's outer end, the throat above it and
   // toward the vehicle (`COMBINED_HOOK_OFFSET`); a web joins the ball's seat to the jaw.
@@ -68,13 +70,20 @@ export const HitchView = ({ hitch, lowered = false }: { hitch: HitchSpec; lowere
   return <mesh geometry={geometry} material={material} position={[x, y - (lowered ? FIFTH_WHEEL_STEP : 0), z]} />
 }
 
-/** A vehicle's hitch, if it has one; an adjustable fifth wheel drops while a low semitrailer is coupled. */
+/**
+ * A vehicle's hitches, if it has any (the rear one, a gooseneck ball in the bed); an adjustable fifth
+ * wheel drops while a low semitrailer is coupled.
+ */
 export const VehicleHitch = ({ id }: { id: VehicleId }) => {
-  const hitch = VEHICLES[id].spec.hitch
+  const { hitch, gooseneck } = VEHICLES[id].spec
   // Bumped on every coupling.
   useCargoStore((s) => s.revision)
-  if (!hitch) return null
   const trailer = trailerOf(id)
-  const lowered = hitch.kind === 'fifthCombined' && trailer !== null && TRAILERS[trailer].spec.coupler.kind === 'fifthLow'
-  return <HitchView hitch={hitch} lowered={lowered} />
+  const lowered = hitch?.kind === 'fifthCombined' && trailer !== null && TRAILERS[trailer].spec.coupler.kind === 'fifthLow'
+  return (
+    <>
+      {hitch && <HitchView hitch={hitch} lowered={lowered} />}
+      {gooseneck && <HitchView hitch={gooseneck} />}
+    </>
+  )
 }

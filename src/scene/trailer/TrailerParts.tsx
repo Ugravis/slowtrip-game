@@ -75,6 +75,7 @@ export const TrailerParts = ({
       curtain: ghost('#c3c9d0'),
       tank: ghost('#c0c6cc'),
       deck: metal(DECK_COLOR, 0.8),
+      glass: metal('#2a3440', 0.2),
     }),
     [],
   )
@@ -91,6 +92,21 @@ export const TrailerParts = ({
     if (spec.coupler.kind === 'ball') out.push({ geometry: new CylinderGeometry(0.05, 0.05, 0.08, 10), material: materials.coupler, position: [c.x, c.y, c.z] })
     else if (spec.coupler.kind === 'hook')
       out.push({ geometry: new TorusGeometry(0.06, 0.018, 6, 14).rotateX(Math.PI / 2), material: materials.coupler, position: [c.x, c.y, c.z] })
+    // Gooseneck: a square tube dropping from the upper deck's floor to the socket on the ball, braced
+    // under the floor.
+    else if (spec.coupler.kind === 'gooseneck') {
+      const deck = spec.body.filter((b) => b.center.y - b.halfExtents.y > c.y).map((b) => b.center.y - b.halfExtents.y)
+      const height = Math.min(...deck) - c.y
+      out.push({
+        geometry: mergeGeometries([
+          new BoxGeometry(0.12, height, 0.12).translate(0, height / 2 + 0.04, 0).toNonIndexed(),
+          new CylinderGeometry(0.07, 0.07, 0.08, 10).toNonIndexed(),
+          new BoxGeometry(0.5, 0.06, 0.5).translate(0, height - 0.03, 0.15).toNonIndexed(),
+        ])!,
+        material: materials.steel,
+        position: [c.x, c.y, c.z],
+      })
+    }
     // Kingpin plate under the nose, the pin hanging from its center into the saddle.
     else
       out.push({
@@ -102,7 +118,13 @@ export const TrailerParts = ({
         position: [c.x, c.y, c.z],
       })
 
-    const top = spec.coupler.kind === 'ball' || spec.coupler.kind === 'hook' ? c.y : 0
+    // A gooseneck's legs hang from the body's floor.
+    const top =
+      spec.coupler.kind === 'ball' || spec.coupler.kind === 'hook'
+        ? c.y
+        : spec.coupler.kind === 'gooseneck'
+          ? Math.min(...spec.body.map((v) => v.center.y - v.halfExtents.y))
+          : 0
     for (const s of spec.stands) {
       const foot = s.center.y - s.halfExtents.y
       const height = top - foot
@@ -121,7 +143,24 @@ export const TrailerParts = ({
     if (spec.look === 'tarp') out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 1.4, h.z * 2 - 0.04), material: materials.tarp, position: [b.x, b.y + h.y * 0.3, b.z] })
     else if (spec.look === 'boxVan' || spec.look === 'curtain')
       out.push({ geometry: new BoxGeometry(h.x * 2 - 0.04, h.y * 2 - 0.04, h.z * 2 - 0.04), material: spec.look === 'curtain' ? materials.curtain : materials.walls, position: [b.x, b.y, b.z] })
-    else if (spec.look === 'tanker')
+    // A caravan's white walls on every volume, and its windows: the upper deck's front and sides,
+    // two along each side of the living box. One merged mesh for the glass.
+    else if (spec.look === 'caravan') {
+      for (const v of spec.body)
+        out.push({
+          geometry: new BoxGeometry(v.halfExtents.x * 2 - 0.04, v.halfExtents.y * 2 - 0.04, v.halfExtents.z * 2 - 0.04),
+          material: materials.walls,
+          position: [v.center.x, v.center.y, v.center.z],
+        })
+      const [up, live] = spec.body as [BodyVolume, BodyVolume]
+      const panes: BufferGeometry[] = [new BoxGeometry(1.4, 0.32, 0.02).translate(0, up.center.y + 0.05, up.center.z - up.halfExtents.z - 0.005)]
+      for (const side of [-1, 1]) {
+        const x = side * (live.halfExtents.x + 0.005)
+        panes.push(new BoxGeometry(0.02, 0.32, 0.8).translate(side * (up.halfExtents.x + 0.005), up.center.y + 0.05, up.center.z - 0.2))
+        for (const z of [-0.35, 0.5]) panes.push(new BoxGeometry(0.02, 0.6, 1.1).translate(x, live.center.y + 0.35, live.center.z + z * live.halfExtents.z * 2 * 0.6))
+      }
+      out.push({ geometry: mergeGeometries(panes.map((p) => p.toNonIndexed()))!, material: materials.glass, position: [0, 0, 0] })
+    } else if (spec.look === 'tanker')
       out.push({ geometry: new CylinderGeometry(h.x - 0.05, h.x - 0.05, h.z * 2 - 0.1, 24).rotateX(Math.PI / 2), material: materials.tank, position: [b.x, b.y, b.z] })
     // A carrier's deck plates: what the vehicles drive on, solid. Their top a little above the body
     // shell's (coplanar faces flicker), sunk into it below.

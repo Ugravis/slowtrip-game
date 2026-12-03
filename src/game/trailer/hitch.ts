@@ -3,14 +3,15 @@ import type { Vec3 } from '@/game/core/math'
 /**
  * What a towing vehicle carries at its rear. `combined`: a ball on a pintle hook, both kinds of
  * drawbar trailer. Fifth wheels sit over the rear axle; `fifthCombined` is a height-adjustable one,
- * fitted only on trucks whose frame clears both trailer heights.
+ * fitted only on trucks whose frame clears both trailer heights. `gooseneck`: a ball in a pick-up's
+ * bed, just ahead of the rear axle (see `VehicleSpecBase.gooseneck`).
  */
-export type HitchKind = 'ball' | 'hook' | 'combined' | 'fifthLow' | 'fifthHigh' | 'fifthCombined'
+export type HitchKind = 'ball' | 'hook' | 'combined' | 'fifthLow' | 'fifthHigh' | 'fifthCombined' | 'gooseneck'
 
-/** What a trailer couples with: a ball coupler or a drawbar eye, or a kingpin at either height. */
-export type CouplerKind = 'ball' | 'hook' | 'fifthLow' | 'fifthHigh'
+/** What a trailer couples with: a ball coupler or a drawbar eye, a kingpin at either height, or a gooseneck's socket. */
+export type CouplerKind = 'ball' | 'hook' | 'fifthLow' | 'fifthHigh' | 'gooseneck'
 
-export const HITCH_KINDS: readonly HitchKind[] = ['ball', 'hook', 'combined', 'fifthLow', 'fifthHigh', 'fifthCombined']
+export const HITCH_KINDS: readonly HitchKind[] = ['ball', 'hook', 'combined', 'fifthLow', 'fifthHigh', 'fifthCombined', 'gooseneck']
 
 /** Hitch of a vehicle, chassis space: the coupling point (ball center, hook throat, saddle top at the kingpin). */
 export interface HitchSpec {
@@ -36,10 +37,24 @@ const ACCEPTS: Record<HitchKind, readonly CouplerKind[]> = {
   fifthLow: ['fifthLow'],
   fifthHigh: ['fifthHigh'],
   fifthCombined: ['fifthLow', 'fifthHigh'],
+  gooseneck: ['gooseneck'],
 }
 
 /** Whether a hitch takes a coupler. Says nothing of whether the vehicle can pull the load. */
 export const accepts = (hitch: HitchKind, coupler: CouplerKind): boolean => ACCEPTS[hitch].includes(coupler)
+
+/** A vehicle's hitches: the rear one, and a gooseneck ball in the bed. Either, both or none. */
+export interface Hitches {
+  hitch?: HitchSpec
+  gooseneck?: HitchSpec
+}
+
+/** The vehicle's hitch that takes `coupler`, if any. */
+export const hitchFor = (vehicle: Hitches, coupler: CouplerKind): HitchSpec | undefined => {
+  if (vehicle.hitch && accepts(vehicle.hitch.kind, coupler)) return vehicle.hitch
+  if (vehicle.gooseneck && accepts(vehicle.gooseneck.kind, coupler)) return vehicle.gooseneck
+  return undefined
+}
 
 export const isFifthWheel = (kind: HitchKind | CouplerKind): boolean => kind.startsWith('fifth')
 

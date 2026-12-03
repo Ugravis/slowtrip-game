@@ -30,10 +30,10 @@ describe('chassisMass', () => {
   })
 })
 
+/** The vehicles with a load bay (the full-size pick-up's bed went to its gooseneck ball). */
 const MAKERS: Partial<Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createIndependent> | ReturnType<typeof createSolid>>> = {
   sedan: (w) => createIndependent(w, 1.2, undefined, 'sedan'),
   independent: (w) => createIndependent(w),
-  solidAxle: (w) => createSolid(w),
   van: (w) => createIndependent(w, 1.2, undefined, 'van'),
   van4x4: (w) => createSolid(w, 1.4, undefined, 'van4x4'),
   truck: (w) => createTruck(w),

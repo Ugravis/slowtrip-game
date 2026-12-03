@@ -5,9 +5,9 @@ import { CargoHold } from '@/game/cargo'
 import {
   TRAILERS,
   TRAILER_IDS,
-  accepts,
   canCouple,
   canUncouple,
+  hitchFor,
   hitchPoint,
   nearestCoupler,
   type CouplerCandidate,
@@ -137,10 +137,10 @@ const local: Vec3 = { x: 0, y: 0, z: 0 }
  */
 export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boolean): void => {
   const coupled = trailerOf(active)
-  const hitch = sim.spec.hitch
+  const spec = sim.spec
   let offer: TrailerId | null = null
   const speed = sim.forwardSpeed()
-  if (driving && hitch && !coupled && canCouple(speed)) {
+  if (driving && (spec.hitch || spec.gooseneck) && !coupled && canCouple(speed)) {
     for (const c of candidates) {
       const t = trailers[c.id]
       c.free = t !== null && t.tractor === null
@@ -150,8 +150,8 @@ export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boo
     const p = sim.chassis.translation()
     offer = nearestCoupler(
       candidates,
-      (kind) => accepts(hitch.kind, kind),
-      (kind: CouplerKind) => toWorld(p, q, hitchPoint(hitch, kind, local)),
+      (kind) => hitchFor(spec, kind) !== undefined,
+      (kind: CouplerKind) => toWorld(p, q, hitchPoint(hitchFor(spec, kind)!, kind, local)),
     )
   }
   const stopped = canUncouple(speed)
@@ -228,7 +228,7 @@ export const coupleOffered = (active: VehicleId): void => {
   const { offer } = useTrailerStore.getState()
   const trailer = offer ? trailers[offer] : null
   const chassis = vehicleChassis[active]
-  const hitch = VEHICLES[active].spec.hitch
+  const hitch = trailer ? hitchFor(VEHICLES[active].spec, trailer.spec.coupler.kind) : undefined
   if (!trailer || !chassis || !hitch || trailer.tractor) return
   trailer.couple({ id: active, chassis, hitch: hitchPoint(hitch, trailer.spec.coupler.kind, { x: 0, y: 0, z: 0 }) })
   useTrailerStore.setState({ offer: null, coupled: offer })
