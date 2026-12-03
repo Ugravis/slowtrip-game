@@ -1,8 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Quaternion, Vector3, type Group } from 'three'
-import { inputManager } from '@/game/input'
+import { Euler, Matrix4, Quaternion, Vector3, type Group } from 'three'
+import { inputManager, type InputFrame } from '@/game/input'
+import { cabinClimb, cabinUse, doorInReach, enteringOpening, moveCabin, type CabinState } from '@/game/interior'
 import { WALKER_COLLIDER_GROUPS, WALKER_QUERY_GROUPS } from '@/game/physics/groups'
 import {
   DEFAULT_WALK_SETTINGS,
@@ -18,7 +19,9 @@ import {
 import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { useDebugStore } from '@/state/debugStore'
-import { usePlayerStore } from '@/state/playerStore'
+import { INTERIOR_HOSTS, interiorDoors, interiorOf, type InteriorHost } from '@/state/interiorStore'
+import { trailerViews } from '@/scene/trailer/trailerViews'
+import { usePlayerStore, type FootTarget } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 
 const MAX_DT = 0.1
@@ -32,6 +35,8 @@ const FALL_RESCUE_DEPTH = 2
 const EXIT_RAY_HEIGHT = 3
 const DEG = Math.PI / 180
 
+const UP = new Vector3(0, 1, 0)
+
 const BOUNDS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, bodyBounds(VEHICLES[id].spec)])) as Record<VehicleId, Bounds>
 
 interface Props {
@@ -42,13 +47,19 @@ interface Props {
 /**
  * First-person walker: a capsule moved by Rapier's character controller (slopes,
  * steps, vehicles and lab blocks block it). E gets in the nearest vehicle within
- * reach, or out of the driven one. Seen as a mannequin from the fly and map views.
+ * reach, or out of the driven one. E opens and closes a vehicle's doors; through an open doorway the
+ * walker steps into its room and walks there in chassis space (see `moveCabin`), riding along with the
+ * body. Seen as a mannequin from the fly and map views.
  */
 export const Walker = ({ chassisRefs, groundAt }: Props) => {
   const camera = useThree((s) => s.camera)
   const { world, rapier } = useRapier()
   const respawnToken = useDebugStore((s) => s.respawnToken)
   const state = useRef(createWalkState({ x: 0, y: 0, z: 0 }))
+  /** The walk state inside a vehicle's room, chassis space; null outside. */
+  const cabin = useRef<CabinState | null>(null)
+  /** E was down last frame: a door toggles once per press. */
+  const useHeld = useRef(false)
   const bodyRef = useRef<Group>(null)
   // Read by the E handler, subscribed once: always the current map's.
   const groundRef = useRef(groundAt)
@@ -61,6 +72,12 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       poses: VEHICLE_IDS.map((id) => ({ id, bounds: BOUNDS[id], pose: { position: { x: 0, y: 0, z: 0 }, heading: 0 } as VehiclePose })),
       /** The poses of the vehicles on the map: a map may mount only some of them. */
       mounted: [] as { id: VehicleId; bounds: Bounds; pose: VehiclePose }[],
+      inverse: new Matrix4(),
+      local: new Vector3(),
+      dir: new Vector3(),
+      frame: new Quaternion(),
+      look: new Quaternion(),
+      euler: new Euler(0, 0, 0, 'YXZ'),
     }),
     [],
   )
@@ -146,27 +163,151 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     usePlayerStore.getState().setMode('driving')
   }
 
+  /** Chassis pose of `id` (a vehicle or a trailer) read into `tmp.quaternion` and `tmp.inverse`. Null when not mounted. */
+  const chassisFrame = (id: InteriorHost): Group | null => {
+    const chassis = id in chassisRefs ? chassisRefs[id as VehicleId].current : trailerViews[id as keyof typeof trailerViews]
+    if (!chassis) return null
+    chassis.updateWorldMatrix(true, false)
+    tmp.quaternion.setFromRotationMatrix(chassis.matrixWorld)
+    tmp.inverse.copy(chassis.matrixWorld).invert()
+    return chassis
+  }
+
+  /** Steps from the ground into vehicle `id`'s room: same place, same view, now in chassis space. */
+  const board = (id: InteriorHost, local: Vector3): void => {
+    const s = state.current
+    const heading = headingOf(tmp.quaternion)
+    const c = Math.cos(heading)
+    const n = Math.sin(heading)
+    const v = s.velocity
+    cabin.current = { ...createWalkState(local, s.yaw - heading, s.pitch), ground: local.y }
+    cabin.current.velocity.x = v.x * c - v.z * n
+    cabin.current.velocity.z = v.x * n + v.z * c
+    kcc.current?.collider.setTranslation({ x: 0, y: -1000, z: 0 })
+    usePlayerStore.getState().setAboard(id)
+  }
+
+  /** Steps out of the room onto the ground: back in world space, where the cabin walk left the walker. */
+  const alight = (chassis: Group, c: CabinState): void => {
+    tmp.position.set(c.position.x, c.position.y, c.position.z).applyMatrix4(chassis.matrixWorld)
+    const heading = headingOf(tmp.quaternion)
+    const s = createWalkState(tmp.position, heading + c.yaw, c.pitch)
+    const cos = Math.cos(heading)
+    const sin = Math.sin(heading)
+    s.velocity.x = c.velocity.x * cos + c.velocity.z * sin
+    s.velocity.z = -c.velocity.x * sin + c.velocity.z * cos
+    state.current = s
+    cabin.current = null
+    usePlayerStore.getState().setAboard(null)
+  }
+
+  /** From inside, at the helm: in the driver's seat without getting out. */
+  const takeHelm = (id: VehicleId): void => {
+    cabin.current = null
+    useVehicleStore.getState().setActive(id)
+    usePlayerStore.getState().setMode('driving')
+  }
+
+  /**
+   * The view inside: feet and look in chassis space, carried by the body. In a doorway the view's up
+   * blends from the world's (on the ground) to the body's (on the floor): no jolt on a tilted vehicle.
+   */
+  const cabinView = (chassis: Group, c: CabinState, climb: number): void => {
+    tmp.frame.setFromAxisAngle(UP, headingOf(tmp.quaternion)).slerp(tmp.quaternion, climb)
+    tmp.position.set(c.position.x, c.position.y, c.position.z).applyMatrix4(chassis.matrixWorld)
+    tmp.dir.set(0, DEFAULT_WALK_SETTINGS.eyeHeight, 0).applyQuaternion(tmp.frame)
+    camera.position.copy(tmp.position).add(tmp.dir)
+    tmp.euler.set(c.pitch, c.yaw, 0, 'YXZ')
+    camera.quaternion.copy(tmp.frame).multiply(tmp.look.setFromEuler(tmp.euler))
+  }
+
+  /** A frame inside vehicle `id`'s room: walk, step out through a doorway, or use what is in reach. */
+  const cabinStep = (id: InteriorHost, frame: InputFrame, dt: number, pressed: boolean): void => {
+    const chassis = chassisFrame(id)
+    const c = cabin.current
+    const spec = interiorOf(id)
+    const doors = interiorDoors[id]
+    if (!chassis || !c || !spec || !doors) {
+      usePlayerStore.getState().setAboard(null)
+      return
+    }
+    // No jumping under the roof.
+    frame.vertical = 0
+    const desired = walkIntent(c, frame, DEFAULT_WALK_SETTINGS, dt)
+    if (moveCabin(c, desired, spec, doors)) {
+      alight(chassis, c)
+      return
+    }
+    cabinView(chassis, c, cabinClimb(spec, c.position.x, c.position.z))
+    const use = cabinUse(spec, doors, c.position.x, c.position.z)
+    const { setTarget } = usePlayerStore.getState()
+    if (!use) setTarget(null)
+    // Only a vehicle has a helm.
+    else if (use.kind === 'helm') setTarget({ kind: 'helm', vehicle: id as VehicleId })
+    else if (use.kind === 'switch') setTarget({ kind: 'switch', vehicle: id, fixture: spec.switches![use.index]!.id, on: doors.on[use.index]! })
+    else setTarget({ kind: 'door', vehicle: id, opening: spec.openings[use.opening]!.id, open: doors.open[use.opening]! })
+    if (!pressed || !use) return
+    if (use.kind === 'helm') takeHelm(id as VehicleId)
+    else if (use.kind === 'switch') doors.flip(use.index)
+    else doors.toggle(use.opening)
+  }
+
+  /**
+   * On foot outside: steps into a room through an open doorway when walking into it, else offers the
+   * doors in reach to E. Returns true once aboard.
+   */
+  const outsideRooms = (desired: Vector3 | { x: number; z: number }, pressed: boolean): boolean => {
+    const p = state.current.position
+    let target: FootTarget | null = null
+    for (const id of INTERIOR_HOSTS) {
+      const spec = interiorOf(id)!
+      const doors = interiorDoors[id]!
+      if (!chassisFrame(id)) continue
+      tmp.local.set(p.x, p.y, p.z).applyMatrix4(tmp.inverse)
+      if (tmp.local.y < spec.floor - 2.5 || tmp.local.y > spec.ceiling) continue
+      tmp.dir.set(desired.x, 0, desired.z).transformDirection(tmp.inverse)
+      if (enteringOpening(spec, doors, tmp.local, tmp.dir.x, tmp.dir.z) >= 0) {
+        board(id, tmp.local)
+        return true
+      }
+      const i = doorInReach(spec, tmp.local.x, tmp.local.z, false)
+      if (i < 0 || target) continue
+      if (pressed) doors.toggle(i)
+      target = { kind: 'door', vehicle: id, opening: spec.openings[i]!.id, open: doors.open[i]! }
+    }
+    usePlayerStore.getState().setTarget(target)
+    return false
+  }
+
   useEffect(
     () =>
       inputManager.onAction((action) => {
         if (action !== 'interact' || useDebugStore.getState().cameraMode !== 'player') return
-        if (usePlayerStore.getState().mode === 'driving') getOut()
-        else getIn()
+        const { mode, aboard } = usePlayerStore.getState()
+        if (mode === 'driving') getOut()
+        else if (!aboard) getIn()
       }),
     // The handlers only read refs and stores.
     [],
   )
 
   useFrame((_, delta) => {
-    const { mode, nearby, setNearby } = usePlayerStore.getState()
+    const { mode, nearby, setNearby, aboard } = usePlayerStore.getState()
     const cameraMode = useDebugStore.getState().cameraMode
     const onFoot = mode === 'onFoot'
     const s = state.current
     const body = bodyRef.current
     if (body) {
       body.visible = onFoot && cameraMode !== 'player'
-      body.position.set(s.position.x, s.position.y, s.position.z)
-      body.rotation.y = s.yaw
+      const c = cabin.current
+      const chassis = aboard && body.visible && c ? chassisFrame(aboard) : null
+      if (chassis && c) {
+        body.position.set(c.position.x, c.position.y, c.position.z).applyMatrix4(chassis.matrixWorld)
+        body.rotation.y = headingOf(tmp.quaternion) + c.yaw
+      } else {
+        body.position.set(s.position.x, s.position.y, s.position.z)
+        body.rotation.y = s.yaw
+      }
     }
     const k = kcc.current
     // Frozen while the fly or map camera is on.
@@ -174,6 +315,12 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
 
     const dt = Math.min(delta, MAX_DT)
     const frame = inputManager.consumeFrame()
+    const pressed = frame.use && !useHeld.current
+    useHeld.current = frame.use
+    if (aboard) {
+      cabinStep(aboard, frame, dt, pressed)
+      return
+    }
     const desired = walkIntent(s, frame, DEFAULT_WALK_SETTINGS, dt)
     const p = s.position
     k.collider.setTranslation({ x: p.x, y: p.y + CENTER_HEIGHT, z: p.z })
@@ -185,6 +332,10 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       s.velocity.y = 0
     }
     k.collider.setTranslation({ x: p.x, y: p.y + CENTER_HEIGHT, z: p.z })
+    if (outsideRooms(desired, pressed)) {
+      cabinStep(usePlayerStore.getState().aboard!, inputManager.consumeFrame(), 0, false)
+      return
+    }
 
     camera.position.set(p.x, p.y + DEFAULT_WALK_SETTINGS.eyeHeight, p.z)
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')

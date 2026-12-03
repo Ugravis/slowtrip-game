@@ -21,6 +21,8 @@ export const LAYER_STYLES: Record<BlueprintLayer, LayerStyle> = {
   body: { dark: '#9fb3c8', light: '#4f6378', fill: 0.04, mark: 'outline' },
   bay: { dark: '#2a6fdb', fill: 0, mark: 'dashed' },
   cargo: { dark: '#4cc38a', light: '#1f8f5a', fill: 0.06, mark: 'dashed' },
+  // Every piece of a fit-out in one wood color.
+  fitout: { dark: '#c8875a', light: '#8f5527', fill: 0.3, mark: 'solid' },
   frame: { dark: '#8a9bb0', light: '#5d6e82', fill: 0.25, mark: 'solid' },
   stand: { dark: '#b0a48a', light: '#7a6c4e', fill: 0.35, mark: 'solid' },
   ramp: { dark: '#8d949c', light: '#5c636b', fill: 0.35, mark: 'solid' },
@@ -58,13 +60,14 @@ export const layerCss = (dimmed: ReadonlySet<BlueprintLayer>): string => {
   return colors + light + dash + dim
 }
 
-export type LegendGroupId = 'structure' | 'powertrain' | 'running' | 'equipment' | 'marks'
+export type LegendGroupId = 'structure' | 'powertrain' | 'running' | 'equipment' | 'marks' | 'fitout'
 
 /** The legend's sections: every layer in one. */
 const GROUP_OF: Record<BlueprintLayer, LegendGroupId> = {
   body: 'structure',
   bay: 'structure',
   cargo: 'structure',
+  fitout: 'fitout',
   frame: 'structure',
   stand: 'structure',
   ramp: 'structure',
@@ -85,7 +88,8 @@ const GROUP_OF: Record<BlueprintLayer, LegendGroupId> = {
   centerOfMass: 'marks',
 }
 
-const GROUP_ORDER: LegendGroupId[] = ['powertrain', 'running', 'structure', 'equipment', 'marks']
+// The fit-out last: few vehicles have one.
+const GROUP_ORDER: LegendGroupId[] = ['powertrain', 'running', 'structure', 'equipment', 'marks', 'fitout']
 
 /** Sections in order, their layers front to back (as stacked in the drawings). */
 export const LEGEND_GROUPS: { id: LegendGroupId; label: MessageKey; layers: BlueprintLayer[] }[] = GROUP_ORDER.map((id) => ({

@@ -84,7 +84,7 @@ export interface FrameLayout {
 export const buildFrameLayout = (spec: VehicleSpec): FrameLayout => {
   const { min, max } = bodyBounds(spec)
   const { y, height } = frameRails(spec)
-  const ends: [number, number] = [min.z + 0.1, max.z - 0.1]
+  const ends: [number, number] = [spec.frame?.front ?? min.z + 0.1, max.z - 0.1]
   const cross = (z: number): Box => ({ center: { x: 0, y, z }, size: [RAIL_X * 2, CROSSMEMBER, CROSSMEMBER] })
   const segments: [number, number][] = []
   if (spec.roadLayout) {
@@ -101,7 +101,7 @@ export const buildFrameLayout = (spec: VehicleSpec): FrameLayout => {
   )
   const crossZ = spec.roadLayout
     ? segments.flatMap(([a, b]) => [a + CROSSMEMBER / 2, b - CROSSMEMBER / 2])
-    : [min.z + 0.15, ...spec.axles.map((a) => a.z), max.z - 0.15]
+    : [ends[0] + 0.05, ...spec.axles.map((a) => a.z), max.z - 0.15]
   return { rails, crossmembers: crossZ.map(cross) }
 }
 

@@ -5,6 +5,14 @@ import type { BodyVolume, VehicleTuning } from '@/game/vehicle'
 import type { TrailerSpec } from '@/game/trailer'
 import { ShellBoxes } from '@/scene/vehicle/BodyShell'
 import { ghost, metal } from '@/scene/vehicle/materials'
+import { createPanelGeometry } from '@/scene/vehicle/vehicleGeometry'
+import { openingHoles, shellPanels } from '@/game/interior'
+
+/** The walls stand this far inside the body shell: their faces never coplanar. */
+const WALL_INSET = 0.02
+
+/** A caravan's door leaf: its walls' look. */
+export const CARAVAN_LEAF = { color: '#e6e6e6', opacity: 0.28 }
 
 /**
  * Semitrailers' bodywork, drawn like the body shell (visual only): a skirt over each side's wheels,
@@ -146,12 +154,17 @@ export const TrailerParts = ({
     // A caravan's white walls on every volume, and its windows: the upper deck's front and sides,
     // two along each side of the living box. One merged mesh for the glass.
     else if (spec.look === 'caravan') {
-      for (const v of spec.body)
-        out.push({
-          geometry: new BoxGeometry(v.halfExtents.x * 2 - 0.04, v.halfExtents.y * 2 - 0.04, v.halfExtents.z * 2 - 0.04),
-          material: materials.walls,
-          position: [v.center.x, v.center.y, v.center.z],
-        })
+      // Fitted out: one skin over both volumes, open between them (from the room onto the deck) and
+      // at the doorway.
+      if (spec.interior)
+        out.push({ geometry: createPanelGeometry(shellPanels(spec.body, openingHoles(spec.interior)), WALL_INSET), material: materials.walls, position: [0, 0, 0] })
+      else
+        for (const v of spec.body)
+          out.push({
+            geometry: new BoxGeometry(v.halfExtents.x * 2 - 0.04, v.halfExtents.y * 2 - 0.04, v.halfExtents.z * 2 - 0.04),
+            material: materials.walls,
+            position: [v.center.x, v.center.y, v.center.z],
+          })
       const [up, live] = spec.body as [BodyVolume, BodyVolume]
       const panes: BufferGeometry[] = [new BoxGeometry(1.4, 0.32, 0.02).translate(0, up.center.y + 0.05, up.center.z - up.halfExtents.z - 0.005)]
       for (const side of [-1, 1]) {

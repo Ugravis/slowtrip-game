@@ -1,15 +1,22 @@
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial } from 'three'
+import { openingHoles, shellPanels, type InteriorSpec } from '@/game/interior'
 import type { BodyVolume, VehicleSpec } from '@/game/vehicle'
+import { createPanelGeometry } from './vehicleGeometry'
 
 /**
  * The chassis colliders (`spec.body`), drawn as see-through volumes with outlined
  * edges: what you see is exactly what hits the terrain.
  */
-export const BodyShell = ({ spec }: { spec: VehicleSpec }) => <ShellBoxes volumes={spec.body} />
+export const BodyShell = ({ spec }: { spec: VehicleSpec }) => <ShellBoxes volumes={spec.body} interior={spec.interior} />
 
-/** Boxes drawn like the body shell: see-through, outlined edges. */
-export const ShellBoxes = ({ volumes }: { volumes: readonly BodyVolume[] }) => {
+/**
+ * Boxes drawn like the body shell: see-through, outlined edges. With an `interior`, one skin over all
+ * the boxes instead: no fill between two of them (in the room), none over the doorways.
+ */
+export const ShellBoxes = ({ volumes, interior }: { volumes: readonly BodyVolume[]; interior?: InteriorSpec }) => {
+  const skin = useMemo(() => (interior ? createPanelGeometry(shellPanels(volumes, openingHoles(interior))) : null), [volumes, interior])
+  useEffect(() => () => skin?.dispose(), [skin])
   const parts = useMemo(
     () =>
       volumes.map(({ halfExtents: h, center }) => {
@@ -47,10 +54,11 @@ export const ShellBoxes = ({ volumes }: { volumes: readonly BodyVolume[] }) => {
       {parts.map((p, i) => (
         <group key={i} position={[p.center.x, p.center.y, p.center.z]}>
           {/* Drawn after opaque parts so the mechanics show through. */}
-          <mesh geometry={p.box} material={materials.fill} renderOrder={2} />
+          {!skin && <mesh geometry={p.box} material={materials.fill} renderOrder={2} />}
           <lineSegments geometry={p.edges} material={materials.edge} renderOrder={3} />
         </group>
       ))}
+      {skin && <mesh geometry={skin} material={materials.fill} renderOrder={2} />}
     </group>
   )
 }

@@ -50,6 +50,11 @@ export const LegendPanel = ({
 }) => {
   const t = useT()
   const [open, setOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 640px)').matches)
+  const body = useRef<HTMLDivElement>(null)
+  // Opens scrolled to the top: the presets first.
+  useEffect(() => {
+    if (open && body.current) body.current.scrollTop = 0
+  }, [open])
   return (
     <aside className={`bp-legend${open ? ' is-open' : ''}`}>
       <button type="button" className="bp-legend__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -57,7 +62,7 @@ export const LegendPanel = ({
         <span aria-hidden>{open ? '▾' : '▴'}</span>
       </button>
       {open && (
-        <div className="bp-legend__body">
+        <div ref={body} className="bp-legend__body">
           <div className="bp-legend__presets">
             {PRESETS.map((p) => {
               const on = p.layers.length === LAYER_COUNT - dimmed.size && p.layers.every((l) => !dimmed.has(l))

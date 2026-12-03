@@ -1,4 +1,5 @@
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, TubeGeometry, Vector3, type BufferGeometry } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, PlaneGeometry, TubeGeometry, Vector3, type BufferGeometry } from 'three'
+import type { Panel } from '@/game/interior'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /** Unit cylinder along +Y, centered: placed between two points by scaling Y. */
@@ -55,4 +56,22 @@ const mergeAndDispose = (parts: BufferGeometry[]): BufferGeometry => {
   for (const p of parts) p.dispose()
   if (!merged) throw new Error('Incompatible geometries')
   return merged
+}
+
+/**
+ * Body skin panels (see `shellPanels`) as one geometry, each a quad facing out of its face, moved
+ * `inset` m inward.
+ */
+export const createPanelGeometry = (panels: readonly Panel[], inset = 0): BufferGeometry => {
+  const parts = panels.map(({ axis, sign, at, rect: r }) => {
+    const plane = new PlaneGeometry(r.u1 - r.u0, r.v1 - r.v0)
+    const u = (r.u0 + r.u1) / 2
+    const v = (r.v0 + r.v1) / 2
+    const d = at - sign * inset
+    // A plane faces +Z: turned to face out of its face, its width along u and height along v.
+    if (axis === 'x') return plane.rotateY((sign * Math.PI) / 2).translate(d, v, u)
+    if (axis === 'y') return plane.rotateX((-sign * Math.PI) / 2).translate(u, d, v)
+    return (sign < 0 ? plane.rotateY(Math.PI) : plane).translate(u, v, d)
+  })
+  return mergeAndDispose(parts)
 }

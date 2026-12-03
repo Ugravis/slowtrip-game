@@ -17,6 +17,7 @@ import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { CockpitView } from './CockpitView'
 import { CargoBayView } from './CargoBayView'
+import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
@@ -82,7 +83,8 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <ChassisFrame spec={spec} anchors={springTops} />
           <Headlights spec={spec} on={lights} />
           <FuelTankView id={id} spec={spec} />
-          <CargoBayView hold={vehicleCargo[id]} />
+          <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+          {spec.interior && <InteriorView id={id} spec={spec.interior} body={chassisBody} />}
           {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
           <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         <VehicleHitch id={id} />

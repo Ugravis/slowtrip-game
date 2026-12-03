@@ -420,7 +420,10 @@ button {
   letter-spacing: 0.1em;
 }
 .bp-legend__body {
+  /* A flex child shrinks below its content only with this: the body scrolls inside the capped legend. */
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--bp-line);
   padding: 8px 10px;
 }

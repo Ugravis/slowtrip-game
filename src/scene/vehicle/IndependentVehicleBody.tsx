@@ -9,6 +9,7 @@ import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { CargoBayView } from './CargoBayView'
+import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
@@ -58,7 +59,8 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
         <BodyShell spec={spec} />
         <Headlights spec={spec} on={lights} />
         <FuelTankView id={id} spec={spec} />
-        <CargoBayView hold={vehicleCargo[id]} />
+        <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+        {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} />}
         {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
         <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         <VehicleHitch id={id} />

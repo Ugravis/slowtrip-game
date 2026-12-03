@@ -24,6 +24,7 @@ export const BLUEPRINT_LAYERS = [
   'body',
   'bay',
   'cargo',
+  'fitout',
   'frame',
   'stand',
   'ramp',
@@ -154,6 +155,7 @@ const moved = (p: BlueprintPart, dy: number): BlueprintPart => {
 const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart) => void): void => {
   for (const b of spec.body) add(halfBox('body', b.center, b.halfExtents))
   if (spec.cargo) add(halfBox('cargo', spec.cargo.center, spec.cargo.halfExtents))
+  for (const f of spec.interior?.furniture ?? []) add({ layer: 'fitout', shape: 'box', center: { ...f.center }, size: { ...f.size } })
 
   const frame = buildFrameLayout(spec)
   for (const b of [...frame.rails, ...frame.crossmembers]) add(boxPart('frame', b))
@@ -284,6 +286,8 @@ export interface VehicleTraits {
   /** A gooseneck ball in the bed, besides the rear hitch. */
   gooseneck: boolean
   cargo: boolean
+  /** A room fitted out inside (see `InteriorSpec`). */
+  fitout: boolean
   rearSteer: boolean
   totalMass: number
 }
@@ -306,6 +310,7 @@ export const vehicleTraits = (def: VehicleDefinition): VehicleTraits => {
     hitch: spec.hitch?.kind ?? null,
     gooseneck: spec.gooseneck !== undefined,
     cargo: spec.cargo !== undefined,
+    fitout: spec.interior !== undefined,
     rearSteer: spec.rearSteerCenter !== undefined && spec.axles.some((a) => a.rearSteer),
     totalMass: totalMass(spec),
   }
@@ -321,6 +326,8 @@ export interface TrailerTraits {
   look: TrailerLook
   axleCount: number
   totalMass: number
+  /** A room fitted out inside (see `InteriorSpec`). */
+  fitout: boolean
 }
 
 export const trailerTraits = ({ spec }: TrailerDefinition): TrailerTraits => ({
@@ -330,4 +337,5 @@ export const trailerTraits = ({ spec }: TrailerDefinition): TrailerTraits => ({
   look: spec.look,
   axleCount: spec.axles.length,
   totalMass: spec.mass,
+  fitout: spec.interior !== undefined,
 })
