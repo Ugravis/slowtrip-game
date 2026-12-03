@@ -115,8 +115,9 @@ describe('trailer specs', () => {
     }
   })
 
-  it('carry goods, except the tanker', () => {
-    expect(TRAILER_IDS.filter((id) => !TRAILERS[id].spec.cargo)).toEqual(['highSemi'])
+  it('carry goods, except the tanker and the vehicle carriers', () => {
+    expect(TRAILER_IDS.filter((id) => !TRAILERS[id].spec.cargo)).toEqual(['highSemi', 'carTrailer', 'lowboy', 'flatbed'])
+    expect(TRAILER_IDS.filter((id) => TRAILERS[id].spec.carrier)).toEqual(['carTrailer', 'lowboy', 'flatbed'])
   })
 
   it('brings the coupler onto the hitch, wheels left at the axle line', () => {
@@ -160,7 +161,16 @@ const rampWorld = (slope: number, from: number): World => {
 const create = (world: World, id: VehicleId): VehicleSim =>
   VEHICLES[id].spec.kind === 'independent' ? createIndependent(world, 1.6, undefined, id) : createSolid(world, 1.8, undefined, id)
 
-const COUPLER: Record<TrailerId, CouplerKind> = { compact: 'ball', utility: 'hook', drawbar: 'hook', lowSemi: 'fifthLow', highSemi: 'fifthHigh' }
+const COUPLER: Record<TrailerId, CouplerKind> = {
+  compact: 'ball',
+  utility: 'hook',
+  drawbar: 'hook',
+  lowSemi: 'fifthLow',
+  highSemi: 'fifthHigh',
+  carTrailer: 'ball',
+  lowboy: 'fifthHigh',
+  flatbed: 'fifthHigh',
+}
 
 /**
  * A vehicle on its wheels and a trailer parked just behind, its coupler in reach; returns both,
@@ -237,6 +247,9 @@ describe('towing', () => {
     ['tractor', 'lowSemi'],
     ['heavyTractor', 'lowSemi'],
     ['heavyTractor', 'highSemi'],
+    ['sedan', 'carTrailer'],
+    ['heavyTractor', 'lowboy'],
+    ['heavyTractor', 'flatbed'],
   ]
 
   it.each(pairs)('%s pulls the %s: straight, through a turn, braking, backing up', (vehicle, trailer) => {
@@ -310,6 +323,56 @@ describe('towing', () => {
     const before = [...v.wheelStates, ...t.sim.wheelStates].map((w) => w.rotation)
     standStill()
     ;[...v.wheelStates, ...t.sim.wheelStates].forEach((w, i) => expect(w.rotation).toBeCloseTo(before[i]!, 3))
+  })
+
+  it.each<[VehicleId, TrailerId, VehicleId]>([
+    ['heavyTractor', 'lowboy', 'military'],
+    ['heavyTractor', 'flatbed', 'truck'],
+    ['independent', 'carTrailer', 'sedan'],
+  ])('%s pulls the %s, a %s strapped on: straight, through a turn, braking', (vehicle, trailer, load) => {
+    const world = createFlatWorld()
+    const { v, t, hitch } = coupled(world, vehicle, trailer)
+    // Set down on the deck's middle, settled on its wheels, strapped.
+    // The main deck: the last one listed.
+    const deck = t.spec.body[t.spec.carrier!.deck.at(-1)!]!
+    const l = create(world, load)
+    const at = toWorld(t.chassis.translation(), t.chassis.rotation(), { x: 0, y: deck.center.y + deck.halfExtents.y + 1.6, z: deck.center.z })
+    l.resetPose(at, 0)
+    for (let i = 0; i < 120; i++) {
+      t.preload(DT)
+      v.step(HOLD, VEHICLES[vehicle].tuning, DT)
+      l.step(HOLD, VEHICLES[load].tuning, DT)
+      t.step(0, true, DT)
+      world.step()
+      v.afterStep()
+      l.afterStep()
+      t.sim.afterStep()
+    }
+    t.strap(load, l.bodies, l.spec.mass)
+    const hitchSpec = VEHICLES[vehicle].spec.hitch!
+    v.setPayload(0, ZERO, LEVELING, { load: t.staticLoad, point: hitch, towed: t.spec.mass + t.payloadMass, leveling: isFifthWheel(hitchSpec.kind) ? 1 : 0 })
+    const carriedDrive = (seconds: number, throttle: number, steer: number): number => {
+      let roll = 0
+      for (let i = 0; i < seconds / DT; i++) {
+        roll = Math.max(roll, drive(world, v, t, vehicle, DT, throttle, steer))
+        t.carry()
+      }
+      return roll
+    }
+    carriedDrive(8, 0.8, 0)
+    expect(v.forwardSpeed()).toBeGreaterThan(5)
+    expect(carriedDrive(6, 0.5, 0.6)).toBeLessThan(0.25)
+    let braking = 0
+    while (v.forwardSpeed() > 0.5 && braking < 8) {
+      carriedDrive(0.25, -1, 0)
+      braking += 0.25
+    }
+    expect(braking).toBeLessThan(8)
+    expect(separation(v, t, hitch)).toBeLessThan(0.02)
+    // Still where it was strapped, on the deck.
+    const local = toWorld(t.chassis.translation(), t.chassis.rotation(), { x: 0, y: 0, z: deck.center.z })
+    const p = l.chassis.translation()
+    expect(Math.hypot(p.x - local.x, p.z - local.z)).toBeLessThan(0.3)
   })
 
   it('parks on its stands once uncoupled', () => {

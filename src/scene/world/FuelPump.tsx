@@ -5,6 +5,7 @@ import { FuelPumpZone } from '@/game/interact'
 import type { LabFuelPump } from '@/game/world/testLab'
 import { ghost, metal } from '@/scene/vehicle/materials'
 import { interactionSystem } from '@/state/interactStore'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 /** Pump housing: half extents, in meters. */
 const HOUSING = { x: 0.3, y: 0.85, z: 0.45 }
@@ -102,7 +103,7 @@ export const FuelPump = ({ pump }: { pump: LabFuelPump }) => {
       <mesh geometry={res.meter} material={res.pumpMat} position={[p.x, p.y + 1.2, p.z]} />
       <mesh geometry={res.hose} material={res.hoseMat} />
       <mesh geometry={res.nozzle} material={res.nozzleMat} position={[p.x - HOUSING.x - 0.08, p.y + 1.05, p.z - 0.15]} />
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         <CuboidCollider args={[HOUSING.x, HOUSING.y, HOUSING.z]} position={[p.x, p.y + HOUSING.y, p.z]} />
         <CylinderCollider args={[tank.length / 2, r]} position={[tank.center.x, tank.center.y, tank.center.z]} rotation={[Math.PI / 2, 0, 0]} />
       </RigidBody>

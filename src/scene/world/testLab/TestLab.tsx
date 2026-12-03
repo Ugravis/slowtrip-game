@@ -12,6 +12,7 @@ import { LabCones } from './LabCones'
 import { LabWood } from './LabWood'
 import { blockGeometry, labelsGeometry, markingsGeometry, rockGeometry } from './labGeometry'
 import { GRID_TILE, createGridTexture, createLabelAtlas } from './labTextures'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 const FLOOR_THICKNESS = 1
 /** Paint sits on top of the floor and blocks without z-fighting. */
@@ -71,7 +72,7 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       <mesh geometry={res.rocks} material={res.rockMat} />
       <mesh geometry={res.markings} material={res.paintMat} renderOrder={1} />
       <mesh geometry={res.labels} material={res.labelMat} renderOrder={2} />
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         <CuboidCollider args={[floorW / 2, FLOOR_THICKNESS / 2, floorL / 2]} position={[floorX, -FLOOR_THICKNESS / 2, floorZ]} />
         <TrimeshCollider args={res.trimesh} />
         {layout.rocks.map((r, i) => (

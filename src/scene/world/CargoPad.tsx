@@ -6,6 +6,7 @@ import { CargoSite, GOODS, type GoodId } from '@/game/cargo'
 import { CargoZone } from '@/game/interact'
 import type { LabCargoSite } from '@/game/world/testLab'
 import { interactionSystem } from '@/state/interactStore'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 const PALLET = '#a7865a'
 const LOG = '#6e4a2c'
@@ -110,7 +111,7 @@ export const CargoPad = ({ site }: { site: LabCargoSite }) => {
   return (
     <>
       <mesh geometry={geometry} material={material} position={[place.x, 0, place.z]} rotation={[0, place.yaw, 0]} />
-      <RigidBody type="fixed" colliders={false} position={[place.x, 0, place.z]} rotation={[0, place.yaw, 0]}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS} position={[place.x, 0, place.z]} rotation={[0, place.yaw, 0]}>
         {blocks.map((b, i) => (
           <CuboidCollider key={i} args={[b.h.x, b.h.y, b.h.z]} position={[b.x, b.y, b.z]} />
         ))}

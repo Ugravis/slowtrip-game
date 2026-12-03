@@ -2,10 +2,61 @@ import type { Vec3 } from '@/game/core/math'
 import type { BodyVolume, IndependentSpec, VehicleTuning } from '@/game/vehicle'
 import type { CouplerSpec } from './hitch'
 
-export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi'
+export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi' | 'carTrailer' | 'lowboy' | 'flatbed'
 
 /** How the trailer is drawn on top of its body volumes. */
-export type TrailerLook = 'openBed' | 'tarp' | 'curtain' | 'boxVan' | 'tanker'
+export type TrailerLook = 'openBed' | 'tarp' | 'curtain' | 'boxVan' | 'tanker' | 'carRails' | 'lowboy' | 'flatbed'
+
+/**
+ * A carrier's loading ramps, one per wheel track, hinged across the deck's tail. `flip`: one plank,
+ * stowed upright. `slide`: stowed flat under the deck, slid out backward, then tilted down.
+ */
+export interface RampSpec {
+  kind: 'flip' | 'slide'
+  /** Hinge line, chassis space: the deck's top at its tail. */
+  hinge: { y: number; z: number }
+  length: number
+  /** Center x of each ramp, chassis space. */
+  lanes: number[]
+  width: number
+  thickness: number
+  /** Steepest the ramps tilt down from the deck, in radians: past it their tips hang above the ground. */
+  maxAngle: number
+}
+
+/** Fixed ramps between two deck levels, one per wheel track: from `low` up to `high` (chassis space, deck tops). */
+export interface StepRampSpec {
+  low: { y: number; z: number }
+  high: { y: number; z: number }
+  lanes: number[]
+  width: number
+  thickness: number
+}
+
+/** A trailer that carries vehicles: they drive up its ramps onto the deck and are strapped there. */
+export interface CarrierSpec {
+  /** Indices of the `body` volumes vehicles drive on (the wheel probes see them, see `DECK_GROUP`). */
+  deck: number[]
+  /** Rated payload, in kg: more can be strapped on, the trailer then rides overloaded. */
+  capacity: number
+  ramps: RampSpec
+  /** Fixed ramps up to a higher deck (a gooseneck's). */
+  steps?: StepRampSpec
+}
+
+/** Center, half extents and tilt about +X (positive points +Z down) of a step ramp's plank, chassis space. */
+export const stepRampBox = (s: StepRampSpec): { y: number; z: number; halfLength: number; tilt: number } => {
+  const dz = s.low.z - s.high.z
+  const dy = s.high.y - s.low.y
+  const tilt = Math.atan2(dy, dz)
+  // The plank's top runs from one deck top to the other: its center half a thickness under that line.
+  return {
+    y: (s.low.y + s.high.y) / 2 - (s.thickness / 2) * Math.cos(tilt),
+    z: (s.low.z + s.high.z) / 2 - (s.thickness / 2) * Math.sin(tilt),
+    halfLength: Math.hypot(dz, dy) / 2,
+    tilt,
+  }
+}
 
 /**
  * A trailer is an engineless vehicle: the independent-suspension simulation with no driven nor
@@ -24,6 +75,8 @@ export interface TrailerSpec extends IndependentSpec {
   tailLamps: { x: number; y: number }
   /** A tanker's load, in kg: always full, part of `mass` (no room for goods). */
   liquid?: number
+  /** A vehicle carrier: its deck and ramps. */
+  carrier?: CarrierSpec
 }
 
 export interface TrailerDefinition {
@@ -308,6 +361,159 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       // Rated for the full tank.
       brake: 1100,
       handbrake: 2400,
+      coastBrake: 3,
+    },
+  },
+  // Single-axle car transporter on a tow ball: two perforated rails between the wheels, ramps slid out from under
+  // their tails. Level at rest, the rails ride about 0.5 m up, its coupler at the standard ball height.
+  carTrailer: {
+    spec: trailer({
+      name: 'Car transporter',
+      look: 'carRails',
+      // On posts at the rails' tails.
+      tailLamps: { x: 0.95, y: -0.1 },
+      coupler: { kind: 'ball', mount: { x: 0, y: -0.05, z: -3.15 } },
+      mass: 450,
+      centerOfMass: { x: 0, y: -0.1, z: -0.1 },
+      body: [
+        // The rails: what the cars drive on, out to the wheels' suspension.
+        ...[-0.725, 0.725].map((x) => ({ halfExtents: { x: 0.275, y: 0.03, z: 2 }, center: { x, y: -0.03, z: 0.1 } })),
+        // Frame under the rails.
+        { halfExtents: { x: 1, y: 0.06, z: 2 }, center: { x: 0, y: -0.12, z: 0.1 } },
+        // A-frame drawbar.
+        { halfExtents: { x: 0.06, y: 0.04, z: 0.6 }, center: { x: 0, y: -0.05, z: -2.5 } },
+      ],
+      stands: [{ halfExtents: { x: 0.06, y: 0.05, z: 0.06 }, center: { x: 0, y: -0.45, z: -2.8 } }],
+      axles: [axle(0.2)],
+      // Wide: the wheels and their fenders outside the rails.
+      track: 2.2,
+      wheelRadius: 0.29,
+      wheelWidth: 0.185,
+      mountHeight: 0.04,
+      springSpacing: 0.6,
+      carrier: {
+        deck: [0, 1],
+        capacity: 1500,
+        ramps: { kind: 'slide', hinge: { y: 0, z: 2.1 }, length: 1.6, lanes: [-0.725, 0.725], width: 0.55, thickness: 0.05, maxAngle: 0.7 },
+      },
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 80,
+      compression: 3.1,
+      relaxation: 4.5,
+      restLength: 0.3,
+      maxTravel: 0.12,
+      antiRoll: 15,
+      rollCenter: 0.5,
+      brake: 40,
+      handbrake: 100,
+      coastBrake: 0.3,
+    },
+  },
+  // 13 m semi-low-loader on a high fifth wheel: a gooseneck over the tractor, then a 9.1 m deck about 1 m up, three
+  // axles under its rear (1.33 m apart), a ramp tilted down from upright at its tail per wheel track. Proportions from
+  // the reference drawing (kingpin 8 m ahead of the middle axle, 1.25 m behind the nose). Low: little ground clearance.
+  lowboy: {
+    spec: trailer({
+      name: 'Gooseneck low-loader',
+      look: 'lowboy',
+      // Under the deck's tail.
+      tailLamps: { x: 1.05, y: -0.1 },
+      // Kingpin under the gooseneck's nose; the origin sits on the deck's top.
+      coupler: { kind: 'fifthHigh', mount: { x: 0, y: 0.42, z: -5 } },
+      mass: 11000,
+      centerOfMass: { x: 0, y: -0.15, z: 0.8 },
+      body: [
+        // Gooseneck, over the tractor, out to the neck: one floor.
+        { halfExtents: { x: 1.25, y: 0.11, z: 1.95 }, center: { x: 0, y: 0.53, z: -4.3 } },
+        // Its neck, under it down to the deck.
+        { halfExtents: { x: 1.1, y: 0.21, z: 0.3 }, center: { x: 0, y: 0.21, z: -2.65 } },
+        // Deck: what the vehicles drive on.
+        { halfExtents: { x: 1.275, y: 0.06, z: 4.55 }, center: { x: 0, y: -0.06, z: 2.2 } },
+        // Frame under the deck, between the wheels.
+        { halfExtents: { x: 0.45, y: 0.15, z: 4.475 }, center: { x: 0, y: -0.27, z: 2.125 } },
+      ],
+      // Landing legs under the neck, behind the tractor's tail.
+      stands: [-0.95, 0.95].map((x) => ({ halfExtents: { x: 0.1, y: 0.05, z: 0.14 }, center: { x, y: -0.95, z: -2.7 } })),
+      axles: [axle(1.67), axle(3), axle(4.33)],
+      track: 2,
+      wheelRadius: 0.4,
+      wheelWidth: 0.24,
+      mountHeight: -0.33,
+      springSpacing: 0.65,
+      carrier: {
+        // The gooseneck too, up its fixed ramps.
+        deck: [0, 2],
+        capacity: 40000,
+        ramps: { kind: 'flip', hinge: { y: 0, z: 6.75 }, length: 2.6, lanes: [-0.85, 0.85], width: 0.9, thickness: 0.08, maxAngle: 0.7 },
+        // Short and steep (about 33°), within the deck's width.
+        steps: { low: { y: 0, z: -1.35 }, high: { y: 0.64, z: -2.35 }, lanes: [-0.8, 0.8], width: 0.9, thickness: 0.02 },
+      },
+      // Between the step ramps, at the foot of the neck: pulls vehicles up the deck from behind.
+      winches: [{ label: 'deck', mount: { x: 0, y: 0.12, z: -2.25 } }],
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 45,
+      compression: 2.7,
+      relaxation: 3.7,
+      restLength: 0.3,
+      maxTravel: 0.12,
+      antiRoll: 30,
+      rollCenter: 1.3,
+      rollAssist: 60,
+      brake: 1100,
+      handbrake: 2400,
+      coastBrake: 3,
+    },
+  },
+  // 13.6 m flatbed semitrailer on a high fifth wheel, three axles under its rear, a headboard at the front: the deck
+  // about 1.6 m up, the frame 1 m off the ground (rough tracks). Ramps slid out from under the deck's tail.
+  flatbed: {
+    spec: trailer({
+      name: 'Flatbed carrier',
+      look: 'flatbed',
+      // On the rear underrun bar.
+      tailLamps: { x: 1, y: -0.5 },
+      // Kingpin plate under the deck's front; the origin sits on the deck's top.
+      coupler: { kind: 'fifthHigh', mount: { x: 0, y: -0.18, z: -5.6 } },
+      mass: 7500,
+      centerOfMass: { x: 0, y: -0.3, z: 0.5 },
+      body: [
+        // Deck: what the vehicles drive on, nose to tail (the tractor's wheels sweep under it, never reaching it).
+        { halfExtents: { x: 1.275, y: 0.08, z: 6.8 }, center: { x: 0, y: -0.08, z: 0 } },
+        // Frame under the deck, behind the tractor.
+        { halfExtents: { x: 0.5, y: 0.22, z: 5.05 }, center: { x: 0, y: -0.38, z: 1.65 } },
+        // Headboard.
+        { halfExtents: { x: 1.275, y: 0.55, z: 0.05 }, center: { x: 0, y: 0.55, z: -6.75 } },
+      ],
+      stands: [-0.95, 0.95].map((x) => ({ halfExtents: { x: 0.1, y: 0.05, z: 0.14 }, center: { x, y: -1.55, z: -3.3 } })),
+      axles: [axle(2.29), axle(3.6), axle(4.91)],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      mountHeight: -0.73,
+      springSpacing: 0.65,
+      carrier: {
+        deck: [0],
+        capacity: 25000,
+        ramps: { kind: 'slide', hinge: { y: 0, z: 6.8 }, length: 5, lanes: [-0.85, 0.85], width: 0.9, thickness: 0.1, maxAngle: 0.6 },
+      },
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 45,
+      compression: 2.7,
+      relaxation: 3.7,
+      restLength: 0.4,
+      maxTravel: 0.15,
+      antiRoll: 30,
+      // High: the load rides on a high deck.
+      rollCenter: 1.9,
+      rollAssist: 60,
+      brake: 900,
+      handbrake: 2000,
       coastBrake: 3,
     },
   },

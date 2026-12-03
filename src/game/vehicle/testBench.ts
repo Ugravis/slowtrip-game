@@ -1,4 +1,5 @@
 import RAPIER, { type RigidBody, type World } from '@dimforge/rapier3d-compat'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { attitudeOf, dot, rotate } from './attitude'
 import type { DriveInput } from './driveLogic'
 import { IndependentVehicle } from './independentVehicle'
@@ -20,7 +21,7 @@ export const createFlatWorld = (slope = 0): World => {
   world.timestep = DT
   const q = { x: Math.sin(slope / 2), y: 0, z: 0, w: Math.cos(slope / 2) }
   const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setRotation(q))
-  world.createCollider(RAPIER.ColliderDesc.cuboid(200, 0.5, 200).setTranslation(0, -0.5, 0), ground)
+  world.createCollider(RAPIER.ColliderDesc.cuboid(200, 0.5, 200).setTranslation(0, -0.5, 0).setCollisionGroups(STATIC_COLLIDER_GROUPS), ground)
   return world
 }
 
@@ -61,7 +62,7 @@ export const createBumpyWorld = (amplitude = 0.08): World => {
     }
   }
   const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
-  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), ground)
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices).setCollisionGroups(STATIC_COLLIDER_GROUPS), ground)
   return world
 }
 
@@ -98,7 +99,7 @@ export const createRockWorld = (height: number, seed = 1): World => {
       indices.set([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2], t)
       t += 6
     }
-  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices).setCollisionGroups(STATIC_COLLIDER_GROUPS), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
   return world
 }
 
@@ -125,7 +126,7 @@ export const createBoulderWorld = (z: number, radius: number, height: number): W
       indices.set([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2], t)
       t += 6
     }
-  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices).setCollisionGroups(STATIC_COLLIDER_GROUPS), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
   return world
 }
 

@@ -6,6 +6,7 @@ import { Winch, stepVehicleWinch } from '@/game/winch'
 import { buildBlockMesh } from './blocks'
 import { buildTestLab, labHeightAt } from './layout'
 import { woodRotation } from './natureStations'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -20,14 +21,14 @@ const labWorld = () => {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
   world.timestep = DT
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
-  world.createCollider(RAPIER.ColliderDesc.cuboid(400, 0.5, 400).setTranslation(0, -0.5, 0), body)
-  world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.positions, mesh.indices), body)
+  world.createCollider(RAPIER.ColliderDesc.cuboid(400, 0.5, 400).setTranslation(0, -0.5, 0).setCollisionGroups(STATIC_COLLIDER_GROUPS), body)
+  world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.positions, mesh.indices).setCollisionGroups(STATIC_COLLIDER_GROUPS), body)
   for (const w of layout.wood) {
     const q = woodRotation(w)
-    world.createCollider(RAPIER.ColliderDesc.cylinder(w.length / 2, w.radius).setTranslation(w.center.x, w.center.y, w.center.z).setRotation(q), body)
+    world.createCollider(RAPIER.ColliderDesc.cylinder(w.length / 2, w.radius).setTranslation(w.center.x, w.center.y, w.center.z).setRotation(q).setCollisionGroups(STATIC_COLLIDER_GROUPS), body)
   }
   for (const r of layout.rocks)
-    world.createCollider(RAPIER.ColliderDesc.convexHull(r.points)!.setTranslation(r.center.x, r.center.y, r.center.z), body)
+    world.createCollider(RAPIER.ColliderDesc.convexHull(r.points)!.setTranslation(r.center.x, r.center.y, r.center.z).setCollisionGroups(STATIC_COLLIDER_GROUPS), body)
   return world
 }
 

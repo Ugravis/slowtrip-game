@@ -405,3 +405,11 @@
 .trailer__action.is-touch {
   padding: 8px 7px;
 }
+/* A carrier's ramps dragging along the ground while the train rolls: the button blinks until raised. */
+.trailer__action.is-alert {
+  animation: brake-blink 0.6s steps(2, jump-none) infinite;
+}
+.trailer__overload {
+  color: #ff8a3d;
+  font-weight: 600;
+}

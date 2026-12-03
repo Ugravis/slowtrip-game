@@ -12,6 +12,7 @@ import { createWheelStates, type VehicleSim, type WheelState } from './types'
 import { boxInertia, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleTuning, type WheelSpec } from './vehicleConfig'
 import { WheelProbe, onPlane, restOnPlane, wheelAxis, wheelPlaneContact, type WheelProbeApi } from './wheelProbe'
 import { ImpactAbsorber } from './impactAbsorber'
+import { WheelColliders } from './wheelColliders'
 import { assistRoll } from './rollAssist'
 import { applyChassisMass, chassisMass, levelSprings, NO_HITCH_LOAD, withPointLoad, type HitchLoad } from './payload'
 
@@ -46,6 +47,8 @@ interface GroundContact {
   /** Ground normal when the wheel rests on a plane; otherwise rebuilt from the hub (edges). */
   normal?: Vec3
   wall: GroundContact | null
+  /** The ground's body when it moves (a carrier's deck). */
+  body: RigidBody | null
 }
 
 /** One wheel's ground reaction this step, kept for the grip pass. */
@@ -63,6 +66,9 @@ interface Support {
  */
 export class IndependentVehicle implements VehicleSim {
   readonly wheels: WheelSpec[]
+  /** The wheels as solid cylinders against other bodies (see `WheelColliders`). */
+  private readonly solidWheels: WheelColliders
+  private readonly hubAt: Vec3 = { x: 0, y: 0, z: 0 }
   readonly wheelStates: WheelState[]
   readonly articulation: number[]
   private readonly probe: WheelProbe
@@ -77,6 +83,10 @@ export class IndependentVehicle implements VehicleSim {
   readonly steering: Steering
   tirePressure = NOMINAL_PRESSURE
   bumpSpeed = 0
+  /** A wheel stood on something that moves (a carrier's deck) in the last step: the vehicle must not sleep. */
+  onMovingGround = false
+  /** Per wheel, the moving body it stood on in the last step (null: the static world, or in the air). */
+  readonly wheelGround: (RigidBody | null)[] = []
   knockSpeed = 0
   payloadMass = 0
   /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
@@ -106,6 +116,7 @@ export class IndependentVehicle implements VehicleSim {
     chassis.recomputeMassPropertiesFromColliders()
     this.probe = new WheelProbe(world, rapier, spec.wheelRadius, spec.wheelWidth)
     this.wheels = buildWheelSpecs(spec)
+    this.solidWheels = new WheelColliders(world, rapier, chassis, this.wheels.length, spec.wheelRadius, spec.wheelWidth)
     this.wheelStates = createWheelStates(this.wheels.length, tuning.restLength)
     this.articulation = spec.axles.map(() => 0)
     this.hits = this.wheels.map(() => null)
@@ -141,6 +152,8 @@ export class IndependentVehicle implements VehicleSim {
 
   step(input: DriveInput, tuning: VehicleTuning, dt: number): void {
     this.bumpSpeed = 0
+    this.onMovingGround = false
+    this.wheelGround.fill(null)
     const { spec, chassis, wheels, wheelStates, hits } = this
     const drive = input.drivetrain ?? DEFAULT_DRIVETRAIN
     const speed = this.forwardSpeed()
@@ -172,17 +185,17 @@ export class IndependentVehicle implements VehicleSim {
       const mount = toWorld(cp, cq, w.mount)
       // Starts one radius above the mount: an edge taller than full bump is still found, never inside the tire.
       const sweep = this.probe.cast(add(mount, scale(up, r)), down, longest + r, cq, s.steer, chassis)
-      let contact: GroundContact | null = sweep && { length: sweep.distance - r, point: sweep.point, wall: null }
+      let contact: GroundContact | null = sweep && { length: sweep.distance - r, point: sweep.point, wall: null, body: sweep.body }
       if (contact) {
         // A wheel rolls up an edge below its axle, never one above it: that is a wall, and the ground
         // under the hub carries the wheel. (Past full bump it still climbs: the body takes the hit.)
         const floor = this.probe.floor(mount, down, longest + r, chassis)
         const floorLength = floor ? floor.distance - r : longest
         const aboveAxle = dot(sub(contact.point, add(mount, scale(down, floorLength))), up) > 0
-        if (floor && aboveAxle) contact = { length: floorLength, point: floor.point, wall: contact }
+        if (floor && aboveAxle) contact = { length: floorLength, point: floor.point, wall: contact, body: floor.body }
         else if (floor && onPlane(contact.point, floor)) {
           // The tread rests on the ground under the hub: place it on that plane exactly.
-          contact = { length: restOnPlane(mount, down, floor, r) ?? contact.length, point: floor.point, normal: floor.normal, wall: null }
+          contact = { length: restOnPlane(mount, down, floor, r) ?? contact.length, point: floor.point, normal: floor.normal, wall: null, body: floor.body }
         }
 
         // No tire spring here: the static squash lowers the hub on the ground (softer tires sit lower).
@@ -260,6 +273,10 @@ export class IndependentVehicle implements VehicleSim {
       const s = wheelStates[i]!
       const support = this.supports[i]
       if (!hits[i] || !support) continue
+      // On a moving deck the tire grips relative to it, and no world anchor holds it still.
+      const ground = hits[i]!.body?.velocityAtPoint(support.point as Vector) ?? null
+      if (ground) this.onMovingGround = true
+      this.wheelGround[i] = hits[i]!.body
       const vLong = applyGrip(
         chassis,
         {
@@ -270,7 +287,8 @@ export class IndependentVehicle implements VehicleSim {
           load: support.load,
           driveForce: wheelForce[i]!,
           brake: wheelForce[i] !== 0 ? 0 : cmd.brake,
-          hold: this.hold.target(i, support.point),
+          hold: ground ? null : this.hold.target(i, support.point),
+          ground,
           tire,
         },
         massShare,
@@ -305,6 +323,14 @@ export class IndependentVehicle implements VehicleSim {
       this.articulation[a] = Math.atan2(right - left, spec.track)
     }
     if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt, this.rollMass, this.rollHeight)
+    // The solid wheels where the suspension left the hubs (chassis space: straight down from the mounts).
+    for (let i = 0; i < wheels.length; i++) {
+      const m = wheels[i]!.mount
+      this.hubAt.x = m.x
+      this.hubAt.y = m.y - wheelStates[i]!.suspensionLength
+      this.hubAt.z = m.z
+      this.solidWheels.place(i, this.hubAt, wheelStates[i]!.steer)
+    }
     this.impacts.capture(this.world, dt)
   }
 
@@ -341,7 +367,16 @@ export class IndependentVehicle implements VehicleSim {
     this.hold.reset()
   }
 
+  hubPosition(i: number, out: Vec3): Vec3 {
+    const m = this.wheels[i]!.mount
+    this.hubAt.x = m.x
+    this.hubAt.y = m.y - this.wheelStates[i]!.suspensionLength
+    this.hubAt.z = m.z
+    return Object.assign(out, toWorld(this.chassis.translation(), this.chassis.rotation(), this.hubAt))
+  }
+
   dispose(): void {
-    // Nothing registered in the world besides the bodies, which React owns.
+    // Besides the bodies, which React owns: the solid wheels.
+    this.solidWheels.dispose()
   }
 }

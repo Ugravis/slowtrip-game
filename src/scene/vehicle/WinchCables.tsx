@@ -2,9 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Matrix4, Quaternion, TorusGeometry, Vector3, type Group, type InstancedMesh, type Mesh } from 'three'
 import type { Vec3 } from '@/game/core/math'
+import { TRAILERS, TRAILER_IDS } from '@/game/trailer'
 import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
 import { MAX_CABLE_POINTS, anchorPoint, cableShape, strapRing, type Anchor } from '@/game/winch'
-import { vehicleWinches } from '@/state/winchStore'
+import { trailerWinches, vehicleWinches } from '@/state/winchStore'
+import { trailerViews } from '@/scene/trailer/trailerViews'
 import { metal } from './materials'
 
 /** Drawn cable radius, in meters: thicker than a real one so it reads from the chase camera. */
@@ -17,8 +19,11 @@ const SHACKLE_RADIUS = 0.06
 const UP = new Vector3(0, 1, 0)
 const X = new Vector3(1, 0, 0)
 
-/** Every winch of the fleet, one drawing slot each. */
-const slots = VEHICLE_IDS.flatMap((id) => (VEHICLES[id].spec.winches ?? []).map((_, index) => ({ id, index })))
+/** Every winch of the fleet, the trailers' too, one drawing slot each. */
+const slots = [
+  ...VEHICLE_IDS.flatMap((id) => (VEHICLES[id].spec.winches ?? []).map((_, index) => ({ id, index, trailer: false }))),
+  ...TRAILER_IDS.flatMap((id) => (TRAILERS[id].spec.winches ?? []).map((_, index) => ({ id, index, trailer: true }))),
+]
 
 /** Band hugging the anchor at the strap height: its ring, `STRAP_WIDTH` tall, relative to the anchor's position. */
 const strapGeometry = (anchor: Anchor): BufferGeometry => {
@@ -95,9 +100,9 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
     const { pts, end, a, dir, mount, tow, m, q, s } = scratch
     let n = 0
     let hooks = 0
-    slots.forEach(({ id, index }, slot) => {
-      const winch = vehicleWinches[id][index]
-      const chassis = chassisRefs[id].current
+    slots.forEach(({ id, index, trailer }, slot) => {
+      const winch = trailer ? trailerWinches[id as keyof typeof trailerWinches][index] : vehicleWinches[id as VehicleId][index]
+      const chassis = trailer ? trailerViews[id as keyof typeof trailerViews] : chassisRefs[id as VehicleId].current
       const anchor = winch?.anchor ?? null
       const strap = straps.current[slot]
       const carrier = anchor?.carrier

@@ -42,6 +42,10 @@ export interface VehicleSim {
   readonly bumpSpeed: number
   /** Fastest approach of a hard part (body, axle housing) onto the static world in the last step, in m/s. */
   readonly knockSpeed: number
+  /** A wheel stood on something that moves (a carrier's deck) in the last step: the vehicle must not sleep. */
+  readonly onMovingGround: boolean
+  /** Per wheel, the moving body it stood on in the last step (null: the static world, or in the air). */
+  readonly wheelGround: readonly (RigidBody | null)[]
   /** Load carried in the bay, in kg (see `setPayload`). */
   readonly payloadMass: number
   /**
@@ -58,6 +62,8 @@ export interface VehicleSim {
    */
   afterStep(): number
   applyTuning(tuning: VehicleTuning): void
+  /** Wheel `i`'s hub center in the world, as of the last step, written into `out`. */
+  hubPosition(i: number, out: Vec3): Vec3
   /** Chassis velocity along its forward axis, in m/s (negative when reversing). */
   forwardSpeed(): number
   /** Teleports the vehicle upright, facing `yaw` (0 = -Z), at rest. */

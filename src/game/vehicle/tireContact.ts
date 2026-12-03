@@ -88,6 +88,8 @@ export interface WheelContact {
   brake: number
   /** Contact velocity to aim for instead of zero (standstill hold), world space. */
   hold?: Vec3 | null
+  /** Velocity of the ground at the contact when it moves (a carrier's deck), world space: grip is relative to it. */
+  ground?: Vec3 | null
   /** Inflation effects on grip and rolling resistance. */
   tire: TireEffect
 }
@@ -110,7 +112,8 @@ export const applyGrip = (
   const fwd = normalize(sub(heading, scale(n, dot(heading, n))))
   const lat = normalize(cross(fwd, n))
   // Axle fore/aft and lateral motion is locked to the chassis: slide is measured on the chassis.
-  const raw = chassis.velocityAtPoint(c.point as Vector)
+  const abs = chassis.velocityAtPoint(c.point as Vector)
+  const raw = c.ground ? sub(abs, c.ground) : abs
   const v = c.hold ? sub(raw, c.hold) : raw
   const vLong = dot(v, fwd)
   const out = solveGrip({

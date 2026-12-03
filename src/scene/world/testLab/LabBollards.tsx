@@ -4,6 +4,7 @@ import { Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh 
 import type { LabBollard } from '@/game/world/testLab'
 import type { Anchor } from '@/game/winch'
 import { anchorRegistry } from '@/state/winchStore'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 /**
  * Recovery bollards: one instanced cylinder mesh, one static collider each. Also registers
@@ -41,7 +42,7 @@ export const LabBollards = ({ bollards, anchors }: { bollards: LabBollard[]; anc
       <instancedMesh ref={mesh} args={[undefined, material, bollards.length]}>
         <cylinderGeometry args={[1, 1, 1, 10]} />
       </instancedMesh>
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         {bollards.map((b, i) => (
           <CylinderCollider key={i} args={[b.height / 2, b.radius]} position={[b.base.x, b.base.y + b.height / 2, b.base.z]} />
         ))}

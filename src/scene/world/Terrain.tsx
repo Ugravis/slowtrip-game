@@ -6,6 +6,7 @@ import { biomeBands } from '@/game/world/terrain'
 import { useDebugStore } from '@/state/debugStore'
 import { BIOME_VIEW_MODE, bandsToUniform, createTerrainMaterial } from './terrainMaterial'
 import type { TerrainData } from './useTerrain'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 export const Terrain = ({ data }: { data: TerrainData }) => {
   const wireframe = useDebugStore((s) => s.wireframe)
@@ -43,7 +44,7 @@ export const Terrain = ({ data }: { data: TerrainData }) => {
   return (
     <>
       <mesh geometry={geometry} material={material} matrixAutoUpdate={false} />
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         <TrimeshCollider key={map.indices.length} args={colliderArgs} />
       </RigidBody>
     </>
