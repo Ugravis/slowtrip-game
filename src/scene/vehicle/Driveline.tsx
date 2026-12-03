@@ -1,3 +1,4 @@
+import { Edges } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
@@ -15,9 +16,15 @@ import {
   Vector3,
   type Group,
 } from 'three'
-import { buildWheelSpecs, crankGlow, type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
-import { RAIL_Y } from './ChassisFrame'
-import { ghost, metal } from './materials'
+import {
+  DIFF_DROP,
+  buildDrivelineLayout,
+  buildWheelSpecs,
+  crankGlow,
+  type Box,
+  type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
+import type { Vec3 } from '@/game/core/math'
+import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 
 const BLUE = '#2a6fdb'
@@ -36,10 +43,11 @@ const ENGINE_BROKEN = new Color('#e03a2a')
 const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
+/** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
+const BAY_INSET = 0.02
+
 const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
-/** Independent suspension: the differential hangs from the frame, a little above the static hubs. */
-const DIFF_DROP = 0.42
 const DIFF_SIZE = 0.22
 /** Axle (ring and pinion) ratio: the propshaft turns this much faster than the wheels. */
 const FINAL_DRIVE = 4
@@ -49,9 +57,6 @@ const STRIPES_AROUND = 2
 const SHAFT_AXIS = new Vector3(0, 1, 0)
 /** Instances a road car does not have (propshafts, an undriven axle's parts) collapse to nothing. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0)
-
-/** Box size (x, y, z), in meters. */
-type Size = [number, number, number]
 
 /** One diagonal blue band on white: tiled on a cylinder it winds into a helix. */
 const createStripeTexture = (): CanvasTexture => {
@@ -103,7 +108,7 @@ const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial => {
  * gearbox output faster in low range); disengaged ones are grey and stand still.
  * Locked differentials are red. `axleRefs` (solid axles): the axle groups the
  * differentials ride on. Road cars (`roadLayout`): engine and transaxle at the
- * driven axle, half-shafts straight from it, no transfer case nor propshafts.
+ * driven axle, half-shafts straight from it, no transfer case nor propshafts. Placement: `buildDrivelineLayout`.
  */
 export const Driveline = ({
   spec,
@@ -129,41 +134,10 @@ export const Driveline = ({
   // Solid axles: a cube just enclosing the differential ball, so its color shows.
   const diffSize = spec.kind === 'solidAxle' ? spec.diffRadius * 2.1 : DIFF_SIZE
   const layout = useMemo(() => {
-    if (spec.roadLayout) {
-      const a = Math.max(0, spec.axles.findIndex((x) => x.driven))
-      const z = spec.axles[a]!.z
-      const y = wheels[a * 2]!.mount.y - DIFF_DROP
-      const transverse = spec.roadLayout === 'transverse'
-      const engineSize: Size = transverse ? [0.65, 0.45, 0.45] : [0.5, 0.42, 0.9]
-      const gearboxSize: Size = transverse ? [0.3, 0.3, 0.35] : [0.3, 0.28, 0.4]
-      return {
-        transferCase: null,
-        // Transverse: engine across, just ahead of the front axle, gearbox at its left end.
-        // Mid: engine lengthwise ahead of the rear axle, transaxle behind the differential.
-        engine: transverse ? new Vector3(0.1, y + 0.25, z - 0.1) : new Vector3(0, y + 0.2, z - 0.95),
-        engineSize,
-        gearbox: transverse ? new Vector3(-0.42, y + 0.05, z) : new Vector3(0, y, z + 0.3),
-        gearboxSize,
-        gearboxOut: null,
-        propFrom: null,
-      }
-    }
-    const zs = spec.axles.map((a) => a.z)
-    const caseZ = zs.reduce((s, z) => s + z, 0) / zs.length
-    const caseY = RAIL_Y - 0.2
-    const gearboxOut = new Vector3(0, caseY, caseZ - 0.6 + 0.22)
-    // Two-wheel drive only: no transfer case, the propshaft runs from the gearbox to the driven axle.
-    const transferCase = spec.driveline.allWheelDrive ? new Vector3(0, caseY, caseZ) : null
-    return {
-      transferCase,
-      gearbox: new Vector3(0, caseY + 0.05, caseZ - 0.6),
-      gearboxOut: transferCase ? gearboxOut : null,
-      propFrom: transferCase ?? gearboxOut,
-      engine: new Vector3(0, caseY + 0.12, caseZ - 1.2),
-      engineSize: [0.55, 0.45, 0.8] as Size,
-      gearboxSize: [0.3, 0.3, 0.45] as Size,
-    }
-  }, [spec, wheels])
+    const l = buildDrivelineLayout(spec)
+    const v = (p: Vec3 | null): Vector3 | null => (p ? new Vector3(p.x, p.y, p.z) : null)
+    return { ...l, transferIn: v(l.transferIn), gearboxOut: v(l.gearboxOut), propFrom: v(l.propFrom) }
+  }, [spec])
   const assets = useMemo(() => {
     const stripes = createStripeTexture()
     return {
@@ -193,7 +167,9 @@ export const Driveline = ({
       dummy: new Object3D(),
       spin: new Quaternion(),
       toChassis: new Matrix4(),
-      diff: new Vector3(),
+      // Each axle's differential this frame, and whether it is drawn: propshafts chain between them.
+      diffAt: spec.axles.map(() => new Vector3()),
+      shown: spec.axles.map(() => false),
       hub: new Vector3(),
       state: '',
       // Spin angle per shaft instance, in radians: frozen while disengaged.
@@ -201,7 +177,7 @@ export const Driveline = ({
       // Ignition state last drawn: -1 off, 2 running, 3 broken, else the crank progress.
       engine: -1,
     }),
-    [inputShaft],
+    [inputShaft, spec],
   )
 
   useFrame(({ clock }) => {
@@ -240,7 +216,7 @@ export const Driveline = ({
     if (!s || !shafts || !diffs || !chassis) return
     // Parked and asleep: nothing moved since the last frame.
     if (s.chassis.isSleeping()) return
-    const { dummy, spin, toChassis, diff, hub, angles } = tmp
+    const { dummy, spin, toChassis, diffAt, shown, hub, angles } = tmp
     const dt = s.drivetrain
     const axleGroups = axleRefs?.map((r) => r.current)
     if (axleGroups) {
@@ -263,6 +239,8 @@ export const Driveline = ({
       const r = wheels[li + 1]!
       const driven = dt.driven[li]!
       const group = axleGroups?.[a]
+      const diff = diffAt[a]!
+      shown[a] = false
       if (!layout.transferCase) {
         if (!layout.propFrom || !l.driven) shafts.setMatrixAt(a, HIDDEN)
         if (!l.driven) {
@@ -283,6 +261,7 @@ export const Driveline = ({
       dummy.scale.setScalar(diffSize)
       dummy.updateMatrix()
       diffs.setMatrixAt(a, dummy.matrix)
+      shown[a] = true
 
       if (driven) {
         // Wheels turn the other way round the shaft axis than `rotation` counts: sign only matters visually.
@@ -291,7 +270,6 @@ export const Driveline = ({
         propSum += angles[a]!
         propCount++
       }
-      if (layout.propFrom) placeShaft(a, layout.propFrom, diff, PROP_RADIUS)
 
       for (const [k, w] of [l, r].entries()) {
         const i = li + k
@@ -302,9 +280,18 @@ export const Driveline = ({
         placeShaft(inst, diff, hub, HALF_SHAFT_RADIUS)
       }
     }
+    // Propshafts, once every differential is placed: each from the gearbox or transfer case, or through
+    // the axle ahead of it in the chain.
+    if (layout.propFrom) {
+      for (let a = 0; a < axleCount; a++) {
+        if (!shown[a]) continue
+        const from = layout.propSource[a]!
+        placeShaft(a, from < 0 ? layout.propFrom : diffAt[from]!, diffAt[a]!, PROP_RADIUS)
+      }
+    }
     // Gearbox output: the transfer case reduction makes it turn faster than the propshafts in low range.
     if (propCount > 0) angles[inputShaft] = (propSum / propCount) * dt.rangeRatio
-    if (layout.transferCase && layout.gearboxOut) placeShaft(inputShaft, layout.gearboxOut, layout.transferCase, PROP_RADIUS * 1.3)
+    if (layout.transferIn && layout.gearboxOut) placeShaft(inputShaft, layout.gearboxOut, layout.transferIn, PROP_RADIUS * 1.3)
     else shafts.setMatrixAt(inputShaft, HIDDEN)
     shafts.instanceMatrix.needsUpdate = true
     diffs.instanceMatrix.needsUpdate = true
@@ -326,12 +313,18 @@ export const Driveline = ({
     if (diffs.instanceColor) diffs.instanceColor.needsUpdate = true
   })
 
-  const { engine, engineSize, gearbox, gearboxSize, transferCase } = layout
+  const { engine, sump, bay, gearbox, transferCase } = layout
+  const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
   return (
     <group>
-      <mesh geometry={assets.box} material={assets.engineBlock} position={engine} scale={engineSize} renderOrder={1} />
-      <mesh geometry={assets.box} material={assets.engine} position={gearbox} scale={gearboxSize} renderOrder={1} />
-      {transferCase && <mesh geometry={assets.box} material={assets.transferCase} position={transferCase} scale={[0.32, 0.22, 0.26]} />}
+      {/* The engine compartment: blue edges only, for its proportions; inset so they never meet the body's. */}
+      <group position={at(bay)} scale={bay.size.map((v) => v - 2 * BAY_INSET) as [number, number, number]}>
+        <Edges geometry={assets.box} color={BLUE} lineWidth={BOX_EDGE_WIDTH} />
+      </group>
+      <mesh geometry={assets.box} material={assets.engineBlock} position={at(engine)} scale={engine.size} renderOrder={1} />
+      {sump && <mesh geometry={assets.box} material={assets.engineBlock} position={at(sump)} scale={sump.size} renderOrder={1} />}
+      <mesh geometry={assets.box} material={assets.engine} position={at(gearbox)} scale={gearbox.size} renderOrder={1} />
+      {transferCase && <mesh geometry={assets.box} material={assets.transferCase} position={at(transferCase)} scale={transferCase.size} />}
       <instancedMesh ref={shaftsRef} args={[assets.shaft, assets.shaftMat, inputShaft + 1]} frustumCulled={false} />
       <instancedMesh ref={diffsRef} args={[assets.box, assets.part, axleCount]} frustumCulled={false} />
     </group>

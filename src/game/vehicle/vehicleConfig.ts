@@ -43,6 +43,16 @@ interface VehicleSpecBase {
    * Absent: ladder frame, engine up front and a transfer case. Rendering only.
    */
   roadLayout?: 'transverse' | 'mid'
+  /**
+   * Engine and its compartment, rendering only (see `buildDrivelineLayout`). The engine stands level,
+   * as low as the axles under it allow: its sump clears their top by at least 5 cm at rest.
+   */
+  engine: EngineSpec
+  /**
+   * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
+   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`) have none.
+   */
+  frame?: { bottom: number; top: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
   /**
@@ -75,6 +85,20 @@ interface VehicleSpecBase {
    * (a trailer's coupler takes the rest). Absent: rated from the weight spread (see `axleSpringScales`).
    */
   springScales?: number[]
+}
+
+export interface EngineSpec {
+  /**
+   * Engine bounding box (x across, y up, z along), chassis space, with its manifolds, ancillaries and
+   * sump; the crankshaft sits at `CRANK_HEIGHT` of its height. Lengthwise on a ladder frame, the sump
+   * is stepped: shallow over the front axle (`SUMP_FRONT`, `SUMP_STEP`), deep behind it.
+   */
+  center: Vec3
+  size: Vec3
+  /** Engine compartment: under the hood, or under the cab and up into its tunnel on a cab-over truck. */
+  bay: { center: Vec3; size: Vec3 }
+  /** Transfer case drop, input to output, in meters: all-wheel drive only. */
+  transferDrop?: number
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -218,6 +242,16 @@ const SHARED_BODY = {
     { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
   ] satisfies TowPointSpec[],
   centerOfMass: { x: 0, y: 0.05, z: 0 },
+  // 2.8 L diesel four, lengthwise behind the front axle (front-mid), up to the firewall, under the hood;
+  // the front differential under the sump's shallow end.
+  engine: {
+    center: { x: 0, y: 0.08, z: -1.2 },
+    size: { x: 0.6, y: 0.7, z: 0.75 },
+    // Down to the skid plate, just under the sump.
+    bay: { center: { x: 0, y: 0.195, z: -1.59 }, size: { x: 1.5, y: 1.01, z: 1.53 } },
+    transferDrop: 0.31,
+  },
+  frame: { bottom: -0.12, top: 0 },
   body: [
     // Lower body: hood, doors and bed sides.
     { halfExtents: { x: 0.95, y: 0.35, z: 2.45 }, center: { x: 0, y: 0.35, z: 0 } },
@@ -293,6 +327,16 @@ const VAN_BODY = {
   gearbox: { ratios: [5.6, 4.1, 3.0, 2.3, 1.85, 1.5, 1.27, 1.12, 1], idleRpm: 750, peakRpm: 3200, maxRpm: 4200, lowRange: false, converterRatio: 2 },
   // About 0.4 m above the sills, nose-heavy: engine up front, empty load box.
   centerOfMass: { x: 0, y: 0.1, z: -0.3 },
+  // Diesel four, lengthwise over the front axle under the short hood, its rear under the dash: the
+  // gearbox runs under the cab floor.
+  engine: {
+    center: { x: 0, y: -0.145, z: -1.725 },
+    size: { x: 0.6, y: 0.65, z: 0.7 },
+    bay: { center: { x: 0, y: -0.075, z: -2.05 }, size: { x: 1.6, y: 0.95, z: 1.4 } },
+    transferDrop: 0.36,
+  },
+  // Rails under the floor, a little above the wheel hubs.
+  frame: { bottom: -0.32, top: -0.2 },
   body: [
     // Lower body, bumper to bumper.
     { halfExtents: { x: 1.0, y: 0.46, z: 2.965 }, center: { x: 0, y: -0.06, z: 0.145 } },
@@ -374,6 +418,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.55,
       lampY: -0.25,
       roadLayout: 'mid',
+      // Flat-six, wide and low, lengthwise between the cockpit and the rear axle; transaxle behind it.
+      engine: {
+        center: { x: 0, y: -0.3, z: 0.6 },
+        size: { x: 0.85, y: 0.5, z: 0.65 },
+        // Behind the seat, under the engine cover, back to the diffuser.
+        bay: { center: { x: 0, y: -0.2, z: 1.05 }, size: { x: 1.3, y: 0.85, z: 1.8 } },
+      },
       // 100 L safety cell ahead of the cockpit, away from the engine; quick-fill coupling under the hood lid.
       fuel: {
         capacity: 100,
@@ -452,6 +503,12 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.5,
       lampY: 0,
       roadLayout: 'transverse',
+      // 1.5 L four across, just ahead of the front axle, the gearbox at its left end.
+      engine: {
+        center: { x: 0.1, y: -0.13, z: -1.45 },
+        size: { x: 0.65, y: 0.58, z: 0.5 },
+        bay: { center: { x: 0, y: -0.16, z: -1.625 }, size: { x: 1.5, y: 0.68, z: 1.05 } },
+      },
       // 50 L plastic tank under the rear seat, ahead of the rear axle; filler on the right rear quarter.
       fuel: {
         capacity: 50,
@@ -521,6 +578,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       fuel: SHARED_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
+      // The shared engine, raised: its sump clears the solid front axle's differential.
+      engine: { ...SHARED_BODY.engine, center: { ...SHARED_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
       // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
       hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 2.6 } },
       winches: [WINCH_4X4],
@@ -667,6 +726,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Diesel: narrow rev band, so more, closer gears.
       gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.15, z: 0.2 },
+      // About 7 L straight six under the cab, over the front axle, its top in the cab's engine tunnel.
+      engine: {
+        center: { x: 0, y: 0.305, z: -2.35 },
+        size: { x: 0.8, y: 0.95, z: 1.15 },
+        bay: { center: { x: 0, y: 0.275, z: -2.5 }, size: { x: 1.2, y: 1.25, z: 1.6 } },
+        transferDrop: 0.48,
+      },
+      frame: { bottom: -0.16, top: 0 },
       body: [
         // Frame rails and lower body, bumper to tail.
         { halfExtents: { x: 1.1, y: 0.3, z: 3.6 }, center: { x: 0, y: 0.3, z: -0.1 } },
@@ -755,6 +822,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1500, maxRpm: 2100, lowRange: false, converterRatio: 1.9 },
       // Engine under the cab: nose-heavy without a trailer (about 60 % on the front axle).
       centerOfMass: { x: 0, y: 0.35, z: -0.3 },
+      // About 13 L straight six under the cab, the front axle under its shallow sump, up into the cab's
+      // engine tunnel; the gearbox behind the cab.
+      engine: {
+        center: { x: 0, y: 0.235, z: -1.66 },
+        size: { x: 0.9, y: 1.1, z: 1.4 },
+        bay: { center: { x: 0, y: 0.25, z: -1.9 }, size: { x: 1.2, y: 1.4, z: 2.0 } },
+      },
+      frame: { bottom: -0.15, top: 0.11 },
       body: [
         // Frame rails, bumper to tail: their top stays under the semitrailers' floor; the tail ends just
         // behind the drive wheels.
@@ -837,6 +912,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // About 370 kW, the same close-ratio box, and a low range for the loaded climbs.
       gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.35, z: -0.2 },
+      // About 16 L straight six under the cab, the front axle under its shallow sump.
+      engine: {
+        center: { x: 0, y: 0.132, z: -1.85 },
+        size: { x: 0.95, y: 1.15, z: 1.5 },
+        bay: { center: { x: 0, y: 0.2, z: -2.1 }, size: { x: 1.2, y: 1.5, z: 2.1 } },
+      },
+      frame: { bottom: -0.18, top: 0.08 },
       body: [
         { halfExtents: { x: 0.5, y: 0.13, z: 3.35 }, center: { x: 0, y: -0.05, z: 0 } },
         { halfExtents: { x: 1.25, y: 1.4, z: 1.15 }, center: { x: 0, y: 1.4, z: -2.2 } },
@@ -918,6 +1000,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
       // Engine under the cab, a box over the tandem: about a third of the weight on the steered axle.
       centerOfMass: { x: 0, y: 0.6, z: -0.65 },
+      // About 12 L straight six under the cab, the front axle under its shallow sump.
+      engine: {
+        center: { x: 0, y: 0.098, z: -3.815 },
+        size: { x: 0.9, y: 1.05, z: 1.35 },
+        bay: { center: { x: 0, y: 0.175, z: -3.875 }, size: { x: 1.2, y: 1.45, z: 1.85 } },
+      },
+      frame: { bottom: -0.21, top: 0.07 },
       body: [
         // Frame rails and the box's subframe, bumper to the hook: the trailer's drawbar runs on under the box.
         { halfExtents: { x: 0.5, y: 0.2, z: 4.25 }, center: { x: 0, y: -0.01, z: -0.65 } },
@@ -1003,6 +1092,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // multiplication, so a 20° slope still needs low range.
       gearbox: { ratios: [5.16, 4.63, 4.16, 3.72, 3.34, 3, 2.5, 2.08, 1.73, 1.44, 1.2, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },
       centerOfMass: { x: 0, y: 0.2, z: 0.3 },
+      // About 15 L diesel under the cab, the first axle under its shallow sump, high enough for the gearbox
+      // to clear the second: a deep drop transfer case brings the drive back down to the axles.
+      engine: {
+        center: { x: 0, y: 0.35, z: -3.6 },
+        size: { x: 1.0, y: 1.15, z: 1.55 },
+        bay: { center: { x: 0, y: 0.375, z: -3.85 }, size: { x: 1.3, y: 1.65, z: 2.3 } },
+        transferDrop: 0.53,
+      },
+      frame: { bottom: -0.15, top: 0 },
       body: [
         // Armored lower hull, bumper to tail.
         { halfExtents: { x: 1.25, y: 0.45, z: 5.3 }, center: { x: 0, y: 0.45, z: 0 } },

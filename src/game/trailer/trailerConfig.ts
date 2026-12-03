@@ -90,6 +90,7 @@ const NO_ENGINE = {
   driveline: { allWheelDrive: false, diffLock: false },
   fuel: { capacity: 0, idleFlow: 0, fullFlow: 0, fillRate: 1, tanks: [], filler: { x: 0, y: 0, z: 0 } },
   towPoints: [],
+  engine: { center: { x: 0, y: 0, z: 0 }, size: { x: 0, y: 0, z: 0 }, bay: { center: { x: 0, y: 0, z: 0 }, size: { x: 0, y: 0, z: 0 } } },
 }
 
 /** Unbraked coasting, a free-rolling steerless wheel set: what a trailer's tuning shares. */

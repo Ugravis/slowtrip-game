@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { InstancedMesh, Object3D, Vector3, type Group } from 'three'
-import { buildWheelSpecs, totalMass, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
-import { RAIL_X, RAIL_Y } from './ChassisFrame'
+import { buildWheelSpecs, frameRails, totalMass, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
+import { RAIL_X } from './ChassisFrame'
 import { ANCHOR_COLOR, SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createRimGeometry, createSpringGeometry, createTireGeometry } from './vehicleGeometry'
@@ -100,18 +100,20 @@ interface GhostLink {
  * How the axle is located: two trailing links and a panhard rod per axle. The
  * simulation does this with a joint (heave and roll free), so they are see-through.
  */
-const ghostLinks = (spec: SolidAxleSpec): GhostLink[] =>
-  spec.axles.flatMap(({ z }, axle) => {
+const ghostLinks = (spec: SolidAxleSpec): GhostLink[] => {
+  const railY = frameRails(spec).y
+  return spec.axles.flatMap(({ z }, axle) => {
     const inward = z < 0 ? 1 : -1
     return [
       ...[-1, 1].map((side) => ({
         axle,
-        chassis: new Vector3(side * RAIL_X, RAIL_Y, z + inward * 1.0),
+        chassis: new Vector3(side * RAIL_X, railY, z + inward * 1.0),
         onAxle: new Vector3(side * 0.45, -0.06, 0),
       })),
-      { axle, chassis: new Vector3(RAIL_X, RAIL_Y, z + inward * 0.15), onAxle: new Vector3(-0.55, 0.05, 0) },
+      { axle, chassis: new Vector3(RAIL_X, railY, z + inward * 0.15), onAxle: new Vector3(-0.55, 0.05, 0) },
     ]
   })
+}
 
 /** The coil-overs and the locating links, in world space: they span the chassis and an axle body. */
 export const SolidAxleSprings = ({
