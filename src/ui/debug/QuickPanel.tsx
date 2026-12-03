@@ -1,3 +1,4 @@
+import { BLUEPRINTS_PATH } from '@/app/routes'
 import type { MapId } from '@/state/mapStorage'
 import { useDebugStore, type CameraMode } from '@/state/debugStore'
 
@@ -8,8 +9,6 @@ const MAPS: { id: MapId; label: string }[] = [
 ]
 const CAMERAS: CameraMode[] = ['player', 'fly', 'map']
 
-/** Served next to the game (see `vite.config.ts`). */
-const BLUEPRINTS_URL = `${import.meta.env.BASE_URL}blueprints.html`
 
 const Row = <T extends string>({ label, options, value, onPick }: { label: string; options: { id: T; label: string }[]; value: T; onPick: (id: T) => void }) => (
   <div className="quick-panel__row" role="group" aria-label={label}>
@@ -33,9 +32,12 @@ export const QuickPanel = () => {
     <div className="quick-panel">
       <Row label="map" options={MAPS} value={map} onPick={setMap} />
       <Row label="camera" options={CAMERAS.map((id) => ({ id, label: id }))} value={cameraMode} onPick={setCameraMode} />
-      <a className="quick-panel__link" href={BLUEPRINTS_URL} target="_blank" rel="noopener">
-        Vehicle blueprints ↗
-      </a>
+      <div className="quick-panel__row">
+        <span className="quick-panel__label">pages</span>
+        <a className="quick-panel__link" href={BLUEPRINTS_PATH} target="_blank" rel="noopener">
+          Vehicle blueprints ↗
+        </a>
+      </div>
     </div>
   )
 }

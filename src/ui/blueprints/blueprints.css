@@ -508,3 +508,15 @@ button {
     max-height: 60vh;
   }
 }
+
+/* Between the kind pills, the vehicle and trailer filters, and the filters and the sheets. */
+.bp-sep {
+  width: 100%;
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--bp-line);
+}
+.bp-sep--page {
+  width: auto;
+  margin: 8px 16px 4px;
+}

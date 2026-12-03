@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { GAME_PATH } from '@/app/routes'
 import { BLUEPRINT_LAYERS, buildBlueprint, trailerTraits, vehicleTraits, type BlueprintLayer } from '@/game/blueprint'
 import { TRAILER_IDS, TRAILERS } from '@/game/trailer'
 import { VEHICLE_IDS, VEHICLES } from '@/game/vehicle'
 import { LANGS, useLangStore, useT } from '@/i18n'
+// Applies the stored theme on import, before the first render.
 import { THEMES, useThemeStore } from '@/state/themeStorage'
 import { BlueprintSheet, type SheetItem } from './BlueprintSheet'
 import { buildFilterGroups, matches, sortItems, togglePill, type KindFilter, type Selection, type SortDir, type SortKey } from './filters'
@@ -28,8 +30,6 @@ const GROUPS = buildFilterGroups(FLEET.map((v) => v.traits))
 const KINDS: KindFilter[] = ['all', 'vehicle', 'trailer']
 const GRID_MODES: GridMode[] = ['off', 'm', 'sub']
 const SORTS: SortKey[] = ['fleet', 'mass', 'length']
-/** The game, next to this page (see `vite.config.ts`). */
-const GAME_URL = import.meta.env.BASE_URL
 
 /** Blueprint page: a fixed header, filter pills, then a sheet per vehicle and trailer; the legend floats bottom-right. */
 export const BlueprintsPage = () => {
@@ -70,6 +70,9 @@ export const BlueprintsPage = () => {
     })
   }, [])
   const showOnly = useCallback((layers: readonly BlueprintLayer[]) => setDimmed(new Set(BLUEPRINT_LAYERS.filter((l) => !layers.includes(l)))), [])
+  useEffect(() => {
+    document.title = `Slow Trip · ${t('bp.title')}`
+  }, [t])
   const anySelected = Object.values(selection).some((p) => p.length > 0)
   const groups = GROUPS.filter((g) => kind === 'all' || g.scope === kind)
 
@@ -89,7 +92,7 @@ export const BlueprintsPage = () => {
           <Segmented label="" options={LANGS} value={lang} onChange={setLang} text={(l) => l.toUpperCase()} />
           <Segmented label="" options={THEMES} value={theme} onChange={setTheme} text={(th) => t(`bp.theme.${th}`)} />
         </div>
-        <a className="bp-back" href={GAME_URL}>
+        <a className="bp-back" href={GAME_PATH}>
           {t('bp.back')}
         </a>
       </header>
@@ -111,20 +114,26 @@ export const BlueprintsPage = () => {
             </button>
           )}
         </div>
-        {groups.map((g) => (
-          <div key={g.id} className="bp-filters__row" role="group" aria-label={t(g.label)}>
-            <span className="bp-filters__label">{t(g.label)}</span>
-            {g.options.map((o) => {
-              const on = selection[g.id]?.includes(o.id) ?? false
-              return (
-                <button key={o.id} type="button" aria-pressed={on} className={`bp-pill${on ? ' is-on' : ''}`} onClick={() => onPill(g.id, o.id)}>
-                  {t(o.label, o.params)}
-                </button>
-              )
-            })}
-          </div>
+        <hr className="bp-sep" />
+        {groups.map((g, i) => (
+          <Fragment key={g.id}>
+            {/* Vehicle groups, then trailer groups. */}
+            {i > 0 && g.scope !== groups[i - 1]!.scope && <hr className="bp-sep" />}
+            <div className="bp-filters__row" role="group" aria-label={t(g.label)}>
+              <span className="bp-filters__label">{t(g.label)}</span>
+              {g.options.map((o) => {
+                const on = selection[g.id]?.includes(o.id) ?? false
+                return (
+                  <button key={o.id} type="button" aria-pressed={on} className={`bp-pill${on ? ' is-on' : ''}`} onClick={() => onPill(g.id, o.id)}>
+                    {t(o.label, o.params)}
+                  </button>
+                )
+              })}
+            </div>
+          </Fragment>
         ))}
       </nav>
+      <hr className="bp-sep bp-sep--page" />
       <main className="bp-main">
         <p className="bp-subtitle">
           {t('bp.subtitle')} · {t('bp.count', { shown: shown.length, total: FLEET.length })}

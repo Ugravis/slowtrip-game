@@ -12,15 +12,6 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { port: 5173, strictPort: true },
-  build: {
-    // The game, and the vehicle blueprint page (linked from the debug panel).
-    rollupOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        blueprints: fileURLToPath(new URL('./blueprints.html', import.meta.url)),
-      },
-    },
-  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
