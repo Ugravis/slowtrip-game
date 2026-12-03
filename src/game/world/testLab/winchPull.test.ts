@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { VEHICLES, totalMass } from '@/game/vehicle'
+import { toWorld } from '@/game/vehicle/attitude'
 import { createIndependent, createMilitary, createSolid, createTruck, run } from '@/game/vehicle/testBench'
 import { Winch, stepVehicleWinch } from '@/game/winch'
 import { buildBlockMesh } from './blocks'
@@ -61,7 +62,8 @@ const winchUp = (id: WinchId, start: { x: number; z: number; yaw: number }, anch
     maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y, v.z))
   })
   const p = sim.chassis.translation()
-  const out = { x: p.x, y: p.y, z: p.z, ground: groundAt(p.x, p.z), maxTension, maxSpeed, length: winch.length, capacity: winch.capacity }
+  const front = toWorld(p, sim.chassis.rotation(), { x: 0, y: 0, z: spec.axles[0]!.z })
+  const out = { x: p.x, y: p.y, z: p.z, ground: groundAt(p.x, p.z), frontGround: groundAt(front.x, front.z), maxTension, maxSpeed, length: winch.length, capacity: winch.capacity }
   world.free()
   return out
 }
@@ -93,7 +95,10 @@ describe('winch park', () => {
     // Middle of the pit, facing its bank on the lane's +t side (-X, the lane heading south).
     const r = winchUp('independent', { x: -145 - 2, z: LANE_Z + 16, yaw: Math.PI / 2 }, 'winch-pit-16', 40)
     expect(r.maxTension).toBeLessThanOrEqual(r.capacity)
-    expect(r.ground).toBeGreaterThan(3)
+    // Wound in to the bollard on the rim (3.5 m up): the front wheels on it, the long pick-up's middle
+    // still on the bank's top edge.
+    expect(r.frontGround).toBeGreaterThan(3.4)
+    expect(r.ground).toBeGreaterThan(2.7)
   })
 
   for (const id of ['independent', 'solidAxle'] as const)

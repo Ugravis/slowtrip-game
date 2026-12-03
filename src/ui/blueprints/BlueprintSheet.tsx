@@ -63,7 +63,7 @@ const describe = (item: SheetItem, t: Translate): { rows: [string, string][]; ta
       [t('bp.spec.fuel'), `${s.fuel.capacity} L`],
       [t('bp.spec.cargo'), s.cargo ? `${s.cargo.maxMass} kg · ${s.cargo.maxVolume} m³` : none],
       [t('bp.spec.winches'), s.winches?.length ? String(s.winches.length) : none],
-      [t('bp.spec.hitch'), s.hitch ? t(`trailer.hitch.${s.hitch.kind}`) : none],
+      [t('bp.spec.hitch'), [s.hitch, s.gooseneck].flatMap((h) => (h ? [t(`trailer.hitch.${h.kind}`)] : [])).join(' + ') || none],
     ],
   }
 }

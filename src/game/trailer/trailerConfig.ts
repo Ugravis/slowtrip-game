@@ -2,10 +2,10 @@ import type { Vec3 } from '@/game/core/math'
 import type { BodyVolume, IndependentSpec, VehicleTuning } from '@/game/vehicle'
 import type { CouplerSpec } from './hitch'
 
-export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi' | 'carTrailer' | 'lowboy' | 'flatbed'
+export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi' | 'carTrailer' | 'lowboy' | 'flatbed' | 'caravan'
 
 /** How the trailer is drawn on top of its body volumes. */
-export type TrailerLook = 'openBed' | 'tarp' | 'curtain' | 'boxVan' | 'tanker' | 'carRails' | 'lowboy' | 'flatbed'
+export type TrailerLook = 'openBed' | 'tarp' | 'curtain' | 'boxVan' | 'tanker' | 'carRails' | 'lowboy' | 'flatbed' | 'caravan'
 
 /**
  * A carrier's loading ramps, one per wheel track, hinged across the deck's tail. `flip`: one plank,
@@ -520,6 +520,51 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       brake: 900,
       handbrake: 2000,
       coastBrake: 3,
+    },
+  },
+  // 7.45 m fifth-wheel caravan on a full-size pick-up's gooseneck ball, tandem axles 4.6 m behind the ball,
+  // 2 m of rear overhang. Its upper deck rides low over the 8 ft bed, 0.25 m above the bed rails and below
+  // the cab's roof, reaching 0.45 m ahead of the ball: its front corners swing round 9 cm short of the cab's
+  // back, so the pick-up turns under it at any angle, its tail clear of the living box's front. Origin level
+  // with the coupler, which rides about 1.15 m up, on the bed floor.
+  caravan: {
+    spec: trailer({
+      name: 'Fifth-wheel caravan',
+      look: 'caravan',
+      // Low on the rear wall.
+      tailLamps: { x: 1, y: -0.05 },
+      coupler: { kind: 'gooseneck', mount: { x: 0, y: 0, z: -2.3 } },
+      mass: 3000,
+      // About 18 % of the weight on the ball, as these caravans are built for.
+      centerOfMass: { x: 0, y: 0.5, z: 1.49 },
+      body: [
+        // Upper deck over the pick-up's bed, the bedroom.
+        { halfExtents: { x: 1.25, y: 0.825, z: 1.1 }, center: { x: 0, y: 1.475, z: -1.65 } },
+        // Living box, just above the wheels.
+        { halfExtents: { x: 1.25, y: 1.275, z: 2.625 }, center: { x: 0, y: 1.025, z: 2.075 } },
+      ],
+      // Landing legs at the living box's front corners, wider than the pick-up's tail.
+      stands: [-1, 1].map((x) => ({ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x, y: -1.1, z: -0.4 } })),
+      cargo: { center: { x: 0, y: 1.0, z: 2.1 }, halfExtents: { x: 1.15, y: 1.2, z: 2.5 }, maxMass: 800, maxVolume: 8 },
+      axles: [axle(1.9), axle(2.75)],
+      track: 2,
+      wheelRadius: 0.37,
+      wheelWidth: 0.215,
+      mountHeight: -0.53,
+      springSpacing: 0.6,
+    }),
+    tuning: {
+      ...TRAILER_DRIVE,
+      stiffness: 40,
+      compression: 2.4,
+      relaxation: 3.4,
+      restLength: 0.3,
+      maxTravel: 0.15,
+      antiRoll: 25,
+      rollCenter: 0.6,
+      brake: 300,
+      handbrake: 700,
+      coastBrake: 1,
     },
   },
 }

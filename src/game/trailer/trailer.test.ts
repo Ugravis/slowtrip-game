@@ -5,7 +5,7 @@ import { bodyBounds } from '@/game/vehicle/vehicleConfig'
 import { attitudeOf, headingOf, toWorld, yawQuat } from '@/game/vehicle/attitude'
 import { DT, createBumpyWorld, createFlatWorld, createIndependent, createSolid } from '@/game/vehicle/testBench'
 import { alignToHitch, canCouple, canUncouple, nearestCoupler, trailerBrake, trailerPedal } from './coupling'
-import { FIFTH_WHEEL_STEP, accepts, couplingGap, hitchPoint, isFifthWheel, type CouplerKind, type HitchKind } from './hitch'
+import { FIFTH_WHEEL_STEP, accepts, couplingGap, hitchFor, hitchPoint, isFifthWheel, type CouplerKind, type HitchKind } from './hitch'
 import type { Trailer } from './trailer'
 import { createTrailer } from './trailerBench'
 import { TRAILERS, TRAILER_IDS, couplerLoad, wheelShare, type TrailerId } from './trailerConfig'
@@ -26,8 +26,9 @@ describe('hitches', () => {
       ['fifthLow', ['fifthLow']],
       ['fifthHigh', ['fifthHigh']],
       ['fifthCombined', ['fifthLow', 'fifthHigh']],
+      ['gooseneck', ['gooseneck']],
     ]
-    const all: CouplerKind[] = ['ball', 'hook', 'fifthLow', 'fifthHigh']
+    const all: CouplerKind[] = ['ball', 'hook', 'fifthLow', 'fifthHigh', 'gooseneck']
     for (const [hitch, ok] of table) for (const c of all) expect(accepts(hitch, c)).toBe(ok.includes(c))
   })
 
@@ -46,6 +47,17 @@ describe('hitches', () => {
       rigidTruck: 'hook',
       military: 'hook',
     })
+    expect(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.gooseneck)).toEqual(['independent'])
+  })
+
+  it('takes a gooseneck in the bed, the rear hitch kept', () => {
+    const pickup = VEHICLES.independent.spec
+    expect(hitchFor(pickup, 'gooseneck')).toBe(pickup.gooseneck)
+    expect(hitchFor(pickup, 'ball')).toBe(pickup.hitch)
+    expect(hitchFor(pickup, 'hook')).toBeUndefined()
+    // The bed's room for goods goes to the ball.
+    expect(pickup.cargo).toBeUndefined()
+    expect(VEHICLES.solidAxle.spec.cargo).toBeDefined()
   })
 
   it('lowers an adjustable fifth wheel for a low kingpin', () => {
@@ -170,6 +182,7 @@ const COUPLER: Record<TrailerId, CouplerKind> = {
   carTrailer: 'ball',
   lowboy: 'fifthHigh',
   flatbed: 'fifthHigh',
+  caravan: 'gooseneck',
 }
 
 /**
@@ -187,7 +200,7 @@ const coupled = (
 ): { v: VehicleSim; t: Trailer<string>; hitch: { x: number; y: number; z: number } } => {
   const v = create(world, vehicle)
   const tuning = VEHICLES[vehicle].tuning
-  const hitch = hitchPoint(VEHICLES[vehicle].spec.hitch!, COUPLER[trailer], { x: 0, y: 0, z: 0 })
+  const hitch = hitchPoint(hitchFor(VEHICLES[vehicle].spec, COUPLER[trailer])!, COUPLER[trailer], { x: 0, y: 0, z: 0 })
   // Out of the vehicle's way while it settles.
   const t = createTrailer(world, trailer, 0, 3, 40)
   const step = (): void => {
@@ -207,7 +220,7 @@ const coupled = (
   t.couple({ id: vehicle, chassis: v.chassis, hitch })
   const bay = t.spec.cargo?.center ?? t.spec.centerOfMass
   t.setPayload(payload, bay)
-  const hitchSpec = VEHICLES[vehicle].spec.hitch!
+  const hitchSpec = hitchFor(VEHICLES[vehicle].spec, COUPLER[trailer])!
   v.setPayload(ownPayload, ownPayload ? VEHICLES[vehicle].spec.cargo!.center : ZERO, LEVELING, {
     load: couplerLoad(t.spec, payload, bay),
     point: hitch,
@@ -250,6 +263,7 @@ describe('towing', () => {
     ['sedan', 'carTrailer'],
     ['heavyTractor', 'lowboy'],
     ['heavyTractor', 'flatbed'],
+    ['independent', 'caravan'],
   ]
 
   it.each(pairs)('%s pulls the %s: straight, through a turn, braking, backing up', (vehicle, trailer) => {
@@ -407,6 +421,7 @@ describe('towing', () => {
     ['tractor', 'lowSemi'],
     ['heavyTractor', 'lowSemi'],
     ['heavyTractor', 'highSemi'],
+    ['independent', 'caravan'],
   ]
   it.each(built)('%s tows the %s it is built for level', (vehicle, trailer) => {
     const world = createFlatWorld()
@@ -462,6 +477,54 @@ describe('towing', () => {
     // Tires squash a few centimeters; the air suspension takes back the springs' sag.
     expect(solo.chassis.translation().y - v.chassis.translation().y).toBeLessThan(0.07)
     expect(Math.abs(attitudeOf(t.chassis.rotation()).pitch) * DEG).toBeLessThan(1)
+  })
+})
+
+describe('pick-up and fifth-wheel caravan', () => {
+  it('turns under the caravan up to a right angle, its body clear of the caravan', () => {
+    const pickup = VEHICLES.independent.spec
+    const caravan = TRAILERS.caravan.spec
+    const ball = pickup.gooseneck!.mount
+    const pin = caravan.coupler.mount
+    let hits = 0
+    for (const p of pickup.body) {
+      const bottom = p.center.y - p.halfExtents.y - ball.y
+      const top = p.center.y + p.halfExtents.y - ball.y
+      // The pick-up's volume around its ball, sampled every 5 cm along its outline.
+      const outline: { x: number; z: number }[] = []
+      for (let u = -1; u <= 1; u += 0.05 / p.halfExtents.x)
+        for (const w of [-1, 1]) outline.push({ x: p.center.x + u * p.halfExtents.x - ball.x, z: p.center.z + w * p.halfExtents.z - ball.z })
+      for (let u = -1; u <= 1; u += 0.05 / p.halfExtents.z)
+        for (const w of [-1, 1]) outline.push({ x: p.center.x + w * p.halfExtents.x - ball.x, z: p.center.z + u * p.halfExtents.z - ball.z })
+      for (const c of caravan.body) {
+        // Clear in height: the upper deck over the cab's roof.
+        if (c.center.y - c.halfExtents.y - pin.y >= top || c.center.y + c.halfExtents.y - pin.y <= bottom) continue
+        for (let deg = -90; deg <= 90; deg += 2) {
+          const a = deg / (180 / Math.PI)
+          for (const o of outline) {
+            const x = o.x * Math.cos(a) - o.z * Math.sin(a) + pin.x
+            const z = o.x * Math.sin(a) + o.z * Math.cos(a) + pin.z
+            if (Math.abs(x - c.center.x) < c.halfExtents.x && Math.abs(z - c.center.z) < c.halfExtents.z) hits++
+          }
+        }
+      }
+    }
+    expect(hits).toBe(0)
+  })
+
+  it('rides its upper deck low over the bed rails, its legs clear of the pick-up', () => {
+    const pickup = VEHICLES.independent.spec
+    const caravan = TRAILERS.caravan.spec
+    const ball = pickup.gooseneck!.mount
+    const rails = pickup.body[0]!.center.y + pickup.body[0]!.halfExtents.y - ball.y
+    const roof = Math.max(...pickup.body.map((b) => b.center.y + b.halfExtents.y)) - ball.y
+    const deck = caravan.body[0]!
+    const bottom = deck.center.y - deck.halfExtents.y - caravan.coupler.mount.y
+    // Like the photo: over the rails, under the cab's roof.
+    expect(bottom - rails).toBeGreaterThan(0.2)
+    expect(bottom).toBeLessThan(roof)
+    const tail = Math.max(...pickup.body.map((b) => b.center.z + b.halfExtents.z)) - ball.z
+    for (const s of caravan.stands) expect(s.center.z - caravan.coupler.mount.z).toBeGreaterThan(tail + 0.3)
   })
 })
 

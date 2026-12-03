@@ -8,11 +8,13 @@ export {
   REACH,
   accepts,
   couplingGap,
+  hitchFor,
   hitchPoint,
   isFifthWheel,
   type CouplerKind,
   type CouplerSpec,
   type HitchKind,
+  type Hitches,
   type HitchSpec,
 } from './hitch'
 export { COUPLING_SPEED, STOPPED_SPEED, alignToHitch, canCouple, drawbarSetting, canUncouple, nearestCoupler, trailerBrake, trailerPedal, type CouplerCandidate, type Pose } from './coupling'

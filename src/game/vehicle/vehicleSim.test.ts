@@ -54,7 +54,7 @@ describe('SolidAxleVehicle', () => {
 
   it('articulates: front axle follows a 25 cm block under the front-left wheel', () => {
     const world = createWorld()
-    const block = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.875, 0.125, -1.45))
+    const block = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.875, 0.125, VEHICLES.solidAxle.spec.axles[0]!.z))
     world.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 0.125, 0.4).setCollisionGroups(STATIC_COLLIDER_GROUPS), block)
     // Set down gently: dropped from high, the hard landing on the block leaves the frame roll wherever
     // the tire grip holds it.

@@ -36,7 +36,7 @@ describe('blueprint filters', () => {
 
   it('sorts both ways', () => {
     const list = fleet.slice(0, 3)
-    expect(sortItems(list, 'fleet', 'desc').map((v) => v.id)).toEqual(['independent', 'sedan', 'gt3'])
+    expect(sortItems(list, 'fleet', 'desc').map((v) => v.id)).toEqual(['van', 'sedan', 'gt3'])
     const masses = sortItems(fleet, 'mass', 'desc').map((v) => v.traits.totalMass)
     expect(masses).toEqual([...masses].sort((a, b) => b - a))
   })
