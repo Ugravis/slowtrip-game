@@ -239,14 +239,14 @@ export interface VehicleTuning {
   rollAssist?: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'van' | 'van4x4' | 'independent' | 'solidAxle' | 'truck' | 'tractor' | 'heavyTractor' | 'rigidTruck' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'van' | 'van4x4' | 'solidAxle' | 'truck' | 'tractor' | 'heavyTractor' | 'rigidTruck' | 'military'
 
 /**
- * Both 4x4s: full-size crew-cab pick-ups with an 8 ft bed, after a Ford F-250: 6.6 m long, 4.47 m
- * wheelbase, the cab's back 1.52 m ahead of the rear axle. Long enough for a gooseneck ball over the
- * axle with room for a caravan's nose to swing round behind the cab.
+ * The solid-axle 4x4: a full-size crew-cab pick-up with an 8 ft bed, after a Ford F-250: 6.6 m long,
+ * 4.47 m wheelbase, the cab's back 1.52 m ahead of the rear axle. Long enough for a gooseneck ball over
+ * the axle with room for a caravan's nose to swing round behind the cab.
  */
-const SHARED_BODY = {
+const F250_BODY = {
   // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
   // side ones on the rock sliders between the axles.
   towPoints: [
@@ -294,10 +294,10 @@ const SHARED_BODY = {
 }
 
 /**
- * Both 4x4s: an 80 L steel tank hung outside the left frame rail, between the cab and the
+ * The full-size pick-up: an 80 L steel tank hung outside the left frame rail, between the cab and the
  * rear axle; the filler sits on the left flank above it. Petrol V8.
  */
-const SHARED_FUEL: FuelSpec = {
+const F250_FUEL: FuelSpec = {
   capacity: 80,
   idleFlow: 1,
   fullFlow: 45,
@@ -306,8 +306,69 @@ const SHARED_FUEL: FuelSpec = {
   filler: { x: -0.95, y: 0.5, z: 1.25 },
 }
 
-/** Both 4x4s: electric winch behind the front bumper. */
-const WINCH_4X4: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -3.235 } }
+/** The full-size pick-up: electric winch behind the front bumper. */
+const F250_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -3.235 } }
+
+/**
+ * The independent 4x4: a European mid-size double-cab pick-up, after a Ford Ranger on off-road tires:
+ * 5.37 m long, 3.27 m wheelbase, a 1.55 m bed behind a four-door cab. Same frame heights and wheels as
+ * the full-size one.
+ */
+const RANGER_BODY = {
+  // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
+  // side ones on the rock sliders between the axles.
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.12, z: -2.505 } },
+    { label: 'rear', mount: { x: 0, y: 0.08, z: 2.805 } },
+    { label: 'left', mount: { x: -0.98, y: -0.1, z: 0 } },
+    { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
+  ] satisfies TowPointSpec[],
+  // 3.0 L V6, lengthwise behind the front axle (front-mid), up to the firewall, under the hood; the
+  // front differential under the sump's shallow end.
+  engine: {
+    center: { x: 0, y: 0.08, z: -1.385 },
+    size: { x: 0.6, y: 0.7, z: 0.75 },
+    // Down to the skid plate, just under the sump.
+    bay: { center: { x: 0, y: 0.195, z: -1.72 }, size: { x: 1.5, y: 1.01, z: 1.6 } },
+    transferDrop: 0.31,
+  },
+  frame: { bottom: -0.12, top: 0 },
+  body: [
+    // Lower body: hood, doors and bed sides.
+    { halfExtents: { x: 0.95, y: 0.35, z: 2.685 }, center: { x: 0, y: 0.35, z: 0.15 } },
+    // Double cab, two rows of seats.
+    { halfExtents: { x: 0.89, y: 0.35, z: 1.025 }, center: { x: 0, y: 1.05, z: 0.105 } },
+  ],
+  // Front row; floor on the frame, heels at the firewall; an SUV seat, the wheel well up between the knees.
+  cockpit: {
+    hip: { x: -0.42, y: 0.38, z: -0.145 },
+    recline: 0.38,
+    heel: { y: 0.05, z: -0.795 },
+    wheel: { center: { x: -0.42, y: 0.75, z: -0.425 }, radius: 0.19, tilt: 0.45, ratio: 17 },
+  },
+  // Bed behind the cab: from the bed floor, inside the lower body's sides, up past their top.
+  cargo: { center: { x: 0, y: 0.7, z: 1.99 }, halfExtents: { x: 0.8, y: 0.4, z: 0.77 }, maxMass: 1000, maxVolume: 1.6 },
+  wheelBase: 3.27,
+  // Rear-wheel drive; the front axle joins with all-wheel drive.
+  axles: [
+    { z: -1.635, steer: 1, driven: false },
+    { z: 1.635, steer: 0, driven: true },
+  ],
+  track: 1.75,
+  wheelRadius: 0.46,
+  wheelWidth: 0.34,
+  driveline: FULL_DRIVELINE,
+}
+
+/** The mid-size pick-up: the same tank ahead of the rear wheels, under the cab's back; the filler on the bed's flank. */
+const RANGER_FUEL: FuelSpec = {
+  ...F250_FUEL,
+  tanks: [{ shape: 'box', center: { x: -0.68, y: -0.15, z: 0.55 }, size: { x: 0.4, y: 0.3, z: 0.75 } }],
+  filler: { x: -0.95, y: 0.5, z: 1.25 },
+}
+
+/** The mid-size pick-up: electric winch behind the front bumper. */
+const RANGER_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -2.585 } }
 
 const SHARED_DRIVE = {
   frictionSlip: 1.3,
@@ -327,12 +388,20 @@ const SHARED_DRIVE = {
   steerRate: 1.8,
 }
 
-/** The full-size pick-ups weigh about 45 % more than `SHARED_DRIVE` is rated for: as much more force and braking. */
-const PICKUP_DRIVE = {
+/** The full-size pick-up weighs about 45 % more than `SHARED_DRIVE` is rated for: as much more force and braking. */
+const F250_DRIVE = {
   // 9200 N in all: 4600 per rear wheel in 2WD.
   engineForce: 2300,
   brake: 85,
   handbrake: 200,
+}
+
+/** The mid-size pick-up weighs about 20 % more than `SHARED_DRIVE` is rated for. */
+const RANGER_DRIVE = {
+  // 7800 N in all: 3900 per rear wheel in 2WD.
+  engineForce: 1950,
+  brake: 72,
+  handbrake: 170,
 }
 
 /** What a vehicle is for, shown on the blueprint page: road car, off-roader, van or truck. */
@@ -605,6 +674,37 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       highSpeedSteer: 0.2,
     },
   },
+  independent: {
+    category: 'offroad',
+    spec: {
+      ...RANGER_BODY,
+      fuel: RANGER_FUEL,
+      kind: 'independent',
+      name: 'Independent 4x4',
+      // Tow ball on a drop plate under the rear crossmember, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.4, z: 2.955 } },
+      winches: [RANGER_WINCH],
+      mass: 2100,
+      gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
+      // Engine and gearbox sit low between the arms, under the frame rails.
+      centerOfMass: { x: 0, y: -0.05, z: 0 },
+      mountHeight: 0,
+      springSpacing: 0.55,
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      ...RANGER_DRIVE,
+      stiffness: 22,
+      compression: 1.6,
+      relaxation: 2.2,
+      restLength: 0.5,
+      maxTravel: 0.28,
+      // Light sway bars and a raised roll center: it leans like the solid axle but no longer rolls
+      // over in fast turns. Stiffer bars flatten the body without adding rollover margin.
+      antiRoll: 15,
+      rollCenter: 0.25,
+    },
+  },
   van: {
     category: 'van',
     spec: {
@@ -700,53 +800,21 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       coastBrake: 6,
     },
   },
-  independent: {
-    category: 'offroad',
-    spec: {
-      ...SHARED_BODY,
-      fuel: SHARED_FUEL,
-      kind: 'independent',
-      name: 'Independent 4x4',
-      // Tow ball on a drop plate under the rear crossmember: at the standard height (`BALL_HEIGHT`) once a
-      // trailer's weight settles the long rear overhang.
-      hitch: { kind: 'ball', mount: { x: 0, y: -0.37, z: 3.535 } },
-      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: the bed's room for goods goes to it.
-      gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.3, z: 2.135 } },
-      cargo: undefined,
-      winches: [WINCH_4X4],
-      mass: 2700,
-      gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
-      // Engine and gearbox sit low between the arms, under the frame rails.
-      centerOfMass: { x: 0, y: 0.05, z: 0 },
-      mountHeight: 0,
-      springSpacing: 0.55,
-    },
-    tuning: {
-      ...SHARED_DRIVE,
-      ...PICKUP_DRIVE,
-      stiffness: 18,
-      compression: 1.6,
-      relaxation: 2.2,
-      restLength: 0.5,
-      maxTravel: 0.28,
-      // Light sway bars and a raised roll center: it leans like the solid axle but no longer rolls
-      // over in fast turns. Stiffer bars flatten the body without adding rollover margin.
-      antiRoll: 15,
-      rollCenter: 0.25,
-    },
-  },
   solidAxle: {
     category: 'offroad',
     spec: {
-      ...SHARED_BODY,
-      fuel: SHARED_FUEL,
+      ...F250_BODY,
+      fuel: F250_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
       // The shared engine, raised: its sump clears the solid front axle's differential.
-      engine: { ...SHARED_BODY.engine, center: { ...SHARED_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
+      engine: { ...F250_BODY.engine, center: { ...F250_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
       // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
       hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 3.565 } },
-      winches: [WINCH_4X4],
+      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: the bed's room for goods goes to it.
+      gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.3, z: 2.135 } },
+      cargo: undefined,
+      winches: [F250_WINCH],
       mass: 2400,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       axleMass: 200,
@@ -762,7 +830,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     // Softer and longer travel: solid axles are about articulation.
     tuning: {
       ...SHARED_DRIVE,
-      ...PICKUP_DRIVE,
+      ...F250_DRIVE,
       stiffness: 18,
       // Damping ratio ≈ 0.5 / 0.7: the heavy axles need more than the independent setup.
       compression: 2.1,

@@ -20,10 +20,10 @@ const TRAILER_BEHIND: Record<TrailerId, VehicleId> = {
   drawbar: 'rigidTruck',
   lowSemi: 'tractor',
   highSemi: 'heavyTractor',
-  carTrailer: 'solidAxle',
+  carTrailer: 'independent',
   lowboy: 'military',
   flatbed: 'truck',
-  caravan: 'independent',
+  caravan: 'solidAxle',
 }
 
 /** Offset from the map spawn point, on the ground plane. */

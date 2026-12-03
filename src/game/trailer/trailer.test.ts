@@ -47,17 +47,18 @@ describe('hitches', () => {
       rigidTruck: 'hook',
       military: 'hook',
     })
-    expect(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.gooseneck)).toEqual(['independent'])
+    expect(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.gooseneck)).toEqual(['solidAxle'])
   })
 
   it('takes a gooseneck in the bed, the rear hitch kept', () => {
-    const pickup = VEHICLES.independent.spec
+    const pickup = VEHICLES.solidAxle.spec
     expect(hitchFor(pickup, 'gooseneck')).toBe(pickup.gooseneck)
     expect(hitchFor(pickup, 'ball')).toBe(pickup.hitch)
-    expect(hitchFor(pickup, 'hook')).toBeUndefined()
+    expect(hitchFor(pickup, 'hook')).toBe(pickup.hitch)
+    expect(hitchFor(pickup, 'fifthLow')).toBeUndefined()
     // The bed's room for goods goes to the ball.
     expect(pickup.cargo).toBeUndefined()
-    expect(VEHICLES.solidAxle.spec.cargo).toBeDefined()
+    expect(VEHICLES.independent.spec.cargo).toBeDefined()
   })
 
   it('lowers an adjustable fifth wheel for a low kingpin', () => {
@@ -263,7 +264,7 @@ describe('towing', () => {
     ['sedan', 'carTrailer'],
     ['heavyTractor', 'lowboy'],
     ['heavyTractor', 'flatbed'],
-    ['independent', 'caravan'],
+    ['solidAxle', 'caravan'],
   ]
 
   it.each(pairs)('%s pulls the %s: straight, through a turn, braking, backing up', (vehicle, trailer) => {
@@ -421,7 +422,7 @@ describe('towing', () => {
     ['tractor', 'lowSemi'],
     ['heavyTractor', 'lowSemi'],
     ['heavyTractor', 'highSemi'],
-    ['independent', 'caravan'],
+    ['solidAxle', 'caravan'],
   ]
   it.each(built)('%s tows the %s it is built for level', (vehicle, trailer) => {
     const world = createFlatWorld()
@@ -482,7 +483,7 @@ describe('towing', () => {
 
 describe('pick-up and fifth-wheel caravan', () => {
   it('turns under the caravan up to a right angle, its body clear of the caravan', () => {
-    const pickup = VEHICLES.independent.spec
+    const pickup = VEHICLES.solidAxle.spec
     const caravan = TRAILERS.caravan.spec
     const ball = pickup.gooseneck!.mount
     const pin = caravan.coupler.mount
@@ -513,7 +514,7 @@ describe('pick-up and fifth-wheel caravan', () => {
   })
 
   it('rides its upper deck low over the bed rails, its legs clear of the pick-up', () => {
-    const pickup = VEHICLES.independent.spec
+    const pickup = VEHICLES.solidAxle.spec
     const caravan = TRAILERS.caravan.spec
     const ball = pickup.gooseneck!.mount
     const rails = pickup.body[0]!.center.y + pickup.body[0]!.halfExtents.y - ball.y

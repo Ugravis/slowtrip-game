@@ -526,7 +526,7 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
   // 2 m of rear overhang. Its upper deck rides low over the 8 ft bed, 0.25 m above the bed rails and below
   // the cab's roof, reaching 0.45 m ahead of the ball: its front corners swing round 9 cm short of the cab's
   // back, so the pick-up turns under it at any angle, its tail clear of the living box's front. Origin level
-  // with the coupler, which rides about 1.15 m up, on the bed floor.
+  // with the coupler, which rides about 1.07 m up, on the bed floor.
   caravan: {
     spec: trailer({
       name: 'Fifth-wheel caravan',
@@ -544,13 +544,13 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
         { halfExtents: { x: 1.25, y: 1.275, z: 2.625 }, center: { x: 0, y: 1.025, z: 2.075 } },
       ],
       // Landing legs at the living box's front corners, wider than the pick-up's tail.
-      stands: [-1, 1].map((x) => ({ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x, y: -1.1, z: -0.4 } })),
+      stands: [-1, 1].map((x) => ({ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x, y: -1.02, z: -0.4 } })),
       cargo: { center: { x: 0, y: 1.0, z: 2.1 }, halfExtents: { x: 1.15, y: 1.2, z: 2.5 }, maxMass: 800, maxVolume: 8 },
       axles: [axle(1.9), axle(2.75)],
       track: 2,
       wheelRadius: 0.37,
       wheelWidth: 0.215,
-      mountHeight: -0.53,
+      mountHeight: -0.45,
       springSpacing: 0.6,
     }),
     tuning: {
