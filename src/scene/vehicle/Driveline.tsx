@@ -136,7 +136,9 @@ export const Driveline = ({
   const layout = useMemo(() => {
     const l = buildDrivelineLayout(spec)
     const v = (p: Vec3 | null): Vector3 | null => (p ? new Vector3(p.x, p.y, p.z) : null)
-    return { ...l, transferIn: v(l.transferIn), gearboxOut: v(l.gearboxOut), propFrom: v(l.propFrom) }
+    // One input shaft at most: gearbox to transfer case, or engine to a transaxle.
+    const input: [Vec3, Vec3] | null = l.gearboxOut && l.transferIn ? [l.gearboxOut, l.transferIn] : l.clutchShaft
+    return { ...l, propFrom: v(l.propFrom), input: input ? ([v(input[0])!, v(input[1])!] as const) : null }
   }, [spec])
   const assets = useMemo(() => {
     const stripes = createStripeTexture()
@@ -289,9 +291,10 @@ export const Driveline = ({
         placeShaft(a, from < 0 ? layout.propFrom : diffAt[from]!, diffAt[a]!, PROP_RADIUS)
       }
     }
-    // Gearbox output: the transfer case reduction makes it turn faster than the propshafts in low range.
+    // Input shaft (gearbox to transfer case, or a mid engine's clutch shaft): the transfer case
+    // reduction makes it turn faster than the propshafts in low range.
     if (propCount > 0) angles[inputShaft] = (propSum / propCount) * dt.rangeRatio
-    if (layout.transferIn && layout.gearboxOut) placeShaft(inputShaft, layout.gearboxOut, layout.transferIn, PROP_RADIUS * 1.3)
+    if (layout.input) placeShaft(inputShaft, layout.input[0], layout.input[1], PROP_RADIUS * 1.3)
     else shafts.setMatrixAt(inputShaft, HIDDEN)
     shafts.instanceMatrix.needsUpdate = true
     diffs.instanceMatrix.needsUpdate = true

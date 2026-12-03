@@ -17,6 +17,9 @@ const SUMP_WIDTH = 0.7
 /** Gearbox output to transfer case: a short visible shaft, in meters. */
 const TRANSFER_SHAFT = 0.15
 
+/** Ladder frame rails: their distance from the center line, chassis space. */
+export const RAIL_X = 0.45
+
 /** Ladder frame rails when the spec gives none (the 4x4s'), chassis space. */
 export const DEFAULT_FRAME = { bottom: -0.12, top: 0 }
 
@@ -44,6 +47,11 @@ export interface DrivelineLayout {
   transferIn: Vec3 | null
   /** Gearbox output shaft end, when it feeds a transfer case. */
   gearboxOut: Vec3 | null
+  /**
+   * Clutch shaft from the engine's rear face to a gearbox it is not bolted to: a mid engine's transaxle
+   * sits behind the rear axle, the differential between them. Null when the gearbox is on the engine.
+   */
+  clutchShaft: [Vec3, Vec3] | null
   /** Where the propshafts start: the transfer case output, else the gearbox output; none on road cars. */
   propFrom: Vec3 | null
   /**
@@ -92,6 +100,7 @@ export const buildDrivelineLayout = (spec: VehicleSpec): DrivelineLayout => {
     const y = wheels[a * 2]!.mount.y - DIFF_DROP
     const transverse = spec.roadLayout === 'transverse'
     const gearboxSize: Size = transverse ? [0.3, 0.3, 0.35] : [0.3, 0.28, 0.4]
+    const transaxle = { x: 0, y, z: z + 0.3 }
     return {
       engine: { center: { ...e }, size: toSize(es) },
       sump: null,
@@ -99,12 +108,19 @@ export const buildDrivelineLayout = (spec: VehicleSpec): DrivelineLayout => {
       // Transverse: gearbox at the engine's left end, its differential on the axle line.
       // Mid: transaxle behind the differential.
       gearbox: {
-        center: transverse ? { x: e.x - es.x / 2 - gearboxSize[0] / 2, y: y + 0.05, z } : { x: 0, y, z: z + 0.3 },
+        center: transverse ? { x: e.x - es.x / 2 - gearboxSize[0] / 2, y: y + 0.05, z } : transaxle,
         size: gearboxSize,
       },
       transferCase: null,
       transferIn: null,
       gearboxOut: null,
+      // Transverse: the gearbox is bolted to the engine's end. Mid: over the differential to the transaxle.
+      clutchShaft: transverse
+        ? null
+        : [
+            { x: e.x, y: crank, z: e.z + es.z / 2 },
+            { x: 0, y, z: transaxle.z - gearboxSize[2] / 2 },
+          ],
       propFrom: null,
       propSource: spec.axles.map(() => -1),
     }
@@ -128,6 +144,7 @@ export const buildDrivelineLayout = (spec: VehicleSpec): DrivelineLayout => {
       transferCase: null,
       transferIn: null,
       gearboxOut: null,
+      clutchShaft: null,
       propFrom: gearboxOut,
       propSource: chainAxles(spec, gearboxOut.z, false),
     }
@@ -139,5 +156,5 @@ export const buildDrivelineLayout = (spec: VehicleSpec): DrivelineLayout => {
   const propFrom = { ...transferIn, y: crank - drop }
   // From just above the input to just below the output.
   const transferCase: Box = { center: { ...transferIn, y: crank - drop / 2 }, size: [0.32 * k, drop + 0.2 * k, depth] }
-  return { ...base, transferCase, transferIn, gearboxOut, propFrom, propSource: chainAxles(spec, propFrom.z, true) }
+  return { ...base, transferCase, transferIn, gearboxOut, clutchShaft: null, propFrom, propSource: chainAxles(spec, propFrom.z, true) }
 }

@@ -14,7 +14,7 @@ export {
   type VehicleTuning,
   type WheelSpec,
 } from './vehicleConfig'
-export { DIFF_DROP, buildDrivelineLayout, frameRails, type Box, type DrivelineLayout } from './drivelineLayout'
+export { DIFF_DROP, RAIL_X, buildDrivelineLayout, frameRails, type Box, type DrivelineLayout } from './drivelineLayout'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
 export { factorySpringScales } from './suspension'
 export {

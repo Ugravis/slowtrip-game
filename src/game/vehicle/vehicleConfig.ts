@@ -50,7 +50,7 @@ interface VehicleSpecBase {
   engine: EngineSpec
   /**
    * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
-   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`) have none.
+   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails.
    */
   frame?: { bottom: number; top: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
@@ -418,10 +418,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.55,
       lampY: -0.25,
       roadLayout: 'mid',
-      // Flat-six, wide and low, lengthwise between the cockpit and the rear axle; transaxle behind it.
+      // Flat-six, wide and low, lengthwise between the cockpit and the rear axle, between the floor rails;
+      // transaxle behind it.
       engine: {
         center: { x: 0, y: -0.3, z: 0.6 },
-        size: { x: 0.85, y: 0.5, z: 0.65 },
+        size: { x: 0.8, y: 0.5, z: 0.65 },
         // Behind the seat, under the engine cover, back to the diffuser.
         bay: { center: { x: 0, y: -0.2, z: 1.05 }, size: { x: 1.3, y: 0.85, z: 1.8 } },
       },
@@ -505,7 +506,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       roadLayout: 'transverse',
       // 1.5 L four across, just ahead of the front axle, the gearbox at its left end.
       engine: {
-        center: { x: 0.1, y: -0.13, z: -1.45 },
+        center: { x: 0.075, y: -0.13, z: -1.45 },
         size: { x: 0.65, y: 0.58, z: 0.5 },
         bay: { center: { x: 0, y: -0.16, z: -1.625 }, size: { x: 1.5, y: 0.68, z: 1.05 } },
       },
