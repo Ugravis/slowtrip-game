@@ -23,6 +23,7 @@ export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; 
   const rear = max.z
   const lampY = spec.lampY ?? LAMP_Y
   const tail = spec.tailLamps ?? { x: 0.75, y: lampY }
+  const pillars = spec.tailLampPillars
   const lenses = useMemo(
     () => ({
       head: new MeshBasicMaterial({ color: '#5a5a50' }),
@@ -45,11 +46,17 @@ export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; 
           <cylinderGeometry args={[0.11, 0.11, 0.06, 14]} />
         </mesh>
       ))}
-      {[-1, 1].map((side) => (
-        <mesh key={side} material={lenses.tail} position={[side * tail.x, tail.y, rear]}>
-          <boxGeometry args={[0.22, 0.12, 0.05]} />
-        </mesh>
-      ))}
+      {[-1, 1].map((side) =>
+        pillars ? (
+          <mesh key={side} material={lenses.tail} position={[side * pillars.x, pillars.y, rear]}>
+            <boxGeometry args={[0.1, pillars.height, 0.05]} />
+          </mesh>
+        ) : (
+          <mesh key={side} material={lenses.tail} position={[side * tail.x, tail.y, rear]}>
+            <boxGeometry args={[0.22, 0.12, 0.05]} />
+          </mesh>
+        ),
+      )}
       {spec.tailLamps && (
         // The bar carrying them across the frame end.
         <mesh material={lenses.bar} position={[0, tail.y, rear - 0.05]}>

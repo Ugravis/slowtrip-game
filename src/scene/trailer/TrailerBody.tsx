@@ -21,7 +21,8 @@ import { WinchView } from '@/scene/vehicle/WinchView'
 import { trailerViews } from './trailerViews'
 import { RampsView } from './RampsView'
 import { StrapsView } from './StrapsView'
-import { TrailerParts } from './TrailerParts'
+import { CARAVAN_LEAF, TrailerParts } from './TrailerParts'
+import { InteriorView } from '@/scene/vehicle/InteriorView'
 
 /** Drop above its resting height when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 0.3
@@ -207,6 +208,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
         <TrailerParts spec={spec} tuning={tuning} coupled={coupled} drawbarOffset={trailer.current?.drawbarOffset ?? 0} />
         <Headlights spec={spec} on={lights && coupled} tailOnly />
         <CargoBayView hold={trailerCargo[id]} />
+        {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} leafLook={CARAVAN_LEAF} />}
         <IndependentRig spec={spec} sim={sim} />
         {spec.carrier && <RampsView spec={spec.carrier} body={spec.body} trailer={trailer} />}
         {spec.carrier && <StrapsView straps={straps} />}

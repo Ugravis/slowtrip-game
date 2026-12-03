@@ -80,6 +80,7 @@ export const buildFilterGroups = (traits: Traits[]): FilterGroup[] => {
         { id: 'fifth', label: 'bp.equip.fifth', test: onVehicle(isFifth) },
         { id: 'gooseneck', label: 'trailer.hitch.gooseneck', test: onVehicle((t) => t.gooseneck) },
         { id: 'cargo', label: 'bp.equip.cargo', test: onVehicle((t) => t.cargo) },
+        { id: 'fitout', label: 'bp.equip.fitout', test: onVehicle((t) => t.fitout) },
         { id: 'rearSteer', label: 'bp.equip.rearSteer', test: onVehicle((t) => t.rearSteer) },
       ],
     },
@@ -87,7 +88,11 @@ export const buildFilterGroups = (traits: Traits[]): FilterGroup[] => {
       id: 'use',
       label: 'bp.filter.use',
       scope: 'trailer',
-      options: (['goods', 'vehicles', 'liquid'] as const).map((u) => ({ id: u, label: `bp.use.${u}`, test: onTrailer((t) => t.use === u) })),
+      options: [
+        ...(['goods', 'vehicles', 'liquid'] as const).map((u) => ({ id: u, label: `bp.use.${u}` as const, test: onTrailer((t) => t.use === u) })),
+        // Lived in: a room fitted out, whatever it carries.
+        { id: 'fitout', label: 'bp.equip.fitout', test: onTrailer((t) => t.fitout) },
+      ],
     },
     {
       id: 'coupler',

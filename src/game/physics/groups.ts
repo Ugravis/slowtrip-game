@@ -1,6 +1,9 @@
 /** Collision group of loose props (traffic cones): pushed by bodies, ignored by axles and wheel probes. */
 export const PROP_GROUP = 3
 
+/** Collision group of door leaves (see `InteriorSpec`): what the walker bumps into, nothing else. */
+export const DOOR_GROUP = 8
+
 /** Collision group of solid axle housings: the wheel probes sweep right past them. */
 export const AXLE_GROUP = 2
 
@@ -45,11 +48,19 @@ export const WHEEL_COLLIDER_GROUPS =
 export const STATIC_COLLIDER_GROUPS = ((((0xffff & ~WHEEL_COLLIDER_GROUPS) & 0xffff) << 16) | 0xffff) >>> 0
 
 /**
- * Wheel probe query groups: everything but props, axles, wheels and trailers (decks excepted). A wheel landing on a
+ * Wheel probe query groups: everything but props, axles, wheels, doors and trailers (decks excepted). A wheel landing on a
  * cone tip reads as an instant 1 m step and launches the vehicle; an axle housing
  * sits inside its own wheels; a tractor's drive wheels sit under the nose of its semitrailer.
  */
-export const WHEEL_QUERY_GROUPS = ((0xffff << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << AXLE_GROUP) & ~(1 << TRAILER_GROUP) & ~(1 << WHEEL_GROUP))) >>> 0
+export const WHEEL_QUERY_GROUPS =
+  ((0xffff << 16) | (0xffff & ~(1 << PROP_GROUP) & ~(1 << AXLE_GROUP) & ~(1 << TRAILER_GROUP) & ~(1 << WHEEL_GROUP) & ~(1 << DOOR_GROUP))) >>> 0
+
+/**
+ * Door leaves are in contact with whatever they touch, but solve no contact (`DOOR_SOLVER_GROUPS`):
+ * nothing but the walker's character controller, which only queries, is stopped by them.
+ */
+export const DOOR_COLLIDER_GROUPS = ((1 << DOOR_GROUP) << 16) | 0xffff
+export const DOOR_SOLVER_GROUPS = 0
 
 /** Collision group of the walker's capsule. */
 export const WALKER_GROUP = 4

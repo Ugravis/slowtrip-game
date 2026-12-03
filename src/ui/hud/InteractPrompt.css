@@ -41,3 +41,7 @@
   top: max(64px, env(safe-area-inset-top));
   bottom: auto;
 }
+/* Under the first prompt when both show (get in, and a door). */
+.interact-prompt--second {
+  top: calc(50% + 64px);
+}

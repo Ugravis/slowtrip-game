@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Edges } from '@react-three/drei'
 import { BoxGeometry, MeshStandardMaterial, type Mesh } from 'three'
 import type { CargoHold } from '@/game/cargo'
+import { TRAILERS, bedLoadable } from '@/game/trailer'
+import type { VehicleId } from '@/game/vehicle'
 import { useCargoStore } from '@/state/cargoStore'
+import { trailerOf, useTrailerStore } from '@/state/trailerStore'
 import { BOX_EDGE_WIDTH } from './materials'
 
 const LOAD_COLOR = '#c9a46a'
@@ -12,9 +15,15 @@ const INSET = 0.97
 /**
  * The load bay, its edges only, with the load filling it from the floor up like fuel in a tank (see
  * `CargoHold.share`). One mesh scaled when the hold changes: no geometry rebuilt, nothing per frame.
+ * A `vehicle`'s bay taken by a gooseneck trailer's ball shows no edges: nothing goes in.
  */
-export const CargoBayView = ({ hold }: { hold: CargoHold }) => {
+export const CargoBayView = ({ hold, vehicle }: { hold: CargoHold; vehicle?: VehicleId }) => {
   const bay = hold.bay
+  // Re-read on every coupling change (the store publishes them).
+  const locked = useTrailerStore(() => {
+    const towed = vehicle ? trailerOf(vehicle) : null
+    return towed !== null && !bedLoadable(TRAILERS[towed].spec.coupler.kind)
+  })
   const revision = useCargoStore((s) => s.revision)
   const load = useRef<Mesh>(null)
 
@@ -52,7 +61,7 @@ export const CargoBayView = ({ hold }: { hold: CargoHold }) => {
   return (
     <group>
       <group position={[c.x, c.y, c.z]}>
-        <Edges geometry={res.shell} color={LOAD_COLOR} lineWidth={BOX_EDGE_WIDTH} transparent opacity={0.8} />
+        {!locked && <Edges geometry={res.shell} color={LOAD_COLOR} lineWidth={BOX_EDGE_WIDTH} transparent opacity={0.8} />}
       </group>
       <mesh ref={load} geometry={res.load} material={res.loadMat} renderOrder={1} />
     </group>

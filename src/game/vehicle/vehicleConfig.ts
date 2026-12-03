@@ -4,6 +4,8 @@ import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
 import type { TowPointSpec, WinchSpec } from '@/game/winch'
 import type { CargoBaySpec } from '@/game/cargo'
+import { CAMPER_FITOUT, CAMPER_GARAGE } from '@/game/interior/camperFitout'
+import type { InteriorSpec } from '@/game/interior/interiorSpec'
 import type { HitchSpec } from '@/game/trailer/hitch'
 import type { CockpitSpec } from './cockpit'
 
@@ -59,7 +61,7 @@ interface VehicleSpecBase {
    * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails, low along
    * the sills and cut around each axle (see `buildFrameLayout`).
    */
-  frame?: { bottom: number; top: number }
+  frame?: { bottom: number; top: number; front?: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
   /**
@@ -67,6 +69,11 @@ interface VehicleSpecBase {
    * line and height, chassis space. Absent: in the body's rear face, at the headlights' height.
    */
   tailLamps?: { x: number; y: number }
+  /**
+   * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
+   * center line, center height and height, chassis space. In place of the usual ones.
+   */
+  tailLampPillars?: { x: number; y: number; height: number }
   /** Tank, filler and consumption figures. */
   fuel: FuelSpec
   /** Damage points taken before the engine breaks: `DEFAULT_CAPACITY` when absent, more for vehicles built to take hits (see `VehicleDamage`). */
@@ -78,6 +85,8 @@ interface VehicleSpecBase {
   winches?: WinchSpec[]
   /** Load bay, if the vehicle has room to haul goods: the race car has none. */
   cargo?: CargoBaySpec
+  /** A room the walker can step into through its doors (a camper fit-out), if any. */
+  interior?: InteriorSpec
   /**
    * Tow points, front, rear and on both sides: where another vehicle's winch cable hooks (never
    * this vehicle's own). Recovery points on off-roaders, on the ladder frame (its ends, under the
@@ -445,12 +454,11 @@ const VAN_BODY = {
   // Rails under the floor, a little above the wheel hubs.
   frame: { bottom: -0.32, top: -0.2 },
   body: [
-    // Lower body, bumper to bumper.
-    { halfExtents: { x: 1.0, y: 0.46, z: 2.965 }, center: { x: 0, y: -0.06, z: 0.145 } },
-    // Cab.
-    { halfExtents: { x: 0.98, y: 0.74, z: 0.72 }, center: { x: 0, y: 1.14, z: -1.03 } },
-    // High-roof load box, behind the cab.
-    { halfExtents: { x: 1.0, y: 0.74, z: 1.71 }, center: { x: 0, y: 1.14, z: 1.4 } },
+    // Short hood, from the bumper to the windscreen's foot.
+    { halfExtents: { x: 1.0, y: 0.46, z: 0.535 }, center: { x: 0, y: -0.06, z: -2.285 } },
+    // Cab and high-roof load box in one, sills to roof: no face between them (the camper's room runs
+    // through both).
+    { halfExtents: { x: 1.0, y: 1.2, z: 2.43 }, center: { x: 0, y: 0.68, z: 0.68 } },
   ],
   // Upright seat (12°) high in the cab, floor 0.75 m up on the van: thighs level, shins near upright,
   // heels at the firewall; a flatter wheel.
@@ -764,7 +772,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       gearbox: { ...VAN_BODY.gearbox, lowRange: true },
       // Electric winch in a winch bumper, above the front tow eye.
       winches: [{ label: 'front', mount: { x: 0, y: 0, z: -2.88 } }],
-      cargo: { ...VAN_BODY.cargo, maxMass: 1000 },
+      // Camper fit-out in the load box: the goods go in the garage under the bed.
+      interior: CAMPER_FITOUT,
+      // In the strips of body left beside the rear doors.
+      tailLampPillars: { x: 0.91, y: 0.5, height: 0.5 },
+      cargo: CAMPER_GARAGE,
       // Long-range 110 L tank in place of the 80 L one.
       fuel: {
         ...VAN_BODY.fuel,

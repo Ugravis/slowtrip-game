@@ -5,7 +5,7 @@ import { useInteractStore } from '@/state/interactStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
-import { zoneIcon } from '@/ui/hud/zoneIcon'
+import { footIcon, zoneIcon } from '@/ui/hud/zoneIcon'
 import './TouchControls.css'
 
 const SOURCE_ID = 'touch'
@@ -34,6 +34,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
   const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
   const nearby = usePlayerStore((s) => s.nearby !== null)
+  const footTarget = usePlayerStore((s) => s.target?.kind ?? null)
   const zonePrompt = useInteractStore((s) => s.prompt)
   const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
@@ -47,6 +48,12 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
 
   const publish = (): void => inputManager.setAxes(SOURCE_ID, { ...axes.current })
   useEffect(() => () => inputManager.clearSource(SOURCE_ID), [])
+  // The use button goes away with the target under a finger: let go of the key, or the next press is missed.
+  useEffect(() => {
+    if (footTarget || !axes.current.use || mode !== 'walk') return
+    axes.current.use = false
+    publish()
+  }, [footTarget, mode])
 
   const onJoyDown = (e: PointerEvent<HTMLDivElement>): void => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -187,6 +194,18 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
             </button>
           )}
         </div>
+      )}
+      {mode === 'walk' && footTarget && (
+        // Like the E key: a door opens or closes, or the walker takes the wheel, once per press.
+        <button
+          className="touch-btn touch-btn--use is-active"
+          onPointerDown={setUse(true)}
+          onPointerUp={setUse(false)}
+          onPointerCancel={setUse(false)}
+          onPointerLeave={setUse(false)}
+        >
+          {footIcon(footTarget)}
+        </button>
       )}
       {mode === 'walk' && (
         <div className="touch-buttons">

@@ -1,6 +1,7 @@
 import type { Vec3 } from '@/game/core/math'
 import type { BodyVolume, IndependentSpec, VehicleTuning } from '@/game/vehicle'
 import type { CouplerSpec } from './hitch'
+import { CARAVAN_FITOUT, CARAVAN_LOCKERS } from '@/game/interior/caravanFitout'
 
 export type TrailerId = 'compact' | 'utility' | 'drawbar' | 'lowSemi' | 'highSemi' | 'carTrailer' | 'lowboy' | 'flatbed' | 'caravan'
 
@@ -533,6 +534,8 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       look: 'caravan',
       // Low on the rear wall.
       tailLamps: { x: 1, y: -0.05 },
+      // Under the living box's floor, from its front: none under the upper deck, out over the pick-up.
+      frame: { bottom: -0.37, top: -0.25, front: -0.45 },
       coupler: { kind: 'gooseneck', mount: { x: 0, y: 0, z: -2.3 } },
       mass: 3000,
       // About 18 % of the weight on the ball, as these caravans are built for.
@@ -545,7 +548,9 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       ],
       // Landing legs at the living box's front corners, wider than the pick-up's tail.
       stands: [-1, 1].map((x) => ({ halfExtents: { x: 0.07, y: 0.05, z: 0.07 }, center: { x, y: -1.02, z: -0.4 } })),
-      cargo: { center: { x: 0, y: 1.0, z: 2.1 }, halfExtents: { x: 1.15, y: 1.2, z: 2.5 }, maxMass: 800, maxVolume: 8 },
+      // Fitted out to live in: the goods go in the lounge's lockers.
+      interior: CARAVAN_FITOUT,
+      cargo: CARAVAN_LOCKERS,
       axles: [axle(1.9), axle(2.75)],
       track: 2,
       wheelRadius: 0.37,
