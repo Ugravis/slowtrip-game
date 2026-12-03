@@ -12,3 +12,6 @@ export const ghost = (color = '#7f95a8'): MeshStandardMaterial =>
 
 export const SPRING_COLOR = '#d23c2c'
 export const ANCHOR_COLOR = '#f2f2f2'
+
+/** Width of the compartment edges (engine, load bay), in pixels: thicker than the body's own. */
+export const BOX_EDGE_WIDTH = 1.5

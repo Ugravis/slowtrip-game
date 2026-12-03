@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, type Mesh } from 'three'
+import { Edges } from '@react-three/drei'
+import { BoxGeometry, MeshStandardMaterial, type Mesh } from 'three'
 import type { CargoHold } from '@/game/cargo'
 import { useCargoStore } from '@/state/cargoStore'
+import { BOX_EDGE_WIDTH } from './materials'
 
 const LOAD_COLOR = '#c9a46a'
 /** The load sits this much inside the shell, so both faces never overlap. */
@@ -19,14 +21,10 @@ export const CargoBayView = ({ hold }: { hold: CargoHold }) => {
   const res = useMemo(() => {
     if (!bay) return null
     const h = bay.halfExtents
-    const box = new BoxGeometry(h.x * 2, h.y * 2, h.z * 2)
-    // Edges only: the empty bay hides nothing of the vehicle.
-    const shell = new EdgesGeometry(box)
-    box.dispose()
     return {
-      shell,
+      // Edges only: the empty bay hides nothing of the vehicle.
+      shell: new BoxGeometry(h.x * 2, h.y * 2, h.z * 2),
       load: new BoxGeometry(h.x * 2 * INSET, h.y * 2 * INSET, h.z * 2 * INSET),
-      shellMat: new LineBasicMaterial({ color: LOAD_COLOR, transparent: true, opacity: 0.8 }),
       // Denser than the shell: the load weighs on the simulation and must read at a glance.
       loadMat: new MeshStandardMaterial({ color: LOAD_COLOR, roughness: 0.8, transparent: true, opacity: 0.75, depthWrite: false }),
     }
@@ -53,7 +51,9 @@ export const CargoBayView = ({ hold }: { hold: CargoHold }) => {
   const c = bay.center
   return (
     <group>
-      <lineSegments geometry={res.shell} material={res.shellMat} position={[c.x, c.y, c.z]} />
+      <group position={[c.x, c.y, c.z]}>
+        <Edges geometry={res.shell} color={LOAD_COLOR} lineWidth={BOX_EDGE_WIDTH} transparent opacity={0.8} />
+      </group>
       <mesh ref={load} geometry={res.load} material={res.loadMat} renderOrder={1} />
     </group>
   )

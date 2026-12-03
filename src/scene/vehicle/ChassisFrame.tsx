@@ -1,12 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import type { Vector3 } from 'three'
-import { bodyBounds, type VehicleSpec } from '@/game/vehicle'
+import { bodyBounds, frameRails, type VehicleSpec } from '@/game/vehicle'
 import { ANCHOR_COLOR, ghost, metal } from './materials'
 
 /** Ladder frame rails, in chassis space. */
 export const RAIL_X = 0.45
-export const RAIL_Y = -0.06
-const RAIL_H = 0.12
 
 /**
  * See-through ladder frame (the chassis body is one rigid body: the frame is a
@@ -27,18 +25,19 @@ export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Ve
   const unibody = spec.roadLayout !== undefined
   const axleZ = spec.axles.map((a) => a.z)
   const crossZ = unibody ? axleZ : [min.z + 0.15, ...axleZ, max.z - 0.15]
-  const railBottom = RAIL_Y - RAIL_H / 2
+  const rails = frameRails(spec)
+  const railBottom = rails.bottom
 
   return (
     <group>
       {!unibody &&
         [-1, 1].map((side) => (
-          <mesh key={side} material={materials.frame} position={[side * RAIL_X, RAIL_Y, (min.z + max.z) / 2]} renderOrder={1}>
-            <boxGeometry args={[0.1, RAIL_H, length]} />
+          <mesh key={side} material={materials.frame} position={[side * RAIL_X, rails.y, (min.z + max.z) / 2]} renderOrder={1}>
+            <boxGeometry args={[0.1, rails.height, length]} />
           </mesh>
         ))}
       {crossZ.map((z) => (
-        <mesh key={z} material={materials.frame} position={[0, RAIL_Y, z]} renderOrder={1}>
+        <mesh key={z} material={materials.frame} position={[0, rails.y, z]} renderOrder={1}>
           <boxGeometry args={[RAIL_X * 2, 0.08, 0.08]} />
         </mesh>
       ))}
