@@ -306,7 +306,11 @@ const SHARED_DRIVE = {
   steerRate: 1.8,
 }
 
+/** What a vehicle is for, shown on the blueprint page: road car, off-roader, van or truck. */
+export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
+
 export interface VehicleDefinition {
+  category: VehicleCategory
   spec: VehicleSpec
   tuning: VehicleTuning
 }
@@ -378,6 +382,7 @@ const VAN_DRIVE = {
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   // Listed in spawn order, left to right (see `buildSpawnLayout`): lightest to heaviest.
   gt3: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'GT3 race car',
@@ -463,6 +468,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   sedan: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'Compact sedan',
@@ -545,6 +551,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   independent: {
+    category: 'offroad',
     spec: {
       ...SHARED_BODY,
       fuel: SHARED_FUEL,
@@ -574,6 +581,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   solidAxle: {
+    category: 'offroad',
     spec: {
       ...SHARED_BODY,
       fuel: SHARED_FUEL,
@@ -610,6 +618,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   van: {
+    category: 'van',
     spec: {
       ...VAN_BODY,
       // Independent front and rear (one suspension kind per vehicle).
@@ -648,6 +657,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   van4x4: {
+    category: 'van',
     spec: {
       ...VAN_BODY,
       // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
@@ -703,6 +713,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   truck: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
@@ -799,6 +810,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   tractor: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Road tractor 4x2',
@@ -893,6 +905,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   heavyTractor: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Heavy tractor 6x4',
@@ -980,6 +993,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   rigidTruck: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Rigid truck 6x4',
@@ -1071,6 +1085,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   military: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',

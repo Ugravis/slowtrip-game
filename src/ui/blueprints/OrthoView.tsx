@@ -1,0 +1,222 @@
+import { memo, type ReactNode } from 'react'
+import { BLUEPRINT_LAYERS, boxCorners, partSpan, type Blueprint, type BlueprintPart } from '@/game/blueprint'
+import type { Vec3 } from '@/game/core/math'
+
+export type ViewId = 'side' | 'front' | 'top'
+export type GridMode = 'off' | 'm' | 'sub'
+
+/** Screen axes of each view, from ground space: u right, v down. Side: front to the left; top: right side up. */
+const AXES: Record<ViewId, { u: ['x' | 'y' | 'z', 1 | -1]; v: ['x' | 'y' | 'z', 1 | -1]; depth: 'x' | 'y' | 'z' }> = {
+  side: { u: ['z', 1], v: ['y', -1], depth: 'x' },
+  front: { u: ['x', -1], v: ['y', -1], depth: 'z' },
+  top: { u: ['z', 1], v: ['x', -1], depth: 'y' },
+}
+
+/** Pixels per meter at full size: every vehicle is drawn at the same scale. */
+export const PX_PER_M = 80
+const MARGIN = 0.45
+/** Room for the dimension lines, in meters. */
+const DIM_ROOM = 0.45
+/** Room right of the side view for its height dimension, in meters. */
+const HEIGHT_ROOM = 0.7
+const MARKER = 0.07
+const MINOR = 0.25
+
+type Range = [number, number]
+
+const signed = (span: Range, sign: 1 | -1): Range => (sign > 0 ? span : [-span[1], -span[0]])
+
+const project = (view: ViewId, p: Vec3): [number, number] => {
+  const { u, v } = AXES[view]
+  return [p[u[0]] * u[1], p[v[0]] * v[1]]
+}
+
+/** Convex hull of points, counterclockwise (monotone chain). */
+const hull = (pts: [number, number][]): [number, number][] => {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const half = (list: [number, number][]) => {
+    const out: [number, number][] = []
+    for (const q of list) {
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, q) <= 0) out.pop()
+      out.push(q)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(p), ...half([...p].reverse())]
+}
+
+/** Coil spring between two points, drawn as a zigzag `radius` wide. */
+const springPath = (a: [number, number], b: [number, number], radius: number): string => {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const len = Math.hypot(dx, dy)
+  if (len < 1e-6) return ''
+  const nx = -dy / len
+  const ny = dx / len
+  const coils = Math.max(3, Math.round(len / 0.06))
+  let d = `M${a[0]} ${a[1]}`
+  for (let i = 1; i < coils; i++) {
+    const t = i / coils
+    const s = i % 2 ? radius : -radius
+    d += `L${a[0] + dx * t + nx * s} ${a[1] + dy * t + ny * s}`
+  }
+  return `${d}L${b[0]} ${b[1]}`
+}
+
+const Part = ({ view, part }: { view: ViewId; part: BlueprintPart }) => {
+  const { u, v, depth } = AXES[view]
+  const rect = (): ReactNode => {
+    const [u0, u1] = signed(partSpan(part, u[0]), u[1])
+    const [v0, v1] = signed(partSpan(part, v[0]), v[1])
+    return <rect x={u0} y={v0} width={u1 - u0} height={v1 - v0} rx={part.layer === 'wheel' ? 0.04 : 0} />
+  }
+  switch (part.shape) {
+    case 'box': {
+      if (!part.tiltX) return rect()
+      const pts = hull(boxCorners(part.center, part.size, part.tiltX).map((c) => project(view, c)))
+      return <polygon points={pts.map((q) => q.join(',')).join(' ')} />
+    }
+    case 'cylinder': {
+      if (part.axis !== depth) return rect()
+      const [cx, cy] = project(view, part.center)
+      if (part.layer !== 'wheel') return <circle cx={cx} cy={cy} r={part.radius} />
+      return (
+        <g>
+          <circle cx={cx} cy={cy} r={part.radius} />
+          <circle cx={cx} cy={cy} r={part.radius * 0.62} className="bp-rim" />
+          <circle cx={cx} cy={cy} r={0.03} className="bp-solid" />
+        </g>
+      )
+    }
+    case 'rod': {
+      const a = project(view, part.from)
+      const b = project(view, part.to)
+      if (part.layer === 'suspension') {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-3) return <circle cx={a[0]} cy={a[1]} r={part.radius} />
+        return <path d={springPath(a, b, part.radius)} className="bp-spring" />
+      }
+      return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeWidth={part.radius * 2} className="bp-rod" />
+    }
+    case 'point': {
+      const [x, y] = project(view, part.at)
+      // The center of mass: a yellow ball, as in the game.
+      if (part.layer === 'centerOfMass') return <circle className="bp-dot" cx={x} cy={y} r={MARKER * 1.3} />
+      return (
+        <g className="bp-point">
+          <circle cx={x} cy={y} r={MARKER} />
+          <path d={`M${x - MARKER * 1.6} ${y}H${x + MARKER * 1.6}M${x} ${y - MARKER * 1.6}V${y + MARKER * 1.6}`} />
+        </g>
+      )
+    }
+  }
+}
+
+const gridPath = (u: Range, v: Range, step: number, skipMajor: boolean): string => {
+  let d = ''
+  const lines = (from: number, to: number, draw: (k: number) => string): void => {
+    for (let k = Math.ceil(from / step - 1e-9); k * step <= to + 1e-9; k++) {
+      if (skipMajor && Math.abs(k * step - Math.round(k * step)) < 1e-9) continue
+      d += draw(k * step)
+    }
+  }
+  lines(u[0], u[1], (x) => `M${x} ${v[0]}V${v[1]}`)
+  lines(v[0], v[1], (y) => `M${u[0]} ${y}H${u[1]}`)
+  return d
+}
+
+/** A dimension line from `a` to `b` (screen meters), its value written in the middle. */
+const Dim = ({ a, b, value, vertical }: { a: [number, number]; b: [number, number]; value: number; vertical?: boolean }) => {
+  const tick = 0.08
+  const mx = (a[0] + b[0]) / 2
+  const my = (a[1] + b[1]) / 2
+  const ticks = vertical
+    ? `M${a[0] - tick} ${a[1]}H${a[0] + tick}M${b[0] - tick} ${b[1]}H${b[0] + tick}`
+    : `M${a[0]} ${a[1] - tick}V${a[1] + tick}M${b[0]} ${b[1] - tick}V${b[1] + tick}`
+  return (
+    <g className="bp-dim">
+      <path d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}${ticks}`} />
+      <text
+        x={vertical ? mx + 0.1 : mx}
+        y={vertical ? my : my - 0.06}
+        textAnchor={vertical ? 'start' : 'middle'}
+        dominantBaseline={vertical ? 'middle' : 'auto'}
+      >
+        {value.toFixed(2)} m
+      </text>
+    </g>
+  )
+}
+
+/**
+ * One orthographic view of a blueprint, in meters (viewBox), drawn at `PX_PER_M`. Each layer is a group
+ * classed `bp-l-<layer>`: the page's stylesheet colors and dims them.
+ */
+export const OrthoView = memo(function OrthoView({
+  view,
+  blueprint,
+  wheelBase,
+  axleSpan,
+  grid,
+  title,
+}: {
+  view: ViewId
+  blueprint: Blueprint
+  wheelBase: number
+  /** Front axle to the rear axle or bogie center, chassis Z: where the wheelbase dimension goes. */
+  axleSpan: Range
+  grid: GridMode
+  title: string
+}) {
+  const { u, v } = AXES[view]
+  const { min, max } = blueprint
+  const us = signed([min[u[0]], max[u[0]]], u[1])
+  const vs = signed([min[v[0]], max[v[0]]], v[1])
+  const box: [Range, Range] = [
+    // Side and top share their horizontal range (stacked, aligned): both leave room for the height.
+    [us[0] - MARGIN, us[1] + MARGIN + (view === 'front' ? 0 : HEIGHT_ROOM)],
+    [vs[0] - MARGIN - (view === 'top' ? DIM_ROOM : 0), vs[1] + MARGIN + (view === 'top' ? 0 : DIM_ROOM)],
+  ]
+  const width = box[0][1] - box[0][0]
+  const height = box[1][1] - box[1][0]
+  const byLayer = BLUEPRINT_LAYERS.map((layer) => ({ layer, parts: blueprint.parts.filter((p) => p.layer === layer) })).filter((l) => l.parts.length)
+  const below = vs[1] + DIM_ROOM * 0.7
+
+  return (
+    <figure className="bp-view">
+      <svg
+        viewBox={`${box[0][0]} ${box[1][0]} ${width} ${height}`}
+        style={{ width: width * PX_PER_M }}
+        role="img"
+        aria-label={title}
+      >
+        {grid !== 'off' && (
+          <g className="bp-grid">
+            {grid === 'sub' && <path className="bp-grid-minor" d={gridPath(box[0], box[1], MINOR, true)} />}
+            <path d={gridPath(box[0], box[1], 1, false)} />
+          </g>
+        )}
+        {/* Ground line (side, front) or center line (top, front). */}
+        {view !== 'top' && <path className="bp-ground" d={`M${box[0][0]} 0H${box[0][1]}`} />}
+        {view !== 'side' && <path className="bp-axis" d={view === 'top' ? `M${box[0][0]} 0H${box[0][1]}` : `M0 ${box[1][0]}V${box[1][1]}`} />}
+        {byLayer.map(({ layer, parts }) => (
+          <g key={layer} className={`bp-l bp-l-${layer}`}>
+            {parts.map((p, i) => (
+              <Part key={i} view={view} part={p} />
+            ))}
+          </g>
+        ))}
+        {view === 'side' && <Dim a={[us[0], below]} b={[us[1], below]} value={us[1] - us[0]} />}
+        {view === 'side' && <Dim a={[us[1] + 0.15, 0]} b={[us[1] + 0.15, vs[0]]} value={-vs[0]} vertical />}
+        {view === 'front' && <Dim a={[us[0], below]} b={[us[1], below]} value={us[1] - us[0]} />}
+        {view === 'top' && axleSpan[1] > axleSpan[0] && (
+          <Dim a={[axleSpan[0], vs[0] - DIM_ROOM * 0.6]} b={[axleSpan[1], vs[0] - DIM_ROOM * 0.6]} value={wheelBase} />
+        )}
+        <text className="bp-view-title" x={box[0][0] + 0.1} y={box[1][0] + 0.22}>
+          {title}
+        </text>
+      </svg>
+    </figure>
+  )
+})

@@ -9,6 +9,8 @@ export {
   type BodyVolume,
   type IndependentSpec,
   type SolidAxleSpec,
+  type VehicleCategory,
+  type VehicleDefinition,
   type VehicleId,
   type VehicleSpec,
   type VehicleTuning,
