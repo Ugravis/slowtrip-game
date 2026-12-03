@@ -34,6 +34,19 @@ describe('vehicle blueprint', () => {
     expect(shafts('sedan')).toHaveLength(0)
   })
 
+  it.each(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.roadLayout))('%s: floor rails low, cut around the wheels', (id) => {
+    const { spec } = VEHICLES[id]
+    const bp = buildBlueprint(VEHICLES[id])
+    const frame = bp.parts.filter((p) => p.layer === 'frame')
+    const hubs = bp.parts.filter((p) => p.layer === 'wheel').map((w) => partSpan(w, 'y'))
+    for (const f of frame) {
+      const [from, to] = partSpan(f, 'z')
+      for (const a of spec.axles) expect(to < a.z - spec.wheelRadius || from > a.z + spec.wheelRadius).toBe(true)
+      // Below the hubs: along the sills, not halfway up the body.
+      expect(partSpan(f, 'y')[1]).toBeLessThan((hubs[0]![0] + hubs[0]![1]) / 2)
+    }
+  })
+
   it.each(TRAILER_IDS)('%s: no driveline, a coupler, ramps on carriers', (id) => {
     const def = TRAILERS[id]
     const layers = buildBlueprint(def).parts.map((p) => p.layer)

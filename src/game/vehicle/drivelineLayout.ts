@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
-import { buildWheelSpecs, type VehicleSpec } from './vehicleConfig'
+import { bodyBounds, buildWheelSpecs, type VehicleSpec } from './vehicleConfig'
 
 /** Independent suspension: the differential hangs from the frame, a little above the static hubs. */
 export const DIFF_DROP = 0.42
@@ -62,6 +62,54 @@ export interface DrivelineLayout {
 }
 
 const toSize = (v: Vec3): Size => [v.x, v.y, v.z]
+
+/** Rail cross-section width, and crossmember width and height, in meters. */
+const RAIL_WIDTH = 0.1
+const CROSSMEMBER = 0.08
+/** A road car's floor rails stop this far short of each wheel's arch. */
+const ARCH_CLEARANCE = 0.08
+
+/** Frame rails and crossmembers, chassis space. Rendering only. */
+export interface FrameLayout {
+  /** Rail segments, both sides. */
+  rails: Box[]
+  crossmembers: Box[]
+}
+
+/**
+ * Ladder frames: two rails bumper to bumper, a crossmember at each end and over each axle. Road cars
+ * (`roadLayout`): floor rails low along the sills, cut around each axle for the wheels and the arms
+ * (independent suspension: nothing runs across there), a crossmember closing each segment.
+ */
+export const buildFrameLayout = (spec: VehicleSpec): FrameLayout => {
+  const { min, max } = bodyBounds(spec)
+  const { y, height } = frameRails(spec)
+  const ends: [number, number] = [min.z + 0.1, max.z - 0.1]
+  const cross = (z: number): Box => ({ center: { x: 0, y, z }, size: [RAIL_X * 2, CROSSMEMBER, CROSSMEMBER] })
+  const segments: [number, number][] = []
+  if (spec.roadLayout) {
+    const gap = spec.wheelRadius + ARCH_CLEARANCE
+    let from = ends[0]
+    for (const a of [...spec.axles].sort((p, q) => p.z - q.z)) {
+      if (a.z - gap > from) segments.push([from, a.z - gap])
+      from = Math.max(from, a.z + gap)
+    }
+    if (ends[1] > from) segments.push([from, ends[1]])
+  } else segments.push(ends)
+  const rails = segments.flatMap(([a, b]) =>
+    [-1, 1].map((side): Box => ({ center: { x: side * RAIL_X, y, z: (a + b) / 2 }, size: [RAIL_WIDTH, height, b - a] })),
+  )
+  const crossZ = spec.roadLayout
+    ? segments.flatMap(([a, b]) => [a + CROSSMEMBER / 2, b - CROSSMEMBER / 2])
+    : [min.z + 0.15, ...spec.axles.map((a) => a.z), max.z - 0.15]
+  return { rails, crossmembers: crossZ.map(cross) }
+}
+
+/**
+ * Height the independent suspension arms pivot at, chassis space: the frame rails, or on a road car
+ * (its floor rails run low) the subframe across each axle, where the 4x4s' rails sit.
+ */
+export const armPivotY = (spec: VehicleSpec): number => (spec.roadLayout ? (DEFAULT_FRAME.bottom + DEFAULT_FRAME.top) / 2 : frameRails(spec).y)
 
 /** Ladder frame rails, chassis space (see `VehicleSpecBase.frame`). */
 export const frameRails = (spec: VehicleSpec): { bottom: number; top: number; y: number; height: number } => {

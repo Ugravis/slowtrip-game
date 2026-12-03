@@ -2,11 +2,9 @@ import type { Vec3 } from '@/game/core/math'
 import { rampPose, slideDepth, stepRampBox, type CouplerKind, type HitchKind, type TrailerDefinition, type TrailerLook, type TrailerSpec } from '@/game/trailer'
 import {
   DIFF_DROP,
-  RAIL_X,
-  bodyBounds,
   buildDrivelineLayout,
+  buildFrameLayout,
   buildWheelSpecs,
-  frameRails,
   totalMass,
   type Box,
   type VehicleCategory,
@@ -75,8 +73,6 @@ const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
 const SPRING_RADIUS = 0.085
 const DIFF_SIZE = 0.22
-const RAIL_WIDTH = 0.1
-const CROSSMEMBER = 0.08
 
 type Definition = VehicleDefinition | TrailerDefinition
 
@@ -159,13 +155,8 @@ const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart)
   for (const b of spec.body) add(halfBox('body', b.center, b.halfExtents))
   if (spec.cargo) add(halfBox('cargo', spec.cargo.center, spec.cargo.halfExtents))
 
-  // Frame rails and crossmembers (a road car's: its unibody floor rails), as `ChassisFrame` draws them.
-  const { min, max } = bodyBounds(spec)
-  const rails = frameRails(spec)
-  for (const side of [-1, 1])
-    add({ layer: 'frame', shape: 'box', center: { x: side * RAIL_X, y: rails.y, z: (min.z + max.z) / 2 }, size: { x: RAIL_WIDTH, y: rails.height, z: max.z - min.z - 0.2 } })
-  for (const z of [min.z + 0.15, ...spec.axles.map((a) => a.z), max.z - 0.15])
-    add({ layer: 'frame', shape: 'box', center: { x: 0, y: rails.y, z }, size: { x: RAIL_X * 2, y: CROSSMEMBER, z: CROSSMEMBER } })
+  const frame = buildFrameLayout(spec)
+  for (const b of [...frame.rails, ...frame.crossmembers]) add(boxPart('frame', b))
 
   for (const t of spec.fuel.tanks) {
     if (t.shape === 'box') add({ layer: 'fuel', shape: 'box', center: { ...t.center }, size: { ...t.size } })

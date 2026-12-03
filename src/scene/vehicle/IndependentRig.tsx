@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { InstancedMesh, Object3D, Vector3 } from 'three'
-import { buildWheelSpecs, frameRails, totalMass, type IndependentSpec, type VehicleSim, type WheelSpec } from '@/game/vehicle'
+import { armPivotY, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleSim, type WheelSpec } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
@@ -37,7 +37,7 @@ interface Props {
 export const IndependentRig = ({ spec, sim }: Props) => {
   const wheels = useMemo(() => buildWheelSpecs(spec), [spec])
   const tops = useMemo(() => wheels.map((w) => springTop(spec, w)), [spec, wheels])
-  const railY = useMemo(() => frameRails(spec).y, [spec])
+  const railY = useMemo(() => armPivotY(spec), [spec])
   const assets = useMemo(
     () => ({
       link: createLinkGeometry(),
