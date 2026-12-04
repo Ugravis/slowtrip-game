@@ -23,6 +23,7 @@ import { Terrain } from './Terrain'
 import { TestLab } from './testLab/TestLab'
 import { useTerrain } from './useTerrain'
 import { Water } from './Water'
+import { InteractionMarkers } from './InteractionMarkers'
 
 interface ActorsProps {
   spawn: Vec3
@@ -35,6 +36,7 @@ interface ActorsProps {
 /** Everything that lives on any map: vehicles, walker, input and cameras. */
 const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
+  const showInteractions = useDebugStore((s) => s.showInteractionPoints)
   const chassisRefs = useMemo(
     () => Object.fromEntries(VEHICLE_IDS.map((id) => [id, createRef<Group>()])) as Record<VehicleId, RefObject<Group | null>>,
     [],
@@ -57,7 +59,8 @@ const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
       <CockpitCamera chassisRefs={chassisRefs} />
       <Walker chassisRefs={chassisRefs} groundAt={groundAt} />
-      <FlyCamera spawn={spawn} />
+      <FlyCamera />
+      {showInteractions && <InteractionMarkers chassisRefs={chassisRefs} />}
       {cameraMode === 'map' && <MapCamera size={size} />}
     </>
   )

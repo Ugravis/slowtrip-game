@@ -148,3 +148,20 @@
   border-color: #2a6fdb;
   font-weight: 600;
 }
+/* Aim mode tip: small, over a lighter shade. */
+.welcome--tip {
+  background: rgb(0 0 0 / 0.2);
+}
+.welcome__card--tip {
+  width: min(380px, 100%);
+  padding: 14px 18px;
+}
+.welcome__card--tip h2 {
+  margin-top: 0;
+}
+.welcome__card--tip p {
+  margin: 6px 0;
+}
+.welcome__card--tip .welcome__footer {
+  margin-top: 12px;
+}

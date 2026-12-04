@@ -1,19 +1,27 @@
 const KEY = 'slow-trip:hide-welcome'
+const TIP_KEY = 'slow-trip:hide-aim-tip'
 
-/** The player asked not to see the welcome popup again. */
-export const loadHideWelcome = (): boolean => {
+const load = (key: string): boolean => {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
   }
 }
 
-export const saveHideWelcome = (hide: boolean): void => {
+const save = (key: string, hide: boolean): void => {
   try {
-    if (hide) localStorage.setItem(KEY, '1')
-    else localStorage.removeItem(KEY)
+    if (hide) localStorage.setItem(key, '1')
+    else localStorage.removeItem(key)
   } catch {
     // Not persisted: the popup shows again on the next load.
   }
 }
+
+/** The player asked not to see the welcome popup again. */
+export const loadHideWelcome = (): boolean => load(KEY)
+export const saveHideWelcome = (hide: boolean): void => save(KEY, hide)
+
+/** The player asked not to see the aim mode tip (after the welcome popup) again. */
+export const loadHideAimTip = (): boolean => load(TIP_KEY)
+export const saveHideAimTip = (hide: boolean): void => save(TIP_KEY, hide)

@@ -13,10 +13,13 @@ export const coreEn = {
   'vehicle.military': 'Military 10x10',
 
   'controls.driving':
-    'Hold click to look · ZQSD drive · A get out · Hold C start / C stop engine · Hold E refuel / E repair / E load cargo · T winch (Shift+T switch, Y / H wind in / out) · V view · F fly · P handbrake · L lights · R upright · Tab / Shift+Tab switch vehicle',
-  'controls.onFoot': 'Click to look · ZQSD walk · Shift sprint · Space jump · A get in · F fly · Esc release',
-  'controls.fly': 'Click to look · ZQSD move · Space up · C / A down · Shift boost · F back · Esc release',
-  'controls.map': 'Drag rotate · Right-drag pan · Wheel zoom',
+    '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
+  'controls.onFoot':
+    '[Click] to look · [X] quick menu · [ZQSD] walk · [Shift] sprint · [Space] jump · [E] get in / doors · [Tab] next vehicle · [F] fly · [Esc] free the mouse',
+  'controls.fly':
+    '[Click] to look · [X] quick menu · [ZQSD] move · [Space] up · [C] down · [Shift] boost · [E] get in / doors · [Tab] next vehicle · [F] land · [Esc] free the mouse',
+  'controls.map':
+    '[Drag] rotate · [Right-drag] pan · [Wheel] zoom',
 
   'hud.totalWeight': 'Total weight',
   'hud.allWheelDrive': 'All-wheel drive',
@@ -49,10 +52,10 @@ export const coreEn = {
   'welcome.key.handbrake': 'Handbrake',
   'welcome.key.lights': 'Headlights',
   'welcome.key.upright': 'Put back on its wheels',
-  'welcome.key.view': 'Cockpit / third person',
+  'welcome.key.view': 'Third person / cockpit / rear view',
   'welcome.key.fly': 'Free flight',
   'welcome.cap.shift': 'Shift',
-  'welcome.cap.click': 'Hold click',
+  'welcome.cap.click': 'Mouse',
   'welcome.touch': 'On touch screens: left joystick to move, buttons on the right for every action.',
   'welcome.language': 'Language',
   'welcome.start': 'Play',
@@ -73,10 +76,13 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.van4x4': 'Fourgon 4x4',
 
   'controls.driving':
-    'Clic maintenu pour regarder · ZQSD conduire · A sortir · C maintenu démarrer / C couper le moteur · E maintenu faire le plein / E réparer / E charger · T treuil (Maj+T changer, Y / H enrouler / dérouler) · V vue · F vol · P frein à main · L phares · R redresser · Tab / Maj+Tab changer de véhicule',
-  'controls.onFoot': 'Clic pour regarder · ZQSD marcher · Maj sprint · Espace sauter · A monter · F vol · Échap libérer',
-  'controls.fly': 'Clic pour regarder · ZQSD se déplacer · Espace monter · C / A descendre · Maj accélérer · F retour · Échap libérer',
-  'controls.map': 'Glisser pour tourner · Clic droit glissé pour déplacer · Molette zoom',
+    '[Clic] pour regarder · [Molette] zoom · [X] menu rapide · [ZQSD] conduire · [C] sortir · [I] maintenu démarrer / [I] couper le moteur · [E] maintenu faire le plein / [E] réparer / [E] charger · [T] treuil ([Maj+T] changer, [Y] / [H] enrouler / dérouler) · [V] vue (poursuite, cockpit, arrière) · [F] vol · [P] frein à main · [L] phares · [R] redresser · [Tab] / [Maj+Tab] changer de véhicule · [Échap] libérer la souris',
+  'controls.onFoot':
+    '[Clic] pour regarder · [X] menu rapide · [ZQSD] marcher · [Maj] sprint · [Espace] sauter · [E] monter / portes · [Tab] véhicule suivant · [F] vol · [Échap] libérer la souris',
+  'controls.fly':
+    '[Clic] pour regarder · [X] menu rapide · [ZQSD] se déplacer · [Espace] monter · [C] descendre · [Maj] accélérer · [E] monter / portes · [Tab] véhicule suivant · [F] atterrir · [Échap] libérer la souris',
+  'controls.map':
+    '[Glisser] pour tourner · [Clic droit glissé] pour déplacer · [Molette] zoom',
 
   'hud.totalWeight': 'Poids total',
   'hud.allWheelDrive': 'Transmission intégrale',
@@ -110,10 +116,10 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.key.handbrake': 'Frein à main',
   'welcome.key.lights': 'Phares',
   'welcome.key.upright': 'Remettre sur ses roues',
-  'welcome.key.view': 'Cockpit / 3ème personne',
+  'welcome.key.view': '3ème personne / cockpit / vue arrière',
   'welcome.key.fly': 'Vol libre',
   'welcome.cap.shift': 'Maj',
-  'welcome.cap.click': 'Clic maintenu',
+  'welcome.cap.click': 'Souris',
   'welcome.touch': 'Sur écran tactile : joystick à gauche pour se déplacer, boutons à droite pour chaque action.',
   'welcome.language': 'Langue',
   'welcome.start': 'Jouer',

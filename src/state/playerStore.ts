@@ -1,13 +1,14 @@
 import { create } from 'zustand'
-import { inputManager, type PointerMode } from '@/game/input'
+import { nextView, type VehicleView } from '@/game/camera/vehicleView'
+import { inputManager } from '@/game/input'
 import type { VehicleId } from '@/game/vehicle'
-import { useDebugStore, type CameraMode } from './debugStore'
+import { useDebugStore } from './debugStore'
 import type { InteriorHost } from './interiorStore'
 
-/** driving: in the active vehicle. onFoot: walking in first person (E toggles). */
+export type { VehicleView }
+
+/** driving: in the active vehicle. onFoot: walking in first person (E toggles), or flying (the fly camera is the walker). */
 export type PlayerMode = 'driving' | 'onFoot'
-/** Driving view (V): chase camera behind the vehicle, or the driver's seat. */
-export type VehicleView = 'chase' | 'cockpit'
 
 /**
  * What the action key (E) does on foot: open or close a vehicle's doorway, turn a fixture on or off
@@ -38,7 +39,9 @@ interface PlayerState {
   /** What E does on foot, null when nothing in reach. */
   target: FootTarget | null
   setMode: (mode: PlayerMode) => void
-  toggleView: () => void
+  setView: (view: VehicleView) => void
+  /** Next driving view; `rear`: the rear view is offered (see `rearViewOffered` in `vehicleViews`). */
+  toggleView: (rear: boolean) => void
   setNearby: (id: VehicleId | null) => void
   setAboard: (id: InteriorHost | null) => void
   /** Written only when it changes. */
@@ -52,7 +55,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   aboard: null,
   target: null,
   setMode: (mode) => set({ mode, nearby: null, aboard: null, target: null }),
-  toggleView: () => set((s) => ({ vehicleView: s.vehicleView === 'chase' ? 'cockpit' : 'chase' })),
+  setView: (vehicleView) => set({ vehicleView }),
+  toggleView: (rear) => set((s) => ({ vehicleView: nextView(s.vehicleView, rear) })),
   setNearby: (nearby) => set({ nearby }),
   setAboard: (aboard) => set({ aboard, nearby: null }),
   setTarget: (target) => {
@@ -60,12 +64,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   },
 }))
 
-/** Mouse behavior per view: the cursor stays free while driving so the HUD panels stay clickable. */
-export const pointerModeOf = (cameraMode: CameraMode, mode: PlayerMode): PointerMode =>
-  cameraMode === 'map' ? 'none' : cameraMode === 'fly' || mode === 'onFoot' ? 'lock' : 'drag'
-
-export const currentPointerMode = (): PointerMode =>
-  pointerModeOf(useDebugStore.getState().cameraMode, usePlayerStore.getState().mode)
+/** Where the next flight starts: the walker's eyes, written when the fly view is taken (see `Walker`). */
+export const flyStart = { position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0 }
 
 /** Whether the player is in the driver's seat with its camera on: vehicle keys apply. */
 export const isDriving = (): boolean =>
@@ -75,9 +75,7 @@ const offAction = inputManager.onAction((action) => {
   if (action === 'toggleFly') {
     const { cameraMode, setCameraMode } = useDebugStore.getState()
     setCameraMode(cameraMode === 'fly' ? 'player' : 'fly')
-  } else if (action === 'toggleView' && isDriving()) {
-    usePlayerStore.getState().toggleView()
   }
 })
-// A hot update registers a fresh listener: drop this one, or F and V would toggle twice.
+// A hot update registers a fresh listener: drop this one, or F would toggle twice.
 import.meta.hot?.dispose(offAction)

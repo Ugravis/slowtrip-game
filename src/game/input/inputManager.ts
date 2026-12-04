@@ -6,11 +6,11 @@ export interface InputAxes {
   strafe: number
   vertical: number
   boost: boolean
-  /** Action key held (E): uses the interactive zone in reach, as long as it is down. */
+  /** Action key held (E): uses the interactive zone in reach, as long as it is down; on foot, gets in the vehicle in reach. */
   use: boolean
   /** Winch drum: +1 winds in (Y), -1 pays out (H). */
   winch: number
-  /** Ignition key held (C): held, cranks the engine; pressed while it runs, stops it. */
+  /** Ignition key held (I): held, cranks the engine; pressed while it runs, stops it. */
   ignition: boolean
 }
 
@@ -18,6 +18,10 @@ export interface InputFrame extends InputAxes {
   /** Accumulated look delta in radians since the last frame. */
   lookYaw: number
   lookPitch: number
+  /** Accumulated camera zoom since the last frame, as a log distance factor: > 0 pulls the camera away. */
+  zoom: number
+  /** The player holds the look (a button or a finger down on the view): the camera must not recenter. */
+  lookHeld: boolean
 }
 
 export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false }
@@ -30,8 +34,10 @@ export type InputAction =
   | 'switchVehicle'
   /** Previous vehicle (Shift+Tab). */
   | 'previousVehicle'
-  /** Get in the nearest vehicle, or out of the driven one. */
+  /** Get in the nearest vehicle, or out of the driven one (touch, quick menu). */
   | 'interact'
+  /** Out of the driven vehicle (C); on foot, E gets in. */
+  | 'getOut'
   /** Fly camera on / off. */
   | 'toggleFly'
   /** Vehicle view: chase camera / driver's seat. */
@@ -40,6 +46,9 @@ export type InputAction =
   | 'toggleWinch'
   /** Next winch, or next selection of hooked winches; opens the menu when closed (Shift+T). */
   | 'cycleWinch'
+  /** Quick actions menu: shown while X is held, the hovered option runs on release. */
+  | 'quickMenuOpen'
+  | 'quickMenuClose'
 type ActionListener = (action: InputAction) => void
 
 /**
@@ -50,7 +59,21 @@ export class InputManager {
   private readonly sources = new Map<string, InputAxes>()
   private lookYaw = 0
   private lookPitch = 0
+  private zoom = 0
+  private readonly lookHolds = new Set<string>()
   private readonly actionListeners = new Set<ActionListener>()
+  /** While set, a captured mouse moves this (the quick menu's cursor, in pixels) instead of the camera. */
+  pointerSink: ((dx: number, dy: number) => void) | null = null
+  /** Captures the mouse for the scene; call it from a user gesture (set by the mouse binding). */
+  lockPointer: (() => void) | null = null
+  /** A dialog is up (welcome): the first key press must not take the mouse. */
+  lockBlocked = false
+  /** The browser still refuses the lock (just after Esc) but the scene acts as if it had the mouse. */
+  softLocked = false
+  /** The mouse is held only for a drag-to-look with the cursor free: not aim mode (no center dot). */
+  dragLooking = false
+  /** Where the cursor was when a drag-to-look started (client pixels), while it lasts: drawn by the HUD. */
+  dragCursor: { x: number; y: number } | null = null
 
   setAxes(sourceId: string, axes: InputAxes): void {
     this.sources.set(sourceId, axes)
@@ -63,6 +86,16 @@ export class InputManager {
   addLook(yaw: number, pitch: number): void {
     this.lookYaw += yaw
     this.lookPitch += pitch
+  }
+
+  /** Source `id` holds the look (a button or a finger down on the view) or lets it go. */
+  holdLook(id: string, held: boolean): void {
+    if (held) this.lookHolds.add(id)
+    else this.lookHolds.delete(id)
+  }
+
+  addZoom(amount: number): void {
+    this.zoom += amount
   }
 
   triggerAction(action: InputAction): void {
@@ -106,9 +139,10 @@ export class InputManager {
 
   /** Merged axes plus the accumulated look delta, which is consumed. Call once per rendered frame. */
   consumeFrame(): InputFrame {
-    const frame: InputFrame = { ...this.readAxes(), lookYaw: this.lookYaw, lookPitch: this.lookPitch }
+    const frame: InputFrame = { ...this.readAxes(), lookYaw: this.lookYaw, lookPitch: this.lookPitch, zoom: this.zoom, lookHeld: this.lookHolds.size > 0 }
     this.lookYaw = 0
     this.lookPitch = 0
+    this.zoom = 0
     return frame
   }
 }

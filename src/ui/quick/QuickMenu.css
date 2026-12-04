@@ -1,0 +1,335 @@
+/*
+ * Quick actions (X held): centered over the scene, above the HUD.
+ * Tuning: --quick-menu-alpha is the panel's opacity (0 clear to 1 solid), --quick-menu-blur the blur of
+ * the scene behind it. The blur costs GPU while the menu shows: keep it small.
+ */
+.quick-menu {
+  --quick-menu-alpha: 0.45;
+  --quick-menu-blur: 2.5px;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  pointer-events: none;
+}
+.quick-menu.is-touch {
+  pointer-events: auto;
+  background: rgb(0 0 0 / 0.25);
+}
+.quick-menu__panel {
+  /* As wide as its options (see the grids), within the screen. */
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  font: 12px/1.3 system-ui, sans-serif;
+  user-select: none;
+  pointer-events: auto;
+  /* Leans toward the cursor (transform set from script), and pops in: scale only, an opacity here would hold the blur back until it ends. */
+  transition: transform 140ms ease-out;
+  will-change: transform;
+  animation: quick-menu-in 140ms ease-out;
+}
+/* Scrolls inside the glass when the screen is short. */
+.quick-menu__body {
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 10px 12px 8px;
+}
+/* The panel's glass: tint and blur cut to a slight pincushion, its border on the same outline (see Pincushion.tsx); the text stays sharp above it. */
+.quick-menu__frame,
+.quick-menu__outline {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  animation: quick-menu-fade 140ms ease-out;
+}
+.quick-menu__frame {
+  background: rgb(20 22 20 / var(--quick-menu-alpha));
+  -webkit-backdrop-filter: blur(var(--quick-menu-blur));
+  backdrop-filter: blur(var(--quick-menu-blur));
+}
+.quick-menu__outline {
+  overflow: visible;
+  pointer-events: none;
+}
+.quick-menu__outline path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.2);
+  stroke-width: 1;
+}
+.quick-menu__body {
+  animation: quick-menu-fade 140ms ease-out;
+}
+@keyframes quick-menu-in {
+  from {
+    scale: 0.94;
+  }
+}
+@keyframes quick-menu-fade {
+  from {
+    opacity: 0;
+  }
+}
+.quick-menu__title {
+  margin-bottom: 2px;
+  color: rgb(255 255 255 / 0.45);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.quick-menu__section {
+  margin: 8px 0 4px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.quick-menu__grid {
+  display: grid;
+  /* --cols set per grid: as many columns as options, up to a row's worth. */
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 172px));
+  gap: 6px;
+}
+.quick-menu__grid--small {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 130px));
+  gap: 4px;
+}
+.quick-menu__tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 24px 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.06);
+  transition: background 80ms, border-color 80ms, scale 80ms;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.quick-menu__grid--small .quick-menu__tile {
+  min-height: 34px;
+  padding: 4px 22px 4px 8px;
+  gap: 6px;
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.8);
+}
+.quick-menu__tile.is-on,
+.quick-menu__chip.is-on {
+  border-color: #2a6fdb;
+  background: rgb(42 111 219 / 0.45);
+}
+.quick-menu__tile.is-hovered,
+.quick-menu__chip.is-hovered {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.2);
+  scale: 1.03;
+}
+/* Engine button: fills from the left while the starter cranks (--crank, set from script). */
+.quick-menu__tile[data-quick='engine'] {
+  background-image: linear-gradient(to right, rgb(42 111 219 / 0.55) var(--crank, 0%), transparent var(--crank, 0%));
+}
+.quick-menu__tile.is-on.is-hovered,
+.quick-menu__chip.is-on.is-hovered {
+  background: rgb(42 111 219 / 0.65);
+}
+.quick-menu__tile.is-disabled,
+.quick-menu__chip.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.quick-menu__icon {
+  flex: none;
+}
+.quick-menu__grid--small .quick-menu__icon {
+  width: 14px;
+  height: 14px;
+}
+.quick-menu__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.quick-menu__key {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.15);
+  font: 9px/1.4 ui-monospace, monospace;
+}
+.quick-menu__why {
+  font-size: 9px;
+  color: rgb(255 255 255 / 0.7);
+}
+.quick-menu.is-touch .quick-menu__tile {
+  min-height: 52px;
+}
+/* Tire pressure: a slider at the bottom, the ground presets under it. */
+.quick-menu__tires {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+}
+.quick-menu__tires-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.8);
+}
+.quick-menu__tires-value {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #fff;
+}
+.quick-menu__tires-value.is-preview {
+  color: #7fb0ff;
+}
+.quick-menu__tires input {
+  width: 100%;
+  height: 16px;
+  margin: 6px 0 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  /* Desktop: driven by the menu's own pointer handling (see QuickMenu.tsx), not dragged natively. */
+  pointer-events: none;
+  -webkit-appearance: none;
+}
+.quick-menu__tires input:focus,
+.quick-menu__tires input:focus-visible {
+  outline: none;
+}
+.quick-menu__tires input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #2a6fdb var(--fill), rgb(255 255 255 / 0.18) var(--fill));
+}
+.quick-menu__tires input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.18);
+}
+.quick-menu__tires input::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: #2a6fdb;
+}
+.quick-menu__tires input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2a6fdb;
+  -webkit-appearance: none;
+}
+.quick-menu__tires input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2a6fdb;
+}
+/* Preset marks under the track; inset by half the thumb so they line up with its center. */
+.quick-menu__ticks {
+  position: relative;
+  height: 5px;
+  margin: 0 7px 5px;
+}
+.quick-menu__ticks span {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 5px;
+  background: rgb(255 255 255 / 0.5);
+}
+.quick-menu__presets {
+  display: flex;
+  gap: 4px;
+}
+.quick-menu__chip {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.85);
+  font: 11px/1.3 system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  transition: background 80ms, border-color 80ms, scale 80ms;
+}
+.quick-menu__chip .quick-menu__text {
+  align-items: center;
+}
+.quick-menu.is-touch .quick-menu__tires input {
+  height: 28px;
+  pointer-events: auto;
+}
+/* Touch: no blur (cheaper on phones). */
+.quick-menu.is-touch .quick-menu__frame {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(20 22 20 / 0.85);
+}
+.quick-menu.is-touch .quick-menu__chip {
+  padding: 6px 0;
+}
+/* Stand-in cursor while the scene holds the mouse: placed by transform, no layout per move. */
+.quick-menu__cursor {
+  position: fixed;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Center dot while the scene holds the mouse. */
+.crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  pointer-events: none;
+}
+/* Narrow screens: the grids reflow to the screen's width. */
+@media (max-width: 560px) {
+  .quick-menu__panel {
+    width: calc(100vw - 24px);
+  }
+  .quick-menu__grid,
+  .quick-menu__grid--small {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+}
+/* Stand-in arrow while a drag turns the camera (the mouse is held, the real cursor hidden). */
+.drag-cursor {
+  position: fixed;
+  margin: -1px 0 0 -1px;
+  pointer-events: none;
+  z-index: 30;
+}

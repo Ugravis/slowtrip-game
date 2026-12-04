@@ -21,8 +21,9 @@ const RECENTER_MIN_SPEED = 1.5
 export const createCockpitLook = (): CockpitLook => ({ yaw: 0, pitch: 0, idleTime: 0 })
 
 /** Driver's head: look input turns it within neck limits; it faces the road again once driving. */
-export const updateCockpitLook = (state: CockpitLook, look: { yaw: number; pitch: number }, speed: number, dt: number): void => {
-  const hasLook = look.yaw !== 0 || look.pitch !== 0
+export const updateCockpitLook = (state: CockpitLook, look: { yaw: number; pitch: number; held?: boolean }, speed: number, dt: number): void => {
+  // Held: the player steers the head even while still, no recentering.
+  const hasLook = look.yaw !== 0 || look.pitch !== 0 || look.held === true
   state.idleTime = hasLook ? 0 : state.idleTime + dt
   state.yaw = clamp(state.yaw + look.yaw, -YAW_RIGHT, YAW_LEFT)
   state.pitch = clamp(state.pitch + look.pitch, PITCH_MIN, PITCH_MAX)
