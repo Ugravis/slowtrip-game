@@ -137,11 +137,14 @@ export const attachKeyboardMouse = (
    */
   let soft = false
   /**
-   * Left button down on the scene with the cursor free: a click takes the mouse, a drag looks around. The
-   * drag holds the mouse while it lasts (`dragLooking`), so the cursor stays where the press was, and lets
-   * it go on release; if the browser refuses, the cursor just hides meanwhile.
+   * Left button down on the scene with the cursor free: the mouse is held at once (`held`), so the cursor
+   * stays exactly where the press was. Let go without moving, a click: the mouse stays captured (aim mode).
+   * Dragged: the camera turns, a stand-in arrow marks the cursor, and the release lets the mouse go, the
+   * cursor back where it was. While it is unclear (`dragLooking`) the HUD shows no center dot. If the
+   * browser refuses the lock (just after Esc), the cursor hides during the drag and a click retries.
    */
-  let drag: { x: number; y: number; moved: boolean } | null = null
+  type Drag = { x: number; y: number; travel: number; moved: boolean; held: boolean; pending: boolean; click?: boolean }
+  let drag: Drag | null = null
   const setCursor = (): void => {
     lockTarget.style.cursor = soft || drag?.moved ? 'none' : ''
   }
@@ -149,24 +152,14 @@ export const attachKeyboardMouse = (
     input.dragCursor = at
     document.dispatchEvent(new Event(DRAG_CURSOR_EVENT))
   }
-  const startDragLook = (d: { x: number; y: number; moved: boolean }): void => {
-    d.moved = true
-    input.dragLooking = true
-    setCursor()
-    // The real cursor is hidden by the lock: a stand-in stays where the press was.
-    showDragCursor({ x: d.x, y: d.y })
-    Promise.resolve(lockTarget.requestPointerLock()).then(
-      () => {
-        // Released before the lock came: let it go at once.
-        if (drag) return
-        input.dragLooking = true
-        document.exitPointerLock()
-      },
-      () => undefined,
-    )
+  const setDragLooking = (on: boolean): void => {
+    if (input.dragLooking === on) return
+    input.dragLooking = on
+    // The HUD's lock state changes with it: see `usePointerLocked`.
+    document.dispatchEvent(new Event(SOFT_LOCK_EVENT))
   }
   const onLockChange = (): void => {
-    if (!document.pointerLockElement && !drag) input.dragLooking = false
+    if (!document.pointerLockElement && !drag) setDragLooking(false)
   }
   const setSoft = (on: boolean): void => {
     if (soft === on) return
@@ -177,8 +170,18 @@ export const attachKeyboardMouse = (
     document.dispatchEvent(new Event(SOFT_LOCK_EVENT))
   }
   const onMouseMove = (e: MouseEvent): void => {
-    if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > CLICK_SLOP) startDragLook(drag)
-    if (drag?.moved) return input.addLook(-e.movementX * DRAG_SENSITIVITY, -e.movementY * DRAG_SENSITIVITY)
+    if (drag) {
+      // Held, the cursor's position stays where the lock took it: travel is summed from the raw moves.
+      drag.travel += Math.hypot(e.movementX, e.movementY)
+      if (!drag.moved && drag.travel > CLICK_SLOP) {
+        drag.moved = true
+        setCursor()
+      }
+      if (!drag.moved) return
+      // Where the real cursor will show again: the lock's position (frozen while held), else the press.
+      showDragCursor(drag.held ? { x: e.clientX, y: e.clientY } : { x: drag.x, y: drag.y })
+      return input.addLook(-e.movementX * DRAG_SENSITIVITY, -e.movementY * DRAG_SENSITIVITY)
+    }
     if (document.pointerLockElement !== lockTarget && !soft) return
     if (input.pointerSink) input.pointerSink(e.movementX, e.movementY)
     else input.addLook(-e.movementX * MOUSE_SENSITIVITY, -e.movementY * MOUSE_SENSITIVITY)
@@ -202,19 +205,46 @@ export const attachKeyboardMouse = (
   }
   const onPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0 || e.pointerType === 'touch' || pointerMode() === 'none' || document.pointerLockElement === lockTarget || soft) return
-    drag = { x: e.clientX, y: e.clientY, moved: false }
+    const d: Drag = { x: e.clientX, y: e.clientY, travel: 0, moved: false, held: false, pending: true }
+    drag = d
+    setDragLooking(true)
+    Promise.resolve(lockTarget.requestPointerLock()).then(
+      () => {
+        d.pending = false
+        everLocked = true
+        if (drag === d) d.held = true
+        // Came after the release: a click keeps it (aim mode), a drag lets it go.
+        else if (d.click) setDragLooking(false)
+        else {
+          setDragLooking(true)
+          document.exitPointerLock()
+        }
+      },
+      () => {
+        d.pending = false
+        // Refused (just after Esc) and already let go as a click: retried, see `lock`.
+        if (drag !== d && d.click && pointerMode() === 'lock') lock(performance.now())
+      },
+    )
   }
-  // Released without moving: a click, the scene takes the mouse back.
   const onPointerUp = (e: PointerEvent): void => {
     if (e.button !== 0 || !drag) return
-    const click = !drag.moved
+    const d = drag
     drag = null
+    d.click = !d.moved
     setCursor()
-    if (!click) showDragCursor(null)
-    if (click && pointerMode() === 'lock') return lock(performance.now())
+    if (d.moved) showDragCursor(null)
+    const held = document.pointerLockElement === lockTarget
+    // A click: the scene keeps the mouse (or takes it, if the browser refused it on the press).
+    if (d.click) {
+      setDragLooking(false)
+      // Still asked for: its answer decides (see the press).
+      if (!held && !d.pending && pointerMode() === 'lock') lock(performance.now())
+      return
+    }
     // The end of a drag: the mouse held for it goes back.
-    if (document.pointerLockElement === lockTarget) document.exitPointerLock()
-    else input.dragLooking = false
+    if (held) document.exitPointerLock()
+    else setDragLooking(false)
   }
   const onWheel = (e: WheelEvent): void => {
     if (pointerMode() === 'none') return
