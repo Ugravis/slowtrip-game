@@ -1,4 +1,4 @@
-import { ConvexHullCollider, CuboidCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { ConvexHullCollider, RigidBody, TrimeshCollider, useRapier } from '@react-three/rapier'
 import { useEffect, useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { buildBlockMesh, type TestLabLayout } from '@/game/world/testLab'
@@ -14,7 +14,6 @@ import { blockGeometry, labelsGeometry, markingsGeometry, rockGeometry } from '.
 import { GRID_TILE, createGridTexture, createLabelAtlas } from './labTextures'
 import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
-const FLOOR_THICKNESS = 1
 /** Paint sits on top of the floor and blocks without z-fighting. */
 const PAINT = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
 
@@ -59,6 +58,16 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
     [res],
   )
 
+  // The floor is an infinite plane at y = 0, past the painted edges too. One huge cuboid there made the
+  // walker's shape casts centimeters off (it sank into the floor and bobbed, or fell through near the origin).
+  const { world, rapier } = useRapier()
+  useEffect(() => {
+    const plane = world.createCollider(new rapier.ColliderDesc(new rapier.HalfSpace({ x: 0, y: 1, z: 0 })).setCollisionGroups(STATIC_COLLIDER_GROUPS))
+    return () => {
+      if (world.getCollider(plane.handle)) world.removeCollider(plane, false)
+    }
+  }, [world, rapier])
+
   useEffect(() => {
     for (const m of [res.floorMat, res.blockMat, res.rockMat]) m.wireframe = wireframe
   }, [res, wireframe])
@@ -73,7 +82,6 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       <mesh geometry={res.markings} material={res.paintMat} renderOrder={1} />
       <mesh geometry={res.labels} material={res.labelMat} renderOrder={2} />
       <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
-        <CuboidCollider args={[floorW / 2, FLOOR_THICKNESS / 2, floorL / 2]} position={[floorX, -FLOOR_THICKNESS / 2, floorZ]} />
         <TrimeshCollider args={res.trimesh} />
         {layout.rocks.map((r, i) => (
           <ConvexHullCollider key={i} args={[r.points]} position={[r.center.x, r.center.y, r.center.z]} />
