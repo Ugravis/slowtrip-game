@@ -92,6 +92,8 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
     const p = lookPointer.current
     if (p && !pinch.current) pinch.current = { x: e.clientX, y: e.clientY, id: e.pointerId, distance: Math.hypot(e.clientX - p.x, e.clientY - p.y) }
     else if (!p) lookPointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    // A finger on the view steers the camera: no recentering while it stays.
+    inputManager.holdLook('touch-look', true)
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onLookMove = (e: PointerEvent<HTMLDivElement>): void => {
@@ -117,6 +119,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
       lookPointer.current = q ? { x: q.x, y: q.y, id: q.id } : null
       pinch.current = null
     }
+    if (!lookPointer.current) inputManager.holdLook('touch-look', false)
   }
 
   const setVertical = (v: number) => (): void => {

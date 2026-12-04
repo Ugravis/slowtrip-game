@@ -20,6 +20,8 @@ export interface InputFrame extends InputAxes {
   lookPitch: number
   /** Accumulated camera zoom since the last frame, as a log distance factor: > 0 pulls the camera away. */
   zoom: number
+  /** The player holds the look (a button or a finger down on the view): the camera must not recenter. */
+  lookHeld: boolean
 }
 
 export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false }
@@ -58,6 +60,7 @@ export class InputManager {
   private lookYaw = 0
   private lookPitch = 0
   private zoom = 0
+  private readonly lookHolds = new Set<string>()
   private readonly actionListeners = new Set<ActionListener>()
   /** While set, a captured mouse moves this (the quick menu's cursor, in pixels) instead of the camera. */
   pointerSink: ((dx: number, dy: number) => void) | null = null
@@ -83,6 +86,12 @@ export class InputManager {
   addLook(yaw: number, pitch: number): void {
     this.lookYaw += yaw
     this.lookPitch += pitch
+  }
+
+  /** Source `id` holds the look (a button or a finger down on the view) or lets it go. */
+  holdLook(id: string, held: boolean): void {
+    if (held) this.lookHolds.add(id)
+    else this.lookHolds.delete(id)
   }
 
   addZoom(amount: number): void {
@@ -130,7 +139,7 @@ export class InputManager {
 
   /** Merged axes plus the accumulated look delta, which is consumed. Call once per rendered frame. */
   consumeFrame(): InputFrame {
-    const frame: InputFrame = { ...this.readAxes(), lookYaw: this.lookYaw, lookPitch: this.lookPitch, zoom: this.zoom }
+    const frame: InputFrame = { ...this.readAxes(), lookYaw: this.lookYaw, lookPitch: this.lookPitch, zoom: this.zoom, lookHeld: this.lookHolds.size > 0 }
     this.lookYaw = 0
     this.lookPitch = 0
     this.zoom = 0

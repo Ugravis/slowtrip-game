@@ -88,14 +88,15 @@ export const easeBack = (state: ChaseState, distance: number): void => {
 export const updateChase = (
   state: ChaseState,
   target: ChaseTarget,
-  look: { yaw: number; pitch: number; zoom?: number },
+  look: { yaw: number; pitch: number; zoom?: number; held?: boolean },
   settings: ChaseSettings,
   groundAt: (x: number, z: number) => number,
   dt: number,
 ): void => {
   state.heading += angleDelta(state.heading, target.heading) * damp(settings.followRate, dt)
 
-  const hasLook = look.yaw !== 0 || look.pitch !== 0
+  // Held: the player steers the camera even while still, no recentering.
+  const hasLook = look.yaw !== 0 || look.pitch !== 0 || look.held === true
   state.idleTime = hasLook ? 0 : state.idleTime + dt
   state.orbitYaw = angleDelta(0, state.orbitYaw + look.yaw)
   // Mouse up (positive pitch delta) raises the view: lower the camera.

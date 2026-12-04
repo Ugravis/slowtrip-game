@@ -33,6 +33,14 @@ describe('updateChase', () => {
     for (let i = 0; i < 60 * 6; i++) updateChase(s, target, NO_LOOK, S, flat, 1 / 60)
     expect(Math.abs(s.orbitYaw)).toBeLessThan(0.05)
   })
+
+  it('stays where the player holds it, still or not', () => {
+    const s = createChaseState(0)
+    const target = { position: { x: 0, y: 0, z: 0 }, heading: 0, speed: 10 }
+    updateChase(s, target, { yaw: 1, pitch: 0 }, S, flat, 1 / 60)
+    for (let i = 0; i < 60 * 6; i++) updateChase(s, target, { yaw: 0, pitch: 0, held: true }, S, flat, 1 / 60)
+    expect(s.orbitYaw).toBeCloseTo(1)
+  })
 })
 
 describe('chase zoom', () => {

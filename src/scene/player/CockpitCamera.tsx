@@ -49,7 +49,7 @@ export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, 
     if (!chassis) return
     const frame = inputManager.consumeFrame()
     const l = look.current
-    updateCockpitLook(l, { yaw: frame.lookYaw, pitch: frame.lookPitch }, vehicleTelemetry.speed, Math.min(delta, MAX_DT))
+    updateCockpitLook(l, { yaw: frame.lookYaw, pitch: frame.lookPitch, held: frame.lookHeld }, vehicleTelemetry.speed, Math.min(delta, MAX_DT))
     // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
     chassis.updateWorldMatrix(true, false)
     const e = cockpitEyeAt(HEADS[id], l, tmp.local)

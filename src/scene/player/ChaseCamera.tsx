@@ -85,7 +85,7 @@ export const ChaseCamera = ({ chassisRefs, groundAt }: Props) => {
     updateChase(
       s,
       { position: tmp.position, heading, speed: vehicleTelemetry.speed },
-      { yaw: frame.lookYaw, pitch: frame.lookPitch, zoom: frame.zoom },
+      { yaw: frame.lookYaw, pitch: frame.lookPitch, zoom: frame.zoom, held: frame.lookHeld },
       vehicleView === 'rear' ? REAR_SETTINGS : DEFAULT_CHASE_SETTINGS,
       groundAt,
       Math.min(delta, MAX_DT),

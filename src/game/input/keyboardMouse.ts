@@ -124,6 +124,7 @@ export const attachKeyboardMouse = (
     publish()
   }
   const onBlur = (): void => {
+    input.holdLook(SOURCE_ID, false)
     if (drag?.moved) showDragCursor(null)
     drag = null
     setCursor()
@@ -212,7 +213,11 @@ export const attachKeyboardMouse = (
       () => {
         d.pending = false
         everLocked = true
-        if (drag === d) d.held = true
+        // Held: the real cursor hides at once, the stand-in shows where it was.
+        if (drag === d) {
+          d.held = true
+          showDragCursor({ x: d.x, y: d.y })
+        }
         // Came after the release: a click keeps it (aim mode), a drag lets it go.
         else if (d.click) setDragLooking(false)
         else {
@@ -233,7 +238,7 @@ export const attachKeyboardMouse = (
     drag = null
     d.click = !d.moved
     setCursor()
-    if (d.moved) showDragCursor(null)
+    showDragCursor(null)
     const held = document.pointerLockElement === lockTarget
     // A click: the scene keeps the mouse (or takes it, if the browser refused it on the press).
     if (d.click) {
@@ -245,6 +250,12 @@ export const attachKeyboardMouse = (
     // The end of a drag: the mouse held for it goes back.
     if (held) document.exitPointerLock()
     else setDragLooking(false)
+  }
+  // A button held on the scene (dragging, or aiming with the mouse captured): the player is steering the
+  // camera, it must not swing back on its own meanwhile.
+  const onButtons = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return
+    input.holdLook(SOURCE_ID, e.buttons !== 0 && (drag !== null || document.pointerLockElement === lockTarget))
   }
   const onWheel = (e: WheelEvent): void => {
     if (pointerMode() === 'none') return
@@ -258,6 +269,8 @@ export const attachKeyboardMouse = (
   document.addEventListener('mousemove', onMouseMove)
   lockTarget.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointerdown', onButtons)
+  window.addEventListener('pointerup', onButtons)
   document.addEventListener('pointerlockchange', onLockChange)
   input.lockPointer = () => lock(performance.now())
   lockTarget.addEventListener('wheel', onWheel, { passive: true })
@@ -269,6 +282,9 @@ export const attachKeyboardMouse = (
     document.removeEventListener('mousemove', onMouseMove)
     lockTarget.removeEventListener('pointerdown', onPointerDown)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointerdown', onButtons)
+    window.removeEventListener('pointerup', onButtons)
+    input.holdLook(SOURCE_ID, false)
     document.removeEventListener('pointerlockchange', onLockChange)
     input.dragLooking = false
     if (input.dragCursor) showDragCursor(null)
