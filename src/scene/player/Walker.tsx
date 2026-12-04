@@ -90,8 +90,10 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   )
 
   useEffect(() => {
+    // Disabled: out of the broad phase, the character controller still casts its shape. Enabled, every
+    // `setTranslation` would wake the parked bodies its bounding box overlaps, groups or not, each frame.
     const collider = world.createCollider(
-      rapier.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setCollisionGroups(WALKER_COLLIDER_GROUPS).setTranslation(0, -1000, 0),
+      rapier.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setCollisionGroups(WALKER_COLLIDER_GROUPS).setTranslation(0, -1000, 0).setEnabled(false),
     )
     const controller = world.createCharacterController(0.02)
     controller.enableAutostep(0.4, 0.2, false)
