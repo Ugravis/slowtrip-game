@@ -11,7 +11,7 @@ export type GroundProbe = (x: number, y: number, z: number, maxDistance: number)
 /** Lowest a ramp points, in radians from the deck: a tail sunk in a dip tilts it up a little, no more. */
 export const MIN_RAMP_ANGLE = -0.3
 /** Seconds to lower or raise the ramps. */
-export const RAMP_TIME = 3
+export const RAMP_TIME = 5
 /** How fast a ramp's tip drops back onto the ground, in rad/s: lifted by an obstacle at once, it falls back under gravity. */
 const FALL_RATE = 2.5
 /** Fitting iterations: each one re-probes the ground under the tip moved by the last. */

@@ -280,3 +280,35 @@ describe('carrier extras', () => {
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.3)
   })
 })
+
+describe('trailer on a carrier', () => {
+  it('straps a trailer standing on the deck, carries it frozen, releases it', () => {
+    const { world, t, step } = parkedWithRamps('flatbed', 'sedan')
+    const deck = t.spec.carrier!.deck.map((i) => t.spec.body[i]!)
+    const top = deck.reduce((m, d) => Math.max(m, d.center.y + d.halfExtents.y), -Infinity)
+    const middle = deck.reduce((s, d) => s + d.center.z, 0) / deck.length
+    const { spec, tuning } = TRAILERS.compact
+    const p = t.chassis.translation()
+    const other = createTrailer(world, 'compact', p.x, p.y + top + tuning.restLength - spec.mountHeight + spec.wheelRadius + 0.1, p.z + middle)
+    const both = (): void => {
+      other.step(0, true, DT, false)
+      step(0, true)
+      other.sim.afterStep()
+    }
+    for (let i = 0; i < 2 / DT; i++) both()
+    // Its wheels on the carrier's deck: what makes it strappable.
+    expect(other.sim.wheelGround.every((g) => g === t.chassis)).toBe(true)
+    t.strap('compact', other.sim.bodies, other.spec.mass, other.sim)
+    expect(t.strapped[0]!.straps).toHaveLength(other.sim.wheelStates.length)
+    expect(t.payloadMass).toBe(other.spec.mass)
+    expect(other.chassis.bodyType()).toBe(RigidBodyType.KinematicPositionBased)
+    const offset = inTrailer(t, other.sim)
+    t.ramps!.raise()
+    for (let i = 0; i < 2 / DT; i++) step(0, true)
+    const now = inTrailer(t, other.sim)
+    expect(Math.hypot(now.x - offset.x, now.y - offset.y, now.z - offset.z)).toBeLessThan(0.005)
+    t.unstrap('compact')
+    expect(t.payloadMass).toBe(0)
+    expect(other.chassis.bodyType()).toBe(RigidBodyType.Dynamic)
+  })
+})

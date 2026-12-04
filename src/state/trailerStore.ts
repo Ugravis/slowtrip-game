@@ -27,10 +27,19 @@ export const trailerCargo: Record<TrailerId, CargoHold> =
   import.meta.hot?.data.trailerCargo ?? (Object.fromEntries(TRAILER_IDS.map((id) => [id, new CargoHold(TRAILERS[id].spec.cargo)])) as Record<TrailerId, CargoHold>)
 if (import.meta.hot) import.meta.hot.data.trailerCargo = trailerCargo
 
+/** What a carrier straps on its deck: vehicles, and trailers. */
+export type Carried = VehicleId | TrailerId
+
+/** Whether `id` names a trailer rather than a vehicle. */
+export const isTrailerId = (id: Carried): id is TrailerId => id in TRAILERS
+
+/** A trailer in the scene: towed by a vehicle, carrying vehicles and trailers. */
+export type LiveTrailer = Trailer<VehicleId, Carried>
+
 /** Live trailers, registered by their scene component (null while not in the scene). */
-export const trailers: Record<TrailerId, Trailer<VehicleId> | null> = Object.fromEntries(TRAILER_IDS.map((id) => [id, null])) as Record<
+export const trailers: Record<TrailerId, LiveTrailer | null> = Object.fromEntries(TRAILER_IDS.map((id) => [id, null])) as Record<
   TrailerId,
-  Trailer<VehicleId> | null
+  LiveTrailer | null
 >
 
 /**
@@ -60,11 +69,11 @@ export const vehicleSims: Record<VehicleId, VehicleSim | null> = Object.fromEntr
   VehicleSim | null
 >
 
-/** The carrier `vehicle` is strapped on, if any. */
-export const carrierOf = (vehicle: VehicleId): TrailerId | null => {
+/** The carrier `load` (a vehicle or a trailer) is strapped on, if any. */
+export const carrierOf = (load: Carried): TrailerId | null => {
   for (const id of TRAILER_IDS) {
     const t = trailers[id]
-    if (t && t.strapped.length > 0 && t.strapped.some((v) => v.id === vehicle)) return id
+    if (t && t.strapped.length > 0 && t.strapped.some((v) => v.id === load)) return id
   }
   return null
 }
@@ -87,17 +96,26 @@ const standsOn = (sim: VehicleSim, chassis: RigidBody): boolean => {
 const STRAP_SPEED = 0.3
 
 /**
- * Vehicles that can be strapped on carrier `id`: standing still on its deck, every wheel on it, not
- * strapped yet, not the one towing it. Written into `out`.
+ * Vehicles and trailers that can be strapped on carrier `id`: standing still on its deck, every wheel
+ * on it, not strapped yet, not the one towing it. A trailer goes loose, or with the vehicle towing it
+ * (strapped with it, or already); never carrying vehicles itself. Written into `out`.
  */
-export const strappable = (id: TrailerId, out: VehicleId[]): VehicleId[] => {
+export const strappable = (id: TrailerId, out: Carried[]): Carried[] => {
   out.length = 0
   const t = trailers[id]
   if (!t?.spec.carrier) return out
+  const still = (sim: VehicleSim): boolean => standsOn(sim, t.chassis) && Math.abs(sim.forwardSpeed() - t.sim.forwardSpeed()) < STRAP_SPEED
   for (const v of VEHICLE_IDS) {
     const sim = vehicleSims[v]
     if (!sim || v === t.tractor?.id || carrierOf(v)) continue
-    if (standsOn(sim, t.chassis) && Math.abs(sim.forwardSpeed() - t.sim.forwardSpeed()) < STRAP_SPEED) out.push(v)
+    if (still(sim)) out.push(v)
+  }
+  for (const o of TRAILER_IDS) {
+    const other = trailers[o]
+    if (!other || o === id || other.strapped.length > 0 || carrierOf(o)) continue
+    const tractor = other.tractor?.id
+    if (tractor && !out.includes(tractor) && carrierOf(tractor) !== id) continue
+    if (still(other.sim)) out.push(o)
   }
   return out
 }
@@ -111,9 +129,9 @@ interface TrailerState {
   stopped: boolean
   /** The coupled carrier's ramps; null when it is no carrier. */
   ramps: RampPhase | null
-  /** Vehicles standing still on the coupled carrier's deck, ready to be strapped (the train stopped). */
+  /** Vehicles and trailers standing still on the coupled carrier's deck, ready to be strapped (the train stopped). */
   onDeck: number
-  /** Vehicles strapped on the coupled carrier. */
+  /** Vehicles and trailers strapped on the coupled carrier. */
   strapped: number
   /** The carrier the active vehicle itself is strapped on. */
   carriedOn: TrailerId | null
@@ -121,7 +139,7 @@ interface TrailerState {
 
 export const useTrailerStore = create<TrailerState>()(() => ({ offer: null, coupled: null, stopped: true, ramps: null, onDeck: 0, strapped: 0, carriedOn: null }))
 
-const ready: VehicleId[] = []
+const ready: Carried[] = []
 
 const candidates: CouplerCandidate<TrailerId>[] = TRAILER_IDS.map((id) => ({
   id,
@@ -144,7 +162,8 @@ export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boo
   if (driving && (hitches.hitch || hitches.gooseneck) && !coupled && canCouple(speed)) {
     for (const c of candidates) {
       const t = trailers[c.id]
-      c.free = t !== null && t.tractor === null
+      // Strapped on a carrier, it is cargo: nothing couples to it.
+      c.free = t !== null && t.tractor === null && !carrierOf(c.id)
       if (t) Object.assign(c.point, t.couplerPoint())
     }
     const q = sim.chassis.rotation()
@@ -172,7 +191,7 @@ export const publishStrapped = (carrier: TrailerId): void => {
 }
 
 /** The carrier coupled to the active vehicle, if any. */
-const coupledCarrier = (active: VehicleId): Trailer<VehicleId> | null => {
+const coupledCarrier = (active: VehicleId): LiveTrailer | null => {
   const id = trailerOf(active)
   const t = id ? trailers[id] : null
   return t?.ramps ? t : null
@@ -196,8 +215,13 @@ export const strapCoupled = (active: VehicleId): void => {
   const id = trailerOf(active)
   if (!t || !id || !useTrailerStore.getState().stopped) return
   for (const v of strappable(id, ready)) {
-    const sim = vehicleSims[v]!
-    t.strap(v, sim.bodies, sim.spec.mass + sim.payloadMass, sim)
+    if (isTrailerId(v)) {
+      const other = trailers[v]!
+      t.strap(v, other.sim.bodies, other.spec.mass + other.payloadMass, other.sim)
+    } else {
+      const sim = vehicleSims[v]!
+      t.strap(v, sim.bodies, sim.spec.mass + sim.payloadMass, sim)
+    }
   }
   bumpLoad()
 }
@@ -210,8 +234,8 @@ export const unstrapCoupled = (active: VehicleId): void => {
   bumpLoad()
 }
 
-/** Releases `vehicle` from the carrier it is strapped on, if any (teleports, respawns, putting it back upright). */
-export const unstrapVehicle = (vehicle: VehicleId): void => {
+/** Releases `vehicle` (or a trailer) from the carrier it is strapped on, if any (teleports, respawns, putting it back upright). */
+export const unstrapVehicle = (vehicle: Carried): void => {
   const id = carrierOf(vehicle)
   if (!id) return
   trailers[id]!.unstrap(vehicle)
