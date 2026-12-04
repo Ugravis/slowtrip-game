@@ -13,7 +13,7 @@ import {
   unstrapCoupled,
   useTrailerStore,
 } from './trailerStore'
-import { useVehicleStore, vehicleIgnition, vehicleTelemetry } from './vehicleStore'
+import { useVehicleStore, vehicleIgnition } from './vehicleStore'
 
 /** Icon of a quick menu option: the UI maps it to a Lucide icon. */
 export type QuickIcon =
@@ -71,6 +71,19 @@ const TAP_MS = 120
 const PRESET_TOLERANCE = 0.025
 
 let ignitionTimer = 0
+
+/** The active vehicle's engine switch: on once the engine has caught. */
+export const activeIgnition = () => vehicleIgnition[useVehicleStore.getState().active]
+
+/**
+ * The ignition key held from the menu, as long as the button is pressed: cranks until the engine catches
+ * or the press ends. Returns the release.
+ */
+export const holdKey = (): (() => void) => {
+  window.clearInterval(ignitionTimer)
+  inputManager.setAxes(SOURCE_ID, { ...NEUTRAL_AXES, ignition: true })
+  return () => inputManager.clearSource(SOURCE_ID)
+}
 
 /** The ignition key, turned for the player: held until the engine catches, or tapped to stop it. */
 const turnKey = (): void => {
@@ -172,7 +185,8 @@ export const quickActions = (): QuickAction[] => {
     return list
   }
   const { active, vehicles } = useVehicleStore.getState()
-  const running = vehicleTelemetry.engineRunning
+  // The switch, not the telemetry: the menu follows it live (see `engineOn`).
+  const running = vehicleIgnition[active].on
   const list: QuickAction[] = [
     ...mechanics(),
     { id: 'engine', group: 'shortcuts', icon: 'engine', key: 'I', label: (t) => t(running ? 'quick.engineStop' : 'quick.engineStart'), on: running, run: turnKey },

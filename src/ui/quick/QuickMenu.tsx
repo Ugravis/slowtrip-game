@@ -23,13 +23,19 @@ import {
   Unlink2,
   type LucideIcon,
 } from "lucide-react";
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { inputManager } from "@/game/input";
 import { usePointerLocked } from "@/hooks/usePointerLocked";
 import { useT } from "@/i18n";
-import type { QuickAction, QuickIcon } from "@/state/quickActions";
+import {
+  activeIgnition,
+  holdKey,
+  type QuickAction,
+  type QuickIcon,
+} from "@/state/quickActions";
 import {
   closeQuickMenu,
+  refreshQuickActions,
   runQuickAction,
   useQuickMenuStore,
 } from "@/state/quickMenuStore";
@@ -123,6 +129,39 @@ const QuickMenuGrid = ({ touch }: Props) => {
   });
   // Read once: the menu is rebuilt on each opening.
   const driving = useRef(isDriving()).current;
+  // The ignition key held by a press on the engine button: its release.
+  const keyHeld = useRef<(() => void) | null>(null);
+  const releaseKey = (): void => {
+    keyHeld.current?.();
+    keyHeld.current = null;
+  };
+
+  // The engine button follows the engine live: filled as the starter cranks, blue once it runs.
+  useEffect(() => {
+    if (!driving) return;
+    let frame = 0;
+    let crank = -1;
+    const tick = (): void => {
+      frame = requestAnimationFrame(tick);
+      const ignition = activeIgnition();
+      if (ignition.on) releaseKey();
+      const shown = useQuickMenuStore
+        .getState()
+        .actions.find((a) => a.id === "engine");
+      if (shown && shown.on !== ignition.on) refreshQuickActions();
+      const fill = ignition.on ? 0 : ignition.progress;
+      if (fill === crank) return;
+      crank = fill;
+      panelRef.current
+        ?.querySelector<HTMLElement>('[data-quick="engine"]')
+        ?.style.setProperty("--crank", `${(fill * 100).toFixed(1)}%`);
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(frame);
+      releaseKey();
+    };
+  }, [driving]);
 
   /** Leans the panel toward (x, y): a transform only, no layout. */
   const tilt = (x: number, y: number): void => {
@@ -207,6 +246,13 @@ const QuickMenuGrid = ({ touch }: Props) => {
       p.ran.clear();
       const id = tileAt();
       p.sweeping = id !== null && isMechanics(id);
+      // Engine off: the key turns while the button is held (released early, the engine does not catch).
+      if (id === "engine" && !activeIgnition().on) {
+        p.ran.add(id);
+        useQuickMenuStore.setState({ hovered: id, clicked: id });
+        keyHeld.current = holdKey();
+        return;
+      }
       if (id) {
         p.ran.add(id);
         return runQuickAction(id);
@@ -233,6 +279,7 @@ const QuickMenuGrid = ({ touch }: Props) => {
       if (e.button !== 0) return;
       p.sliding = false;
       p.sweeping = false;
+      releaseKey();
     };
     const onMove = (e: PointerEvent): void => {
       c.x = e.clientX;

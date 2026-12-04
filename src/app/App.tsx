@@ -30,7 +30,7 @@ import { VehicleHud } from '@/ui/hud/VehicleHud'
 import { WinchPanel } from '@/ui/hud/WinchPanel'
 import { AimTip } from '@/ui/welcome/AimTip'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
-import { Crosshair } from '@/ui/quick/Crosshair'
+import { Crosshair, DragCursor } from '@/ui/quick/Crosshair'
 import { QuickMenu } from '@/ui/quick/QuickMenu'
 import '@/styles/global.css'
 
@@ -90,6 +90,7 @@ export const App = () => {
       <BiomeLegend />
       <DebugPanel>{!isTouch && <ControlsHint />}</DebugPanel>
       {!isTouch && <Crosshair />}
+      {!isTouch && <DragCursor />}
       <QuickMenu touch={isTouch} />
       {welcome && <WelcomePopup touch={isTouch} onClose={closeWelcome} />}
       {!welcome && showAimTip && <AimTip onClose={closeAimTip} />}

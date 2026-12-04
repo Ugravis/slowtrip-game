@@ -44,6 +44,13 @@ export const runQuickAction = (id: string): void => {
   else useQuickMenuStore.setState({ actions, hovered: id, clicked: id })
 }
 
+/** Reads the options again (a state they show changed meanwhile, like the engine catching). */
+export const refreshQuickActions = (): void => {
+  if (!useQuickMenuStore.getState().open) return
+  const actions = quickActions()
+  if (actions.length > 0) useQuickMenuStore.setState({ actions })
+}
+
 /** Closes the menu; `run`: the hovered option runs, unless greyed out or just clicked. Nothing hovered cancels. */
 export const closeQuickMenu = (run: boolean): void => {
   const { open, actions, hovered, clicked } = useQuickMenuStore.getState()

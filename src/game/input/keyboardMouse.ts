@@ -20,6 +20,8 @@ const LOCK_RETRY_MS = 100
 const LOCK_RETRY_FOR_MS = 2500
 /** Fired on `document` when the soft lock starts or ends (see `soft`). */
 export const SOFT_LOCK_EVENT = 'softlockchange'
+/** Fired on `document` when a drag-to-look starts or ends: the HUD draws a stand-in cursor at `dragCursor`. */
+export const DRAG_CURSOR_EVENT = 'dragcursorchange'
 
 /**
  * Physical key codes (layout independent): KeyW/KeyA/KeyS/KeyD map to
@@ -122,6 +124,7 @@ export const attachKeyboardMouse = (
     publish()
   }
   const onBlur = (): void => {
+    if (drag?.moved) showDragCursor(null)
     drag = null
     setCursor()
     if (pressed.has(QUICK_MENU_KEY)) input.triggerAction('quickMenuClose')
@@ -142,10 +145,16 @@ export const attachKeyboardMouse = (
   const setCursor = (): void => {
     lockTarget.style.cursor = soft || drag?.moved ? 'none' : ''
   }
-  const startDragLook = (d: { moved: boolean }): void => {
+  const showDragCursor = (at: { x: number; y: number } | null): void => {
+    input.dragCursor = at
+    document.dispatchEvent(new Event(DRAG_CURSOR_EVENT))
+  }
+  const startDragLook = (d: { x: number; y: number; moved: boolean }): void => {
     d.moved = true
     input.dragLooking = true
     setCursor()
+    // The real cursor is hidden by the lock: a stand-in stays where the press was.
+    showDragCursor({ x: d.x, y: d.y })
     Promise.resolve(lockTarget.requestPointerLock()).then(
       () => {
         // Released before the lock came: let it go at once.
@@ -201,6 +210,7 @@ export const attachKeyboardMouse = (
     const click = !drag.moved
     drag = null
     setCursor()
+    if (!click) showDragCursor(null)
     if (click && pointerMode() === 'lock') return lock(performance.now())
     // The end of a drag: the mouse held for it goes back.
     if (document.pointerLockElement === lockTarget) document.exitPointerLock()
@@ -231,6 +241,7 @@ export const attachKeyboardMouse = (
     window.removeEventListener('pointerup', onPointerUp)
     document.removeEventListener('pointerlockchange', onLockChange)
     input.dragLooking = false
+    if (input.dragCursor) showDragCursor(null)
     window.clearTimeout(retry)
     setSoft(false)
     input.lockPointer = null

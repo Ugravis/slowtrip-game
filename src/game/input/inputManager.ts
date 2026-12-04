@@ -69,6 +69,8 @@ export class InputManager {
   softLocked = false
   /** The mouse is held only for a drag-to-look with the cursor free: not aim mode (no center dot). */
   dragLooking = false
+  /** Where the cursor was when a drag-to-look started (client pixels), while it lasts: drawn by the HUD. */
+  dragCursor: { x: number; y: number } | null = null
 
   setAxes(sourceId: string, axes: InputAxes): void {
     this.sources.set(sourceId, axes)

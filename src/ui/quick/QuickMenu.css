@@ -136,6 +136,10 @@
   background: rgb(255 255 255 / 0.2);
   scale: 1.03;
 }
+/* Engine button: fills from the left while the starter cranks (--crank, set from script). */
+.quick-menu__tile[data-quick='engine'] {
+  background-image: linear-gradient(to right, rgb(42 111 219 / 0.55) var(--crank, 0%), transparent var(--crank, 0%));
+}
 .quick-menu__tile.is-on.is-hovered,
 .quick-menu__chip.is-on.is-hovered {
   background: rgb(42 111 219 / 0.65);
@@ -321,4 +325,11 @@
   .quick-menu__grid--small {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   }
+}
+/* Stand-in arrow while a drag turns the camera (the mouse is held, the real cursor hidden). */
+.drag-cursor {
+  position: fixed;
+  margin: -1px 0 0 -1px;
+  pointer-events: none;
+  z-index: 30;
 }
