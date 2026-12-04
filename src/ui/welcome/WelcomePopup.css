@@ -4,7 +4,8 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  /* Room above and below the card, so it never touches the screen edges. */
+  padding: max(clamp(16px, 6vh, 56px), env(safe-area-inset-top)) 16px max(clamp(16px, 6vh, 56px), env(safe-area-inset-bottom));
   background: rgb(0 0 0 / 0.45);
   font: 14px/1.5 system-ui, sans-serif;
   color: #fff;
@@ -13,6 +14,9 @@
   width: min(560px, 100%);
   max-height: 100%;
   overflow-y: auto;
+  /* Fixed thin scrollbar, as on the HUD: the overlay one grows when dragged. */
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
   padding: 20px 24px;
   border-radius: 10px;
   background: rgb(24 26 30 / 0.92);
@@ -63,6 +67,31 @@
   gap: 6px 14px;
   margin: 0;
 }
+/* Categories share the grid, so the caps column lines up across them. */
+.welcome__cat,
+.welcome__cat dl {
+  display: contents;
+}
+.welcome__cat h3 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.welcome__cat:first-child h3 {
+  margin-top: 0;
+}
+/* The one key to remember: dark on a white glow, not the blue of the buttons. */
+.welcome__cat.is-hot kbd {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 0 10px rgb(255 255 255 / 0.6);
+}
+.welcome__cat.is-hot dd {
+  opacity: 1;
+}
 /* Rows of the grid: caps column, then what they do. */
 .welcome__key {
   display: contents;
@@ -108,6 +137,9 @@
   font: inherit;
   cursor: pointer;
 }
+.welcome button:focus {
+  outline: none;
+}
 .welcome__lang button {
   min-width: 40px;
   min-height: 32px;
@@ -147,6 +179,15 @@
   background: #2a6fdb;
   border-color: #2a6fdb;
   font-weight: 600;
+}
+/* Welcome footer stays in view while the card scrolls: opaque, edge to edge, over the card's bottom padding. */
+.welcome__footer--sticky {
+  position: sticky;
+  bottom: -20px;
+  margin: 20px -24px -20px;
+  padding: 12px 24px 20px;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+  background: rgb(24 26 30);
 }
 /* Aim mode tip: small, over a lighter shade. */
 .welcome--tip {
