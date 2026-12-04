@@ -8,6 +8,7 @@ import { GameCanvas } from '@/scene/GameCanvas'
 import { DebugPanel } from '@/ui/debug/DebugPanel'
 import { BiomeLegend } from '@/ui/hud/BiomeLegend'
 import { ControlsHint } from '@/ui/hud/ControlsHint'
+import { Credits } from '@/ui/hud/Credits'
 import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
@@ -88,7 +89,10 @@ export const App = () => {
         </HudStack>
       )}
       <BiomeLegend />
-      <DebugPanel>{!isTouch && <ControlsHint />}</DebugPanel>
+      <DebugPanel>
+        {!isTouch && <ControlsHint />}
+        <Credits />
+      </DebugPanel>
       {!isTouch && <Crosshair />}
       {!isTouch && <DragCursor />}
       <QuickMenu touch={isTouch} />
