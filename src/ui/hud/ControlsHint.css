@@ -31,3 +31,18 @@
 .controls-hint__body {
   margin-top: 4px;
 }
+/* Keys in the hint, as on the interaction prompts. */
+.controls-hint__body {
+  line-height: 1.9;
+}
+.controls-hint__body kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}

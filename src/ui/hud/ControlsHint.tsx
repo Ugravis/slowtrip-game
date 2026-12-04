@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
@@ -10,6 +10,10 @@ const HINTS = {
   fly: 'controls.fly',
   map: 'controls.map',
 } as const
+
+/** The hint's keys, written `[Key]` in the messages, drawn as key caps. */
+const withKeys = (text: string): ReactNode[] =>
+  text.split(/\[([^\]]+)\]/).map((part, i) => (i % 2 === 1 ? <kbd key={i}>{part}</kbd> : part))
 
 /** Keyboard and mouse controls of the current view, at the bottom of the debug column; folded at start, Esc reminder always shown. */
 export const ControlsHint = () => {
@@ -25,7 +29,7 @@ export const ControlsHint = () => {
         </span>
         <span className="controls-hint__esc">{t('controls.escHint')}</span>
       </button>
-      {open && <div className="controls-hint__body">{t(HINTS[cameraMode === 'player' ? mode : cameraMode])}</div>}
+      {open && <div className="controls-hint__body">{withKeys(t(HINTS[cameraMode === 'player' ? mode : cameraMode]))}</div>}
     </div>
   )
 }

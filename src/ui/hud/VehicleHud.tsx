@@ -64,7 +64,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
     <div className={`vehicle-hud ${touch ? 'vehicle-hud--touch' : ''}`} ref={hudRef}>
       {hint && (
         <div className="vehicle-hud__hint">
-          <kbd>{hint === 'engine' ? (touch ? '🔑' : 'C') : 'P'}</kbd> {t(`hint.${hint}`)}
+          <kbd>{hint === 'engine' ? (touch ? '🔑' : 'I') : 'P'}</kbd> {t(`hint.${hint}`)}
         </div>
       )}
       <span className="vehicle-hud__name">{t(`vehicle.${active}`)}</span>
