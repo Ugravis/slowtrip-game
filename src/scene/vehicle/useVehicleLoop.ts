@@ -223,7 +223,7 @@ export const useVehicleLoop = (
     const toggles = vehicles[id]
     const { handbrake } = toggles
     const fuel = vehicleFuel[id]
-    // The driver turns the key from the seat (C held starts, pressed stops); a dry tank or a broken engine stalls it.
+    // The driver turns the key from the seat (I held starts, pressed stops); a dry tank or a broken engine stalls it.
     const ignition = vehicleIgnition[id]
     const damage = vehicleDamage[id]
     const canRun = !fuel.empty && !damage.broken

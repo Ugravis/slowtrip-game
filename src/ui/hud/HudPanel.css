@@ -2,15 +2,25 @@
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
   bottom: max(12px, env(safe-area-inset-bottom));
+  max-height: calc(100% - 2 * max(12px, env(safe-area-inset-bottom)));
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* Taller than the screen: scrolls (the wheel over a panel, a drag on touch). The FPS meter stays above it. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
   pointer-events: none;
+}
+.hud-stack > * {
+  flex: none;
 }
 /* Touch: the joystick owns the bottom-left corner. */
 .hud-stack.is-touch {
   bottom: auto;
   top: max(56px, env(safe-area-inset-top));
+  max-height: calc(100% - max(56px, env(safe-area-inset-top)) - 12px);
 }
 .hud-panel {
   /* One width for every panel, sized for the widest (Wheels). */

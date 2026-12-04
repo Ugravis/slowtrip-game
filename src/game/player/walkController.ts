@@ -25,6 +25,8 @@ export interface WalkSettings {
   /** Take-off speed of a jump, in m/s. */
   jumpSpeed: number
   gravity: number
+  /** Gravity multiplier on the way down: a game-like fall, quick after a jump or a flight. */
+  fallGravity: number
   /** Eye height above the feet, in meters. */
   eyeHeight: number
 }
@@ -36,6 +38,7 @@ export const DEFAULT_WALK_SETTINGS: WalkSettings = {
   airControl: 0.15,
   jumpSpeed: 4.2,
   gravity: 9.81,
+  fallGravity: 2.5,
   eyeHeight: 1.65,
 }
 
@@ -78,7 +81,7 @@ export const walkIntent = (state: WalkState, input: InputFrame, settings: WalkSe
   v.z += (tz * speed - v.z) * k
 
   if (state.grounded) v.y = input.vertical > 0 ? settings.jumpSpeed : 0
-  v.y = Math.max(v.y - settings.gravity * dt, -TERMINAL_SPEED)
+  v.y = Math.max(v.y - settings.gravity * (v.y < 0 ? settings.fallGravity : 1) * dt, -TERMINAL_SPEED)
 
   return { x: v.x * dt, y: v.y * dt, z: v.z * dt }
 }

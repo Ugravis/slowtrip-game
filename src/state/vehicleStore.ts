@@ -123,7 +123,7 @@ export const vehicleFuel: Record<VehicleId, FuelTank> =
 if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
 
 /**
- * Each vehicle's engine switch, off at start: the driver starts it (C held), longer for heavier vehicles. Stepped with the
+ * Each vehicle's engine switch, off at start: the driver starts it (I held), longer for heavier vehicles. Stepped with the
  * physics, so kept out of React state like the fuel; the HUD polls it.
  */
 export const vehicleIgnition: Record<VehicleId, Ignition> =

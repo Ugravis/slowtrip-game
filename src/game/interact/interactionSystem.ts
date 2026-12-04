@@ -14,6 +14,11 @@ export class InteractionSystem {
   private holding: InteractableZone | null = null
   private readonly scratch: Vec3 = { x: 0, y: 0, z: 0 }
 
+  /** Every registered zone (debug markers). */
+  get all(): readonly InteractableZone[] {
+    return this.zones
+  }
+
   /** Returns an unregister function. */
   add(zone: InteractableZone): () => void {
     this.zones.push(zone)

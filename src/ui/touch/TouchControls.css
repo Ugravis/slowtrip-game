@@ -79,3 +79,11 @@
   height: 72px;
   font-size: 30px;
 }
+/* Quick menu, top center: clear of the HUD column (left) and the debug panel (right). */
+.touch-btn--quick {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+}

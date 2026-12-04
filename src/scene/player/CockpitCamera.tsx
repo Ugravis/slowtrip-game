@@ -23,7 +23,7 @@ const COCKPIT_NEAR = 0.05
 export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
   const camera = useThree((s) => s.camera)
   const look = useRef(createCockpitLook())
-  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false }), [])
+  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleId | null }), [])
 
   useFrame((_, delta) => {
     const { mode, vehicleView } = usePlayerStore.getState()
@@ -40,6 +40,11 @@ export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, 
     tmp.active = active
     if (!active) return
     const id = useVehicleStore.getState().active
+    // Another vehicle: eyes on the road.
+    if (id !== tmp.vehicle) {
+      look.current = createCockpitLook()
+      tmp.vehicle = id
+    }
     const chassis = chassisRefs[id].current
     if (!chassis) return
     const frame = inputManager.consumeFrame()

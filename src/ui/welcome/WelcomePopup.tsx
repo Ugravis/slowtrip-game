@@ -22,18 +22,21 @@ const SHIFT: Cap = { key: 'welcome.cap.shift' }
 const KEYS: { caps: Cap[][]; label: MessageKey }[] = [
   { caps: [['Z', 'Q', 'S', 'D']], label: 'welcome.key.drive' },
   { caps: [[{ key: 'welcome.cap.click' }]], label: 'welcome.key.look' },
-  { caps: [['A']], label: 'welcome.key.interact' },
+  { caps: [[{ key: 'welcome.cap.wheel' }]], label: 'welcome.key.zoom' },
+  { caps: [['X']], label: 'welcome.key.quick' },
+  { caps: [['E'], ['C']], label: 'welcome.key.interact' },
   { caps: [['E']], label: 'welcome.key.use' },
   { caps: [['T']], label: 'welcome.key.winch' },
   { caps: [['Y'], ['H']], label: 'welcome.key.winchDrum' },
   { caps: [[SHIFT, 'T']], label: 'welcome.key.winchSwitch' },
   { caps: [['Tab'], [SHIFT, 'Tab']], label: 'welcome.key.switch' },
-  { caps: [['C']], label: 'welcome.key.ignition' },
+  { caps: [['I']], label: 'welcome.key.ignition' },
   { caps: [['P']], label: 'welcome.key.handbrake' },
   { caps: [['L']], label: 'welcome.key.lights' },
   { caps: [['R']], label: 'welcome.key.upright' },
   { caps: [['V']], label: 'welcome.key.view' },
   { caps: [['F']], label: 'welcome.key.fly' },
+  { caps: [['Esc']], label: 'welcome.key.free' },
 ]
 
 /**

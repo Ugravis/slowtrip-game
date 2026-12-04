@@ -1,18 +1,27 @@
-/* Top-right column: the debug panel at leva's own width, then whatever stacks under it (controls hint). */
+/*
+ * Right column, full height: the debug panel at leva's own width on top, whatever stacks under it
+ * (controls hint) pushed to the bottom; all at one width. Only its panels take the mouse.
+ */
 .debug-column {
   position: absolute;
   top: 10px;
   right: 10px;
+  bottom: 10px;
   width: 280px;
-  max-height: calc(100% - 20px);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  pointer-events: none;
+}
+.debug-column > * {
+  pointer-events: auto;
 }
 /* The panel scrolls inside the column; what follows it stays in view. */
 .debug-column__panel {
   min-height: 0;
   overflow-y: auto;
+  /* Unfolding a folder must not scroll the panel to follow what was in view. */
+  overflow-anchor: none;
   border-radius: 10px;
 }
 .debug-column > :not(.debug-column__panel) {

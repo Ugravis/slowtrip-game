@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { inputManager } from '@/game/input'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
-import { loadHideWelcome } from '@/state/welcomeStorage'
+import { loadHideAimTip, loadHideWelcome } from '@/state/welcomeStorage'
 import { GameCanvas } from '@/scene/GameCanvas'
 import { DebugPanel } from '@/ui/debug/DebugPanel'
 import { BiomeLegend } from '@/ui/hud/BiomeLegend'
@@ -27,24 +28,44 @@ import { TirePressurePanel } from '@/ui/hud/TirePressurePanel'
 import { StationBar } from '@/ui/hud/StationBar'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
 import { WinchPanel } from '@/ui/hud/WinchPanel'
+import { AimTip } from '@/ui/welcome/AimTip'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
+import { Crosshair } from '@/ui/quick/Crosshair'
+import { QuickMenu } from '@/ui/quick/QuickMenu'
 import '@/styles/global.css'
 
 export const App = () => {
   const isTouch = useIsTouchDevice()
   const [welcome, setWelcome] = useState(() => !loadHideWelcome())
-  const closeWelcome = useCallback(() => setWelcome(false), [])
+  // Then the aim mode tip (desktop), unless hidden too.
+  const [aimTip, setAimTip] = useState(() => !loadHideAimTip())
+  const showAimTip = aimTip && !isTouch
+  // The dialogs need the cursor: the first key press must not take the mouse meanwhile.
+  useEffect(() => {
+    inputManager.lockBlocked = welcome || showAimTip
+  }, [welcome, showAimTip])
+  // Closing it is a click: the scene takes the mouse right away, unless the tip comes next.
+  const closeWelcome = useCallback(() => {
+    setWelcome(false)
+    if (!isTouch && !showAimTip) inputManager.lockPointer?.()
+  }, [isTouch, showAimTip])
+  const closeAimTip = useCallback((aim: boolean) => {
+    setAimTip(false)
+    inputManager.lockBlocked = false
+    if (aim) inputManager.lockPointer?.()
+  }, [])
   // Orbit controls need the raw touches in map view.
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const map = useDebugStore((s) => s.map)
   const onFoot = usePlayerStore((s) => s.mode === 'onFoot')
   const walking = onFoot && cameraMode === 'player'
+  const flying = onFoot && cameraMode === 'fly'
   const driving = !onFoot && cameraMode === 'player'
   return (
     <div className="app">
       <GameCanvas />
       {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
-      {walking && <InteractPrompt touch={isTouch} />}
+      {(walking || flying) && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
       {driving && <CargoDialog />}
       {driving && <IgnitionPrompt />}
@@ -68,7 +89,10 @@ export const App = () => {
       )}
       <BiomeLegend />
       <DebugPanel>{!isTouch && <ControlsHint />}</DebugPanel>
+      {!isTouch && <Crosshair />}
+      <QuickMenu touch={isTouch} />
       {welcome && <WelcomePopup touch={isTouch} onClose={closeWelcome} />}
+      {!welcome && showAimTip && <AimTip onClose={closeAimTip} />}
     </div>
   )
 }

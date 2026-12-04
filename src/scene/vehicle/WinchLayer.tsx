@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Group, type InstancedMesh } from 'three'
 import type { Vec3 } from '@/game/core/math'
+import { inputManager } from '@/game/input'
 import type { VehicleId } from '@/game/vehicle'
 import type { Anchor } from '@/game/winch'
 import { useVehicleStore } from '@/state/vehicleStore'
@@ -35,7 +36,7 @@ interface Props {
 /**
  * World-space winch visuals: the hooked cables (see `WinchCables`), and while the winch menu picks
  * an anchor, a pulsing white dot on each anchor the cable reaches. Picking projects the few dots
- * to the screen on click or tap: no raycast. Also tells the winches which ground cables bend over.
+ * to the screen on click or tap (on the center dot while the mouse is captured): no raycast. Also tells the winches which ground cables bend over.
  */
 export const WinchLayer = ({ chassisRefs, groundAt }: Props) => {
   const camera = useThree((s) => s.camera)
@@ -177,9 +178,14 @@ export const WinchLayer = ({ chassisRefs, groundAt }: Props) => {
       e.target === canvas || (e.target instanceof HTMLElement && e.target.classList.contains('touch-look'))
     const onDown = (e: PointerEvent): void => {
       if (!useWinchStore.getState().selecting || !onView(e)) return
-      const i = nearest(e.clientX, e.clientY, e.pointerType === 'touch' ? HIT_PX.touch : HIT_PX.mouse)
+      // Mouse captured: aimed with the center dot.
+      const rect = canvas.getBoundingClientRect()
+      const locked = document.pointerLockElement === canvas || inputManager.softLocked
+      const x = locked ? rect.left + rect.width / 2 : e.clientX
+      const y = locked ? rect.top + rect.height / 2 : e.clientY
+      const i = nearest(x, y, e.pointerType === 'touch' ? HIT_PX.touch : HIT_PX.mouse)
       if (i < 0) return
-      // Taken: no drag-to-look, no look on touch.
+      // Taken: no look on touch.
       e.stopImmediatePropagation()
       e.preventDefault()
       useWinchStore.getState().pick(inReach.current[i]!)

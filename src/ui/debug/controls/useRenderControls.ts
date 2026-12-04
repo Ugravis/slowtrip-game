@@ -31,6 +31,11 @@ export const useRenderControls = (): void => {
       hint: 'Winch anchor candidates. Green: kept. Orange: dropped, bigger prop nearby. Red: too small.',
       onChange: onEdit<boolean>((v) => s.setFlags({ showAnchorCandidates: v })),
     },
+    'interaction points': {
+      value: s.showInteractionPoints,
+      hint: 'A white dot on every interaction: doors, switches, helms, vehicle doors, fuel, repair and cargo zones.',
+      onChange: onEdit<boolean>((v) => s.setFlags({ showInteractionPoints: v })),
+    },
     stats: { value: s.showStats, onChange: onEdit<boolean>((v) => s.setFlags({ showStats: v })) },
     Fog: folder(
       {

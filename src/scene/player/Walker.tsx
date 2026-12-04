@@ -21,7 +21,7 @@ import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { useDebugStore } from '@/state/debugStore'
 import { INTERIOR_HOSTS, interiorDoors, interiorOf, type InteriorHost } from '@/state/interiorStore'
 import { trailerViews } from '@/scene/trailer/trailerViews'
-import { usePlayerStore, type FootTarget } from '@/state/playerStore'
+import { flyStart, usePlayerStore, type FootTarget } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 
 const MAX_DT = 0.1
@@ -34,8 +34,11 @@ const FALL_RESCUE_DEPTH = 2
 /** Exit spots are searched for ground from this high above the chassis. */
 const EXIT_RAY_HEIGHT = 3
 const DEG = Math.PI / 180
+/** Flying, a vehicle is in reach only with the walker's feet this close to its chassis height, in meters. */
+const FLY_REACH_HEIGHT = 3
 
 const UP = new Vector3(0, 1, 0)
+const ZERO_MOVE = { x: 0, z: 0 }
 
 const BOUNDS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, bodyBounds(VEHICLES[id].spec)])) as Record<VehicleId, Bounds>
 
@@ -47,9 +50,13 @@ interface Props {
 /**
  * First-person walker: a capsule moved by Rapier's character controller (slopes,
  * steps, vehicles and lab blocks block it). E gets in the nearest vehicle within
- * reach, or out of the driven one. E opens and closes a vehicle's doors; through an open doorway the
+ * reach (a door in reach comes first), C out of the driven one. E opens and closes a vehicle's doors; through an open doorway the
  * walker steps into its room and walks there in chassis space (see `moveCabin`), riding along with the
- * body. Seen as a mannequin from the fly and map views.
+ * body. Seen as a mannequin from the map view.
+ *
+ * Flying is the walker too: F takes off from where the player stands (out of the seat first), F again
+ * lands the walker where the fly camera is, falling if it is in the air. In flight E opens doors and
+ * gets in the vehicle in reach, Tab takes the wheel of the next vehicle.
  */
 export const Walker = ({ chassisRefs, groundAt }: Props) => {
   const camera = useThree((s) => s.camera)
@@ -101,7 +108,11 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   }, [world, rapier])
 
   // Back in the driver's seat on respawn and on a new map.
-  useEffect(() => usePlayerStore.getState().setMode('driving'), [respawnToken])
+  useEffect(() => {
+    usePlayerStore.getState().setMode('driving')
+    const debug = useDebugStore.getState()
+    if (debug.cameraMode === 'fly') debug.setCameraMode('player')
+  }, [respawnToken])
 
   /** Fills `tmp.poses` from the interpolated chassis poses. */
   const readPoses = (): void => {
@@ -158,9 +169,42 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     readPoses()
     const p = state.current.position
     const id = nearestInReach(tmp.mounted, p.x, p.z)
-    if (!id) return
+    if (!id || Math.abs(p.y - tmp.mounted.find((m) => m.id === id)!.pose.position.y) > FLY_REACH_HEIGHT) return
+    takeWheel(id)
+  }
+
+  /** In the driver's seat of `id`, from the ground or from the air. */
+  const takeWheel = (id: VehicleId): void => {
+    cabin.current = null
     useVehicleStore.getState().setActive(id)
     usePlayerStore.getState().setMode('driving')
+    const debug = useDebugStore.getState()
+    if (debug.cameraMode === 'fly') debug.setCameraMode('player')
+  }
+
+  /** Taking off: out of the seat or the room first, the flight starts where the camera is, looking the same way. */
+  const takeOff = (): void => {
+    const { mode, aboard } = usePlayerStore.getState()
+    if (mode === 'driving') getOut()
+    const c = cabin.current
+    const chassis = aboard && c ? chassisFrame(aboard) : null
+    if (chassis && c) alight(chassis, c)
+    cabin.current = null
+    usePlayerStore.getState().setAboard(null)
+    tmp.euler.setFromQuaternion(camera.quaternion, 'YXZ')
+    flyStart.position.x = camera.position.x
+    flyStart.position.y = camera.position.y
+    flyStart.position.z = camera.position.z
+    flyStart.yaw = tmp.euler.y
+    flyStart.pitch = tmp.euler.x
+  }
+
+  /** Landing: the walker stands where the fly camera is, and falls from there. */
+  const land = (): void => {
+    tmp.euler.setFromQuaternion(camera.quaternion, 'YXZ')
+    tmp.position.copy(camera.position)
+    tmp.position.y -= DEFAULT_WALK_SETTINGS.eyeHeight
+    state.current = createWalkState(tmp.position, tmp.euler.y, tmp.euler.x)
   }
 
   /** Chassis pose of `id` (a vehicle or a trailer) read into `tmp.quaternion` and `tmp.inverse`. Null when not mounted. */
@@ -201,12 +245,6 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     usePlayerStore.getState().setAboard(null)
   }
 
-  /** From inside, at the helm: in the driver's seat without getting out. */
-  const takeHelm = (id: VehicleId): void => {
-    cabin.current = null
-    useVehicleStore.getState().setActive(id)
-    usePlayerStore.getState().setMode('driving')
-  }
 
   /**
    * The view inside: feet and look in chassis space, carried by the body. In a doorway the view's up
@@ -247,7 +285,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     else if (use.kind === 'switch') setTarget({ kind: 'switch', vehicle: id, fixture: spec.switches![use.index]!.id, on: doors.on[use.index]! })
     else setTarget({ kind: 'door', vehicle: id, opening: spec.openings[use.opening]!.id, open: doors.open[use.opening]! })
     if (!pressed || !use) return
-    if (use.kind === 'helm') takeHelm(id as VehicleId)
+    if (use.kind === 'helm') takeWheel(id as VehicleId)
     else if (use.kind === 'switch') doors.flip(use.index)
     else doors.toggle(use.opening)
   }
@@ -279,17 +317,55 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     return false
   }
 
-  useEffect(
-    () =>
-      inputManager.onAction((action) => {
-        if (action !== 'interact' || useDebugStore.getState().cameraMode !== 'player') return
-        const { mode, aboard } = usePlayerStore.getState()
+  useEffect(() => {
+    const offAction = inputManager.onAction((action) => {
+      const cameraMode = useDebugStore.getState().cameraMode
+      if (cameraMode === 'map') return
+      const { mode, aboard } = usePlayerStore.getState()
+      if (action === 'interact') {
         if (mode === 'driving') getOut()
         else if (!aboard) getIn()
-      }),
+      } else if (action === 'getOut') {
+        if (mode === 'driving') getOut()
+      } else if ((action === 'switchVehicle' || action === 'previousVehicle') && mode === 'onFoot') {
+        // On foot or flying, Tab takes the wheel of the next vehicle (driving, the vehicle store switches).
+        const { active } = useVehicleStore.getState()
+        const n = VEHICLE_IDS.length
+        takeWheel(VEHICLE_IDS[(VEHICLE_IDS.indexOf(active) + (action === 'switchVehicle' ? 1 : -1) + n) % n]!)
+      }
+    })
+    // Every way into or out of the fly view (F, the debug panel) goes through here.
+    const offCamera = useDebugStore.subscribe((s, prev) => {
+      if (s.cameraMode === prev.cameraMode) return
+      if (s.cameraMode === 'fly') takeOff()
+      else if (prev.cameraMode === 'fly') land()
+    })
+    return () => {
+      offAction()
+      offCamera()
+    }
     // The handlers only read refs and stores.
-    [],
-  )
+  }, [])
+
+  /** A frame in flight: the walker rides the fly camera, doors and vehicles in reach are offered. */
+  const flying = (nearby: VehicleId | null): void => {
+    const s = state.current
+    const p = s.position
+    p.x = camera.position.x
+    p.y = camera.position.y - DEFAULT_WALK_SETTINGS.eyeHeight
+    p.z = camera.position.z
+    // The fly camera consumes the frame: read the action key without taking it.
+    const use = inputManager.readAxes().use
+    const pressed = use && !useHeld.current
+    useHeld.current = use
+    outsideRooms(ZERO_MOVE, pressed)
+    readPoses()
+    let reach = nearestInReach(tmp.mounted, p.x, p.z)
+    if (reach && Math.abs(p.y - tmp.mounted.find((m) => m.id === reach)!.pose.position.y) > FLY_REACH_HEIGHT) reach = null
+    if (reach !== nearby) usePlayerStore.getState().setNearby(reach)
+    // E gets in, unless it just worked a door.
+    if (pressed && reach && !usePlayerStore.getState().target) takeWheel(reach)
+  }
 
   useFrame((_, delta) => {
     const { mode, nearby, setNearby, aboard } = usePlayerStore.getState()
@@ -298,7 +374,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     const s = state.current
     const body = bodyRef.current
     if (body) {
-      body.visible = onFoot && cameraMode !== 'player'
+      body.visible = onFoot && cameraMode === 'map'
       const c = cabin.current
       const chassis = aboard && body.visible && c ? chassisFrame(aboard) : null
       if (chassis && c) {
@@ -310,7 +386,11 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       }
     }
     const k = kcc.current
-    // Frozen while the fly or map camera is on.
+    if (onFoot && cameraMode === 'fly') {
+      flying(nearby)
+      return
+    }
+    // Frozen while the map camera is on.
     if (!onFoot || cameraMode !== 'player' || !k) return
 
     const dt = Math.min(delta, MAX_DT)
@@ -343,6 +423,8 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     readPoses()
     const reach = nearestInReach(tmp.mounted, p.x, p.z)
     if (reach !== nearby) setNearby(reach)
+    // E gets in, unless it just worked a door.
+    if (pressed && reach && !usePlayerStore.getState().target) takeWheel(reach)
   })
 
   return (

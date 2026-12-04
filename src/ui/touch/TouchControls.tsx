@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { inputManager, type InputAction } from '@/game/input'
 import { VEHICLES } from '@/game/vehicle'
 import { useInteractStore } from '@/state/interactStore'
+import { closeQuickMenu, openQuickMenu, useQuickMenuStore } from '@/state/quickMenuStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
@@ -26,7 +27,7 @@ const LOOK_SENSITIVITY = 0.005
 /**
  * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
  * Side buttons: ignition (held) / handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
- * get in / sprint / jump / fly on foot, boost / altitude / back when flying.
+ * get in / sprint / jump / fly on foot, get in / boost / altitude / land when flying; the quick menu in every mode.
  */
 export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
@@ -40,9 +41,12 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const usable = useInteractStore((s) => s.usable)
   const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
   const winchOn = useWinchStore(winchMenuOpen)
+  const quickOpen = useQuickMenuStore((s) => s.open)
   const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
+  /** Second finger on the look area: pinching zooms the camera. */
+  const pinch = useRef<{ x: number; y: number; id: number; distance: number } | null>(null)
   const [knob, setKnob] = useState({ x: 0, y: 0 })
   const [boost, setBoost] = useState(false)
 
@@ -50,7 +54,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   useEffect(() => () => inputManager.clearSource(SOURCE_ID), [])
   // The use button goes away with the target under a finger: let go of the key, or the next press is missed.
   useEffect(() => {
-    if (footTarget || !axes.current.use || mode !== 'walk') return
+    if (footTarget || !axes.current.use || mode === 'drive') return
     axes.current.use = false
     publish()
   }, [footTarget, mode])
@@ -85,18 +89,34 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   }
 
   const onLookDown = (e: PointerEvent<HTMLDivElement>): void => {
-    lookPointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    const p = lookPointer.current
+    if (p && !pinch.current) pinch.current = { x: e.clientX, y: e.clientY, id: e.pointerId, distance: Math.hypot(e.clientX - p.x, e.clientY - p.y) }
+    else if (!p) lookPointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onLookMove = (e: PointerEvent<HTMLDivElement>): void => {
     const p = lookPointer.current
-    if (!p || p.id !== e.pointerId) return
-    inputManager.addLook(-(e.clientX - p.x) * LOOK_SENSITIVITY, -(e.clientY - p.y) * LOOK_SENSITIVITY)
-    p.x = e.clientX
-    p.y = e.clientY
+    const q = pinch.current
+    if (!p) return
+    const moved = p.id === e.pointerId ? p : q?.id === e.pointerId ? q : null
+    if (!moved) return
+    if (!q) inputManager.addLook(-(e.clientX - p.x) * LOOK_SENSITIVITY, -(e.clientY - p.y) * LOOK_SENSITIVITY)
+    moved.x = e.clientX
+    moved.y = e.clientY
+    if (!q) return
+    // Fingers apart: closer in (the zoom is a log distance factor).
+    const distance = Math.hypot(q.x - p.x, q.y - p.y)
+    if (q.distance > 0 && distance > 0) inputManager.addZoom(-Math.log(distance / q.distance))
+    q.distance = distance
   }
-  const onLookUp = (): void => {
-    lookPointer.current = null
+  const onLookUp = (e: PointerEvent<HTMLDivElement>): void => {
+    if (pinch.current?.id === e.pointerId) pinch.current = null
+    else if (lookPointer.current?.id === e.pointerId) {
+      // The second finger, if any, goes on looking alone.
+      const q = pinch.current
+      lookPointer.current = q ? { x: q.x, y: q.y, id: q.id } : null
+      pinch.current = null
+    }
   }
 
   const setVertical = (v: number) => (): void => {
@@ -137,7 +157,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
         <div className="touch-joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
       {mode === 'drive' && (
-        // Held like the C key: cranks until the engine starts; a tap while it runs stops it.
+        // Held like the I key: cranks until the engine starts; a tap while it runs stops it.
         <button
           className={`touch-btn touch-btn--ignition ${engineOn ? 'is-active' : ''}`}
           onPointerDown={setIgnition(true)}
@@ -195,7 +215,14 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           )}
         </div>
       )}
-      {mode === 'walk' && footTarget && (
+      <button
+        className={`touch-btn touch-btn--quick ${quickOpen ? 'is-active' : ''}`}
+        aria-label="quick"
+        onPointerDown={() => (quickOpen ? closeQuickMenu(false) : openQuickMenu())}
+      >
+        ☰
+      </button>
+      {mode !== 'drive' && footTarget && (
         // Like the E key: a door opens or closes, or the walker takes the wheel, once per press.
         <button
           className="touch-btn touch-btn--use is-active"
@@ -225,6 +252,11 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
       )}
       {mode === 'fly' && (
         <div className="touch-buttons">
+          {nearby && (
+            <button className="touch-btn is-active" onPointerDown={trigger('interact')}>
+              🚙
+            </button>
+          )}
           <button className={`touch-btn ${boost ? 'is-active' : ''}`} onPointerDown={toggleBoost}>
             ⚡
           </button>

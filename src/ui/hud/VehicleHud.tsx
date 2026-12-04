@@ -18,7 +18,7 @@ const SOURCE_ID = 'vehicle-hud'
 
 type Hint = 'engine' | 'handbrake' | null
 
-/** Ignition held from the engine tag, like the C key. */
+/** Ignition held from the engine tag, like the I key. */
 const setIgnition = (on: boolean) => (): void => inputManager.setAxes(SOURCE_ID, { ...NEUTRAL_AXES, ignition: on })
 
 /** Keeps the keys for driving: a clicked tag must not take the focus. */
@@ -81,7 +81,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
       <span className="vehicle-hud__speed">
         <span ref={speedRef}>0</span> km/h
       </span>
-      {/* Held like the C key: cranks until the engine starts; a click while it runs stops it. */}
+      {/* Held like the I key: cranks until the engine starts; a click while it runs stops it. */}
       <button
         ref={engineRef}
         className="vehicle-hud__tag vehicle-hud__engine"
