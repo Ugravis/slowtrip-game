@@ -8,6 +8,7 @@ import { mixTracks, trackForceCap } from './hydrostatic'
 import { solveTrack } from './trackContact'
 import { DT, IDLE, createFlatWorld, createTracked, run } from './testBench'
 import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
+import { beltLoop, beltPointCount } from './trackLayout'
 import { VEHICLES } from './vehicleConfig'
 
 beforeAll(async () => {
@@ -257,4 +258,26 @@ describe('tracked lamps', () => {
         for (const p of [lamps.head, lamps.tail])
           for (const side of [-1, 1]) expect(onFace({ ...p, x: side * p.x }, spec.body)).toBe(true)
       })
+})
+
+describe('belt loop', () => {
+  it('runs over a log touched between two road wheels, straight between them otherwise', () => {
+    const idler = { y: 0, z: -1, radius: 0.3 }
+    const sprocket = { y: 0, z: 1, radius: 0.3 }
+    const roadZ = [-0.5, 0, 0.5]
+    const hubs = [-0.2, -0.2, -0.2]
+    const n = beltPointCount(3)
+    const out = new Float32Array(n * 2)
+    const along = new Float32Array(n)
+    const gapY = (touch?: number[]) => {
+      beltLoop(idler, sprocket, roadZ, hubs, 0.2, 0.02, out, along, touch)
+      // Points: the sprocket's arc, then rear wheel, gap, middle wheel, gap (the front one), front wheel.
+      const ys: number[] = []
+      for (let i = 0; i < n; i++) if (Math.abs(out[i * 2]! + 0.25) < 0.2 && out[i * 2]! > -0.5 && out[i * 2]! < 0) ys.push(out[i * 2 + 1]!)
+      return Math.max(...ys)
+    }
+    expect(gapY()).toBeCloseTo(-0.42, 5)
+    // A log's top 10 cm up, touched by the middle wheel's stretch 20 cm ahead of its hub.
+    expect(gapY([NaN, NaN, -0.2, -0.3, NaN, NaN])).toBeCloseTo(-0.28, 5)
+  })
 })

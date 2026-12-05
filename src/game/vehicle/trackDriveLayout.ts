@@ -26,7 +26,7 @@ const PUMP_RADIUS = 0.15
 const PUMP_LENGTH = 0.45
 const HOSE_RADIUS = 0.03
 const HOSE_X = 0.3
-/** The pump's two ports, either side of its middle underneath; how deep a hose goes into the motor. */
+/** The pump's two ports, either side of its middle underneath; how deep a hose's end goes into a port. */
 const PORT_SPREAD = 0.06
 const PORT_DEPTH = 0.02
 /** Travel motor (in the sprocket's hub, inboard) and final drive: radius and length. */
@@ -60,18 +60,18 @@ export const buildTrackDriveLayout = (spec: TrackedSpec): TrackDrivePart[] => {
     const portY = s.y + HUB_RADIUS / 2
     for (const side of [-1, 1]) {
       parts.push({ shape: 'cylinder', layer: 'engine', axis: 'x', center: hub(side), radius: HUB_RADIUS, length: HUB_LENGTH })
-      // Out of the pump's underside (both side by side), down to the motor's port height, across to the
-      // hose's run inboard of the frame, along to the sprocket, into the motor.
+      // Out of the pump's underside (both side by side), just under it across to the hose's run inboard
+      // of the frame, down to the motor's port height, along to the sprocket, into the motor. A pump off
+      // to one side: the far hose crosses over the near one's run.
       const px = pump.x + side * PORT_SPREAD
       const x = side * HOSE_X
-      // A pump off to one side: the far hose crosses under the near one's run, a hose's width further on.
-      const crosses = Math.sign(pump.x) === -side && Math.abs(pump.x) > HOSE_X - PORT_SPREAD
-      const lz = pump.z + (crosses ? toward * 3 * HOSE_RADIUS : 0)
+      const near = Math.sign(pump.x) === side && Math.abs(pump.x) > HOSE_X - PORT_SPREAD
+      const under = pump.y - PUMP_RADIUS - 2 * HOSE_RADIUS - (near ? 3 * HOSE_RADIUS : 0)
       const path: Vec3[] = [
-        { x: px, y: pump.y, z: pump.z },
-        { x: px, y: portY, z: pump.z },
-        { x: px, y: portY, z: lz },
-        { x, y: portY, z: lz },
+        { x: px, y: pump.y - Math.sqrt(PUMP_RADIUS ** 2 - PORT_SPREAD ** 2) + PORT_DEPTH, z: pump.z },
+        { x: px, y: under, z: pump.z },
+        { x, y: under, z: pump.z },
+        { x, y: portY, z: pump.z },
         { x, y: portY, z: s.z },
         { x: side * (face + PORT_DEPTH), y: portY, z: s.z },
       ]

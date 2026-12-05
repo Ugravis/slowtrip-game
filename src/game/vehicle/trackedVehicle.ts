@@ -147,6 +147,11 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   readonly tirePressure = NOMINAL_PRESSURE
   /** Actual belt speed per side (left, right), in m/s, as of the last step: rendering. */
   readonly trackSpeed: [number, number] = [0, 0]
+  /**
+   * Per road wheel, chassis space (z, y): where its flat stretch of belt last touched the ground, or NaN
+   * off it or up a run. Off the hub (a log between two road wheels), the belt is drawn over it.
+   */
+  readonly beltTouch: Float32Array
   private readonly sideLoad: [number, number] = [0, 0]
   private readonly pushed: [number, number] = [0, 0]
   private readonly ground: [number, number] = [0, 0]
@@ -185,6 +190,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     this.guarded.fill(false)
     this.bumpPushOut = 8
     this.lastAxle = spec.axles.length - 1
+    this.beltTouch = new Float32Array(this.wheels.length * 2).fill(NaN)
     const zs = spec.axles.map((a) => a.z)
     const susp = spec.suspension
     if (susp.kind === 'torsion') {
@@ -286,6 +292,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
         onRun = true
       }
     }
+    this.touch(i, onRun ? null : hit)
     if (!hit) return null
     const length = Math.min(drop / slant, longest)
     // On the flat the road wheel carries the belt straight under its hub; up a run, where it meets the obstacle.
@@ -297,6 +304,19 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     super.dispose()
     for (const c of this.hulls) if (this.hullWorld.getCollider(c.handle)) this.hullWorld.removeCollider(c, false)
     this.hulls.length = 0
+  }
+
+  /** Records where wheel `i`'s flat stretch touched the ground (see `beltTouch`), chassis space. */
+  private touch(i: number, hit: { point: Vec3 } | null): void {
+    if (!hit) {
+      this.beltTouch[i * 2] = this.beltTouch[i * 2 + 1] = NaN
+      return
+    }
+    const t = this.chassis.translation()
+    const q = this.chassis.rotation()
+    const local = rotate({ x: -q.x, y: -q.y, z: -q.z, w: q.w }, sub(hit.point, t))
+    this.beltTouch[i * 2] = local.z
+    this.beltTouch[i * 2 + 1] = local.y
   }
 
   /** A rigid frame lifts wheel `i` this far at the equalizer's angle `angle` (left noses up when positive). */
