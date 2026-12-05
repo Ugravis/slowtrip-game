@@ -85,7 +85,8 @@
   gap: 12px;
   min-height: 0;
 }
-/* One card for the figures, laid out as before: a hairline between them, the card's edge clips the outer ones. */
+/* One card for the figures, laid out as before: a short rule midway between two, as tall as their text;
+   the card's edge clips the one left of each row's first figure. */
 .garage__kpis {
   display: flex;
   flex-wrap: wrap;
@@ -95,11 +96,18 @@
   overflow: hidden;
 }
 .garage__kpi {
+  position: relative;
   flex: 1 1 120px;
   padding: 8px 12px;
-  box-shadow:
-    -1px 0 0 var(--garage-line),
-    0 -1px 0 var(--garage-line);
+}
+.garage__kpi::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: rgb(255 255 255 / 0.14);
 }
 .garage__kpi dt {
   font-size: 11px;
@@ -667,6 +675,10 @@
     flex: 1 1 30%;
     min-width: 0;
     padding: 6px 8px;
+  }
+  .garage__kpi::before {
+    top: 8px;
+    bottom: 8px;
   }
   .garage__kpi dd {
     font-size: 13px;
