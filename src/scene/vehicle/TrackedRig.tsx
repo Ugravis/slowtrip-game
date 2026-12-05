@@ -31,8 +31,9 @@ const ROAD_WHEEL_WIDTH = 0.7
 const ARM_LEAD = 0.4
 const ARM_RADIUS = 0.04
 const SPINDLE_RADIUS = 0.035
-/** Bracket holding a spring and its arm's pivot under the frame: thickness, and overhang past them. */
-const BRACKET_THICKNESS = 0.06
+/** Block from the frame's rail out over each spring: height, length, and overhang past the spring. */
+const BRACKET_HEIGHT = 0.08
+const BRACKET_LENGTH = 0.14
 const BRACKET_OVERHANG = 0.06
 /** Tread texture: one grouser per `PITCH`, drawn on a few pixels. */
 const TREAD_PIXELS = 32
@@ -154,7 +155,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     [points, roadZ.length],
   )
 
-  // Brackets from the frame's rail out over each spring and back over its arm's pivot: fixed to the hull.
+  // Brackets: a block from the frame's rail out over each spring, fixed to the hull.
   useLayoutEffect(() => {
     const mesh = bracketsRef.current
     if (!mesh) return
@@ -162,10 +163,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     const inner = RAIL_X
     const outer = spec.springSpacing + BRACKET_OVERHANG
     wheels.forEach((w, i) => {
-      const back = w.mount.z + BRACKET_OVERHANG
-      const front = w.mount.z - ARM_LEAD - BRACKET_OVERHANG
-      dummy.position.set((w.side * (inner + outer)) / 2, w.mount.y, (back + front) / 2)
-      dummy.scale.set(outer - inner, BRACKET_THICKNESS, back - front)
+      dummy.position.set((w.side * (inner + outer)) / 2, w.mount.y, w.mount.z)
+      dummy.scale.set(outer - inner, BRACKET_HEIGHT, BRACKET_LENGTH)
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)
     })
