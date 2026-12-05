@@ -43,6 +43,8 @@ interface PlayerState {
   aboard: InteriorHost | null
   /** What E does on foot, null when nothing in reach. */
   target: FootTarget | null
+  /** Crouched on foot (C): lower eye, slower walk. Getting in or taking off stands up. */
+  crouched: boolean
   setMode: (mode: PlayerMode) => void
   setView: (view: VehicleView) => void
   /** Next driving view; `rear`: the rear view is offered (see `rearViewOffered` in `vehicleViews`). */
@@ -51,6 +53,7 @@ interface PlayerState {
   setAboard: (id: InteriorHost | null) => void
   /** Written only when it changes. */
   setTarget: (target: FootTarget | null) => void
+  setCrouched: (crouched: boolean) => void
 }
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
@@ -59,7 +62,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   nearby: null,
   aboard: null,
   target: null,
-  setMode: (mode) => set({ mode, nearby: null, aboard: null, target: null }),
+  crouched: false,
+  setMode: (mode) => set({ mode, nearby: null, aboard: null, target: null, crouched: false }),
   setView: (vehicleView) => set({ vehicleView }),
   toggleView: (rear) => set((s) => ({ vehicleView: nextView(s.vehicleView, rear) })),
   setNearby: (nearby) => set({ nearby }),
@@ -67,6 +71,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   setTarget: (target) => {
     if (!sameTarget(get().target, target)) set({ target })
   },
+  setCrouched: (crouched) => set({ crouched }),
 }))
 
 /** Where the next flight starts: the walker's eyes, written when the fly view is taken (see `Walker`). */

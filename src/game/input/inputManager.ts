@@ -12,6 +12,8 @@ export interface InputAxes {
   winch: number
   /** Ignition key held (I): held, cranks the engine; pressed while it runs, stops it. */
   ignition: boolean
+  /** Crouch key held (C) on foot: the walker crouches as long as it is down. */
+  crouch: boolean
 }
 
 export interface InputFrame extends InputAxes {
@@ -24,7 +26,7 @@ export interface InputFrame extends InputAxes {
   lookHeld: boolean
 }
 
-export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false }
+export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false, crouch: false }
 
 /** One-shot commands, independent of the active camera. */
 export type InputAction =
@@ -123,6 +125,7 @@ export class InputManager {
     let use = false
     let winch = 0
     let ignition = false
+    let crouch = false
     for (const a of this.sources.values()) {
       forward += a.forward
       strafe += a.strafe
@@ -131,6 +134,7 @@ export class InputManager {
       use ||= a.use
       winch += a.winch
       ignition ||= a.ignition
+      crouch ||= a.crouch
     }
     return {
       forward: clamp(forward, -1, 1),
@@ -140,6 +144,7 @@ export class InputManager {
       use,
       winch: clamp(winch, -1, 1),
       ignition,
+      crouch,
     }
   }
 

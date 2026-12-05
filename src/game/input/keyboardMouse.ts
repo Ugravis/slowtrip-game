@@ -35,6 +35,8 @@ const BINDINGS = {
   up: ['Space'],
   // C also gets out of the vehicle: only flying reads it as down.
   down: ['KeyC', 'KeyQ'],
+  // Held on foot.
+  crouch: ['KeyC'],
   boost: ['ShiftLeft', 'ShiftRight'],
   // On foot, also gets in the vehicle in reach.
   use: ['KeyE'],
@@ -99,6 +101,7 @@ export const attachKeyboardMouse = (
       use: held('use'),
       winch: Number(held('winchIn')) - Number(held('winchOut')),
       ignition: held('ignition'),
+      crouch: held('crouch'),
     })
   }
 

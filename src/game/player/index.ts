@@ -1,3 +1,11 @@
+export {
+  DEFAULT_HEAD_BOB,
+  createHeadBob,
+  updateHeadBob,
+  type HeadBobOffset,
+  type HeadBobSettings,
+  type HeadBobState,
+} from './headBob'
 export { createFlyState, updateFly, DEFAULT_FLY_SETTINGS, type FlyState, type FlySettings } from './flyController'
 export {
   DEFAULT_WALK_SETTINGS,

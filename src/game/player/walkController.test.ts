@@ -10,6 +10,7 @@ const input = (patch: Partial<InputFrame> = {}): InputFrame => ({
   use: false,
   winch: 0,
   ignition: false,
+  crouch: false,
   lookYaw: 0,
   lookPitch: 0,
   zoom: 0,

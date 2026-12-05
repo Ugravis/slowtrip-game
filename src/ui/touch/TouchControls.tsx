@@ -27,7 +27,7 @@ const LOOK_SENSITIVITY = 0.005
 /**
  * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
  * Side buttons: ignition (held) / handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
- * get in / sprint / jump / fly on foot, get in / boost / altitude / land when flying; the quick menu in every mode.
+ * get in / sprint / jump / crouch / fly on foot, get in / boost / altitude / land when flying; the quick menu in every mode.
  */
 export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
@@ -36,13 +36,14 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const cockpit = usePlayerStore((s) => s.vehicleView === 'cockpit')
   const nearby = usePlayerStore((s) => s.nearby !== null)
   const footTarget = usePlayerStore((s) => s.target?.kind ?? null)
+  const crouched = usePlayerStore((s) => s.crouched)
   const zonePrompt = useInteractStore((s) => s.prompt)
   const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
   const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
   const winchOn = useWinchStore(winchMenuOpen)
   const quickOpen = useQuickMenuStore((s) => s.open)
-  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false })
+  const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false, crouch: false })
   const joyOrigin = useRef<{ x: number; y: number; id: number } | null>(null)
   const lookPointer = useRef<{ x: number; y: number; id: number } | null>(null)
   /** Second finger on the look area: pinching zooms the camera. */
@@ -132,6 +133,10 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   }
   const setUse = (on: boolean) => (): void => {
     axes.current.use = on
+    publish()
+  }
+  const setCrouch = (on: boolean) => (): void => {
+    axes.current.crouch = on
     publish()
   }
   const trigger = (action: InputAction) => (): void => inputManager.triggerAction(action)
@@ -247,6 +252,15 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           </button>
           <button className="touch-btn" onPointerDown={setVertical(1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
             ▲
+          </button>
+          <button
+            className={`touch-btn ${crouched ? 'is-active' : ''}`}
+            onPointerDown={setCrouch(true)}
+            onPointerUp={setCrouch(false)}
+            onPointerCancel={setCrouch(false)}
+            onPointerLeave={setCrouch(false)}
+          >
+            🧎
           </button>
           <button className="touch-btn" onPointerDown={trigger('toggleFly')}>
             ✈
