@@ -112,7 +112,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     chassis.applyImpulseAtPoint(scale(fwd, out.longImpulse), support.point, true)
     const up = rotate(q, UP)
     chassis.applyImpulseAtPoint(scale(lat, out.latImpulse), add(support.point, scale(up, tuning.rollCenter)), true)
-    const force = out.longImpulse / dt
+    const force = out.driveImpulse / dt
     drivetrain.force[i] = force
     this.pushed[side] += force
     const rawLong = dot(raw, fwd)

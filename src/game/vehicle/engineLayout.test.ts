@@ -43,7 +43,8 @@ describe('engine placement', () => {
     if (spec.cargo) expect(span(engine, 2)[1]).toBeLessThanOrEqual(spec.cargo.center.z - spec.cargo.halfExtents.z + 0.05)
   })
 
-  const ladderFrames = VEHICLE_IDS.filter((id) => !VEHICLES[id].spec.roadLayout)
+  // Tracks have no axles nor propshafts: hydraulic lines run to the track motors.
+  const ladderFrames = VEHICLE_IDS.filter((id) => !VEHICLES[id].spec.roadLayout && VEHICLES[id].spec.kind !== 'tracked')
 
   it.each(ladderFrames)('%s at rest: the driveline clears the axles under it, the propshafts run within 12°', (id) => {
     const spec = VEHICLES[id].spec

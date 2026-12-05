@@ -129,7 +129,8 @@ const mechanics = (): QuickAction[] => {
   if (spec.rearSteerCenter !== undefined) {
     list.push({ id: 'rearSteer', group: 'mechanics', icon: 'rearSteer', label: (t) => t('drivetrain.rearSteer'), on: toggles.rearSteer, run: () => setRearSteer(!toggles.rearSteer) })
   }
-  for (const p of PRESSURE_PRESETS) {
+  // Tracks have no tires to inflate.
+  for (const p of spec.kind === 'tracked' ? [] : PRESSURE_PRESETS) {
     const key = `tires.preset.${p.label.toLowerCase()}` as MessageKey
     list.push({
       id: `tires-${p.label}`,

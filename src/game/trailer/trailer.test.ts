@@ -37,6 +37,7 @@ describe('hitches', () => {
     expect(kinds).toEqual({
       gt3: null,
       sedan: 'ball',
+      carrier: 'hook',
       independent: 'ball',
       solidAxle: 'combined',
       van: 'ball',

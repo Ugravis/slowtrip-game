@@ -8,6 +8,8 @@ export {
   type AxleLayout,
   type BodyVolume,
   type IndependentSpec,
+  type TrackedSpec,
+  type TrackWheel,
   type SolidAxleSpec,
   type VehicleCategory,
   type VehicleDefinition,
@@ -51,6 +53,9 @@ export {
 } from './cockpit'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
+export { TrackedVehicle } from './trackedVehicle'
+export { HydrostaticDrive, mixTracks, type HydrostaticSpec } from './hydrostatic'
+export { ARC_POINTS, beltLoop, beltPointCount } from './trackLayout'
 export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'
 export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelemetry, type WheelTelemetry } from './telemetry'
 export type { VehicleSim, WheelState } from './types'

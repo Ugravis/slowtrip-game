@@ -23,7 +23,8 @@ describe('vehicle blueprint', () => {
     const layers = buildBlueprint(def).parts.map((p) => p.layer)
     expect(layers).toContain('engine')
     expect(layers).toContain('gearbox')
-    const driven = def.spec.driveline.allWheelDrive ? def.spec.axles.length : def.spec.axles.filter((a) => a.driven).length
+    // Tracks: hydraulic motors at the sprockets, no differentials.
+    const driven = def.spec.kind === 'tracked' ? 0 : def.spec.driveline.allWheelDrive ? def.spec.axles.length : def.spec.axles.filter((a) => a.driven).length
     expect(layers.filter((l) => l === 'differential')).toHaveLength(driven)
     expect(layers.includes('transfer')).toBe(def.spec.driveline.allWheelDrive && !def.spec.roadLayout)
   })

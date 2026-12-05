@@ -9,6 +9,7 @@ import {
   type Box,
   type VehicleCategory,
   type VehicleDefinition,
+  type TrackedSpec,
   type VehicleSpec,
   type VehicleTuning,
 } from '@/game/vehicle'
@@ -185,8 +186,24 @@ const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart)
   for (const t of spec.towPoints) add({ layer: 'towPoint', shape: 'point', at: { ...t.mount } })
 }
 
+/** Hydraulic pump block behind the engine, as deep as its lower half and this long, in meters. */
+const PUMP_LENGTH = 0.4
+
+/** Tracks: the engine, its pumps (drawn as the gearbox) and the hitch; hoses only reach the track motors. */
+const hydrostaticParts = (spec: TrackedSpec, add: (p: BlueprintPart) => void): void => {
+  const { center: e, size, bay } = spec.engine
+  add(boxPart('bay', { center: { ...bay.center }, size: [bay.size.x, bay.size.y, bay.size.z] }))
+  add(boxPart('engine', { center: { ...e }, size: [size.x, size.y, size.z] }))
+  add(boxPart('gearbox', { center: { x: e.x, y: e.y - size.y / 4, z: e.z + size.z / 2 + PUMP_LENGTH / 2 }, size: [size.x * 0.6, size.y / 2, PUMP_LENGTH] }))
+  if (spec.hitch) add({ layer: 'hitch', shape: 'point', at: { ...spec.hitch.mount } })
+}
+
 /** Engine, gearbox, transfer case and shafts, as `Driveline` draws them; the hitch. */
 const drivelineParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart) => void): void => {
+  if (spec.kind === 'tracked') {
+    hydrostaticParts(spec, add)
+    return
+  }
   const wheels = buildWheelSpecs(spec)
   const layout = buildDrivelineLayout(spec)
   const halfTrack = spec.track / 2

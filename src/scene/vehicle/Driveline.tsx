@@ -43,6 +43,39 @@ const ENGINE_BROKEN = new Color('#e03a2a')
 const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
+/**
+ * Shows the ignition on an engine block's material: glowing while it cranks, blue running, red
+ * broken, dark off. `last` is the state last drawn (see the return): unchanged, nothing is repainted.
+ * Returns the state drawn: -1 off, 2 running, 3 broken, else the crank progress.
+ */
+export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number, last: number): number => {
+  const crank = ignition.progress
+  const broken = damage.broken
+  const engine = ignition.on ? 2 : crank > 0 ? crank : broken ? 3 : -1
+  if (engine === last && crank <= 0) return last
+  if (crank > 0) {
+    const k = crankGlow(crank, time)
+    // A broken engine cranks in red: it will not catch.
+    const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
+    m.color.lerpColors(ENGINE_OFF, lit, k)
+    m.emissive.copy(lit).multiplyScalar(k * 0.6)
+    m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
+  } else if (ignition.on) {
+    m.color.copy(ENGINE_RUN)
+    m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
+    m.opacity = ENGINE_LIT_OPACITY
+  } else if (broken) {
+    m.color.copy(ENGINE_BROKEN)
+    m.emissive.copy(ENGINE_BROKEN).multiplyScalar(0.35)
+    m.opacity = ENGINE_LIT_OPACITY
+  } else {
+    m.color.copy(ENGINE_OFF)
+    m.emissive.setRGB(0, 0, 0)
+    m.opacity = ENGINE_OPACITY
+  }
+  return engine
+}
+
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
 const BAY_INSET = 0.02
 
@@ -184,33 +217,7 @@ export const Driveline = ({
 
   useFrame(({ clock }) => {
     // Engine block first: a vehicle is cranked from rest, before it moves.
-    const crank = ignition.progress
-    const broken = damage.broken
-    const engine = ignition.on ? 2 : crank > 0 ? crank : broken ? 3 : -1
-    if (engine !== tmp.engine || crank > 0) {
-      tmp.engine = engine
-      const m = assets.engineBlock
-      if (crank > 0) {
-        const k = crankGlow(crank, clock.elapsedTime)
-        // A broken engine cranks in red: it will not catch.
-        const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
-        m.color.lerpColors(ENGINE_OFF, lit, k)
-        m.emissive.copy(lit).multiplyScalar(k * 0.6)
-        m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
-      } else if (ignition.on) {
-        m.color.copy(ENGINE_RUN)
-        m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
-        m.opacity = ENGINE_LIT_OPACITY
-      } else if (broken) {
-        m.color.copy(ENGINE_BROKEN)
-        m.emissive.copy(ENGINE_BROKEN).multiplyScalar(0.35)
-        m.opacity = ENGINE_LIT_OPACITY
-      } else {
-        m.color.copy(ENGINE_OFF)
-        m.emissive.setRGB(0, 0, 0)
-        m.opacity = ENGINE_OPACITY
-      }
-    }
+    tmp.engine = paintEngine(assets.engineBlock, ignition, damage, clock.elapsedTime, tmp.engine)
     const s = sim.current
     const shafts = shaftsRef.current
     const diffs = diffsRef.current
