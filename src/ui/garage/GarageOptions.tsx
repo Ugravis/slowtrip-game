@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { GarageFocus } from '@/game/camera/garageCamera'
-import { FACTORY_HEAD, FACTORY_TAIL, HEAD_PALETTE, HITCH_OPTIONS, TAIL_PALETTE } from '@/game/garage'
+import { FACTORY_FURNITURE, FACTORY_HEAD, FACTORY_TAIL, FURNITURE_PALETTE, HEAD_PALETTE, HITCH_OPTIONS, TAIL_PALETTE } from '@/game/garage'
+import { layoutsOf } from '@/game/interior'
 import type { HitchKind, TrailerId } from '@/game/trailer'
 import type { VehicleId } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
@@ -8,19 +9,25 @@ import { useFitStore } from '@/state/fitStore'
 import { fitTrailer, fitVehicle } from '@/state/garageActions'
 import { useTrailerStore } from '@/state/trailerStore'
 import { ColorChoice } from './ColorChoice'
+import { LayoutCards } from './LayoutCards'
 
-export type GarageSection = 'hitch' | 'head' | 'tail' | 'trailerTail'
+export type GarageSection = 'hitch' | 'head' | 'tail' | 'fitout' | 'furniture' | 'trailerFitout' | 'trailerFurniture' | 'trailerTail'
 
-export const VEHICLE_SECTIONS: readonly GarageSection[] = ['hitch', 'head', 'tail']
-export const TRAILER_SECTIONS: readonly GarageSection[] = ['trailerTail']
+/** The sections of a tab: the fit-out one only where the body has layouts to choose from. */
+export const vehicleSections = (vehicle: VehicleId): readonly GarageSection[] => [...(layoutsOf(vehicle).length > 1 ? (['fitout', 'furniture'] as const) : []), 'hitch', 'head', 'tail']
+export const trailerSections = (trailer: TrailerId): readonly GarageSection[] => [...(layoutsOf(trailer).length > 1 ? (['trailerFitout', 'trailerFurniture'] as const) : []), 'trailerTail']
 
 /** What the camera frames while a section is unfolded. */
-export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { hitch: 'hitch', head: 'head', tail: 'tail', trailerTail: 'tail' }
+export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { hitch: 'hitch', head: 'head', tail: 'tail', fitout: 'fitout', furniture: 'fitout', trailerFitout: 'fitout', trailerFurniture: 'fitout', trailerTail: 'tail' }
 
 const TITLES: Record<GarageSection, MessageKey> = {
   hitch: 'garage.section.hitch',
   head: 'garage.section.head',
   tail: 'garage.section.tail',
+  fitout: 'garage.section.fitout',
+  furniture: 'garage.section.furniture',
+  trailerFurniture: 'garage.section.furniture',
+  trailerFitout: 'garage.section.fitout',
   trailerTail: 'garage.section.tail',
 }
 
@@ -84,8 +91,19 @@ export const VehicleOptions = ({ vehicle, open, onToggle }: Props & { vehicle: V
   const gooseName = (on: boolean) => (on ? t('garage.hitch.gooseneckBall') : t('garage.hitch.none'))
   const fold = { open, onToggle }
   const summary = [...(fit.hitch ? [rearName(fit.hitch)] : []), ...(fit.gooseneck ? [t('trailer.hitch.gooseneck')] : [])].join(' + ') || t('garage.hitch.none')
+  const layoutName = (id: string | null) => t(`fitout.${vehicle}.${id}.name` as MessageKey)
   return (
     <>
+      {layoutsOf(vehicle).length > 1 && (
+        <Fold id="fitout" {...fold} summary={fit.layout ? layoutName(fit.layout) : undefined}>
+          <LayoutCards host={vehicle} value={fit.layout} onPick={(layout) => fitVehicle({ layout })} />
+        </Fold>
+      )}
+      {layoutsOf(vehicle).length > 1 && (
+        <Fold id="furniture" {...fold} summary={<Dot color={fit.furnitureColor} />}>
+          <ColorChoice label={t('garage.section.furniture')} value={fit.furnitureColor} palette={FURNITURE_PALETTE} factory={FACTORY_FURNITURE} onChange={(furnitureColor) => fitVehicle({ furnitureColor })} />
+        </Fold>
+      )}
       <Fold id="hitch" {...fold} summary={summary}>
         {options.rear.length < 2 && !options.gooseneck ? (
           <p className="garage__note">{t('garage.hitch.unavailable')}</p>
@@ -115,6 +133,16 @@ export const TrailerOptions = ({ trailer, open, onToggle }: Props & { trailer: T
   return (
     <>
       {!coupled && <p className="garage__note garage__note--warn">{t('garage.trailer.uncoupled')}</p>}
+      {layoutsOf(trailer).length > 1 && (
+        <Fold id="trailerFitout" open={open} onToggle={onToggle} summary={fit.layout ? t(`fitout.${trailer}.${fit.layout}.name` as MessageKey) : undefined}>
+          <LayoutCards host={trailer} value={fit.layout} onPick={(layout) => fitTrailer({ layout })} />
+        </Fold>
+      )}
+ {layoutsOf(trailer).length > 1 && (
+        <Fold id="trailerFurniture" open={open} onToggle={onToggle} summary={<Dot color={fit.furnitureColor} />}>
+          <ColorChoice label={t('garage.section.furniture')} value={fit.furnitureColor} palette={FURNITURE_PALETTE} factory={FACTORY_FURNITURE} onChange={(furnitureColor) => fitTrailer({ furnitureColor })} />
+        </Fold>
+      )}
       <Fold id="trailerTail" open={open} onToggle={onToggle} summary={<Dot color={fit.tailColor} />}>
         <ColorChoice label={t('garage.section.tail')} value={fit.tailColor} palette={TAIL_PALETTE} factory={FACTORY_TAIL} onChange={(tailColor) => fitTrailer({ tailColor })} />
       </Fold>

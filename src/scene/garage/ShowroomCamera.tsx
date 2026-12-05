@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { createGarageCamera, focusView, orbitEye, orbitUp, setGoal, stepGarageCamera, type FocusFrame, type OrbitView } from '@/game/camera/garageCamera'
 import type { Vec3 } from '@/game/core/math'
+import type { InteriorSpec } from '@/game/interior'
 import { TRAILERS } from '@/game/trailer'
 import { VEHICLES, bodyBounds, type VehicleSpec, type VehicleSim } from '@/game/vehicle'
 import { toWorld } from '@/game/vehicle/attitude'
@@ -21,6 +22,10 @@ const lampFrame = (spec: Pick<VehicleSpec, 'lampY' | 'tailLamps'>, min: Vec3, ma
   const headY = spec.lampY ?? LAMP_Y
   return { min, max, headY, tailY: spec.tailLamps?.y ?? headY }
 }
+
+/** The fitted-out room's box, chassis space. */
+const roomOf = (interior: InteriorSpec | undefined): FocusFrame['room'] =>
+  interior && { min: { x: interior.min.x, y: interior.floor, z: interior.min.z }, max: { x: interior.max.x, y: interior.ceiling, z: interior.max.z } }
 
 /** Passes of `centerOnScreen`: each corrects what perspective left of the last. */
 const CENTER_PASSES = 3
@@ -77,14 +82,14 @@ const currentFocus = (aspect: number, fov: number): OrbitView | null => {
     const spec = TRAILERS[trailer].spec
     const { min, max } = bodyBounds(spec)
     bounds = { min, max }
-    frame = lampFrame(spec, min, max)
+    frame = { ...lampFrame(spec, min, max), room: roomOf(spec.interior) }
   } else {
     const spec = VEHICLES[vehicle].spec
     const { min, max } = bodyBounds(spec)
     bounds = { min, max }
     const { hitch, gooseneck } = fittedHitches[vehicle]
     const shown = hitch ?? gooseneck
-    frame = { ...lampFrame(spec, min, max), hitch: shown?.mount, saddle: shown?.kind.startsWith('fifth') ?? false }
+    frame = { ...lampFrame(spec, min, max), room: roomOf(spec.interior), hitch: shown?.mount, saddle: shown?.kind.startsWith('fifth') ?? false }
   }
   const world = (local: Vec3) => toWorld(pose.p, pose.q, local)
   const view = focusView(focus, frame, 0, world)

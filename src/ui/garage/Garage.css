@@ -465,6 +465,10 @@
 .garage__fold.is-open .garage__fold-inner {
   padding-bottom: 14px;
 }
+/* Room above the first control: its outline and focus ring are not clipped by the fold. */
+.garage__fold-inner > :first-child {
+  padding-top: 4px;
+}
 .garage__category h4 {
   margin: 0 0 6px;
   font-size: 11px;
@@ -710,4 +714,177 @@
 /* The drag's stand-in cursor, over the garage window. */
 .drag-cursor.garage__cursor {
   z-index: 5001;
+}
+
+/* Fit-out layouts: small cards, the plan of the room, the name, the weight; the contents unfold. */
+.garage__layouts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.garage__layout {
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 2px transparent;
+  transition:
+    background 120ms,
+    box-shadow 120ms;
+}
+.garage__layout.is-on {
+  box-shadow: inset 0 0 0 2px var(--garage-accent);
+  background: rgb(42 111 219 / 0.14);
+}
+.garage__layout-pick {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  cursor: pointer;
+}
+.garage__layout-pick:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.garage__layout-pick:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.06);
+  border-radius: 8px 8px 0 0;
+}
+.garage__layout-name {
+  font-weight: 600;
+}
+.garage__layout-meta {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__layout-more {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border-top: 1px solid var(--garage-line);
+  opacity: 0.75;
+}
+.garage__layout-more:hover {
+  opacity: 1;
+}
+.garage__layout-more svg {
+  transition: transform 150ms;
+}
+.garage__layout-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.garage__layout-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms ease;
+}
+.garage__layout-fold.is-open {
+  grid-template-rows: 1fr;
+}
+.garage__layout-details {
+  min-height: 0;
+  overflow: hidden;
+  font-size: 12px;
+}
+.garage__layout-details p {
+  margin: 0;
+  padding: 10px 8px;
+  opacity: 0.8;
+}
+.garage__layout-details ul {
+  margin: 0;
+  padding: 10px 8px;
+  border-top: 1px solid var(--garage-line);
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.garage__layout-details li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.garage__layout-details li svg {
+  flex: none;
+  opacity: 0.7;
+}
+.garage__layout-details .garage__layout-storage {
+  border-top: 1px solid var(--garage-line);
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__plan {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+.garage__plan-room {
+  fill: rgb(255 255 255 / 0.04);
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 0.05;
+}
+.garage__plan-box {
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.012;
+}
+.garage__plan-box--wood {
+  fill: #c9a56a;
+}
+.garage__plan-box--fabric {
+  fill: #7f93a6;
+}
+.garage__plan-box--steel {
+  fill: #b4bbc3;
+}
+.garage__plan-box--hob {
+  fill: #2a2d31;
+}
+.garage__plan-box.is-raised {
+  fill-opacity: 0.3;
+  stroke-dasharray: 0.06;
+}
+.garage__plan-door {
+  stroke: var(--garage-bg);
+  stroke-width: 0.09;
+}
+
+/* Showroom hotspots: white dots over the body, placed by the scene (transform set from script). */
+.garage__hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.garage__hotspot {
+  all: unset;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.garage__hotspot::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35);
+}
+.garage.is-touch .garage__hotspot {
+  width: 40px;
+  height: 40px;
+}
+.garage.is-touch .garage__hotspot::after {
+  inset: 12px;
 }

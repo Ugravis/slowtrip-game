@@ -1,9 +1,12 @@
 import type { GarageFocus } from '@/game/camera/garageCamera'
 import { sameHitches, type TrailerFit, type VehicleFit } from '@/game/garage'
 import { inputManager } from '@/game/input'
+import type { InteriorSpec } from '@/game/interior'
+import { applyLayout } from './fitout'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, setTrailerFit, setVehicleFit, useFitStore } from './fitStore'
-import { GARAGE_ANIMATION_MS, useGarageStore, type GarageTab } from './garageStore'
+import { GARAGE_ANIMATION_MS, garageView, showroomDoors, useGarageStore, type GarageTab, type ShowHotspot } from './garageStore'
 import { trailerOf, uncoupleFrom } from './trailerStore'
+import type { TrailerId } from '@/game/trailer'
 import type { VehicleId } from '@/game/vehicle'
 
 let closeTimer: ReturnType<typeof setTimeout> | null = null
@@ -24,6 +27,7 @@ export const openGarage = (vehicle: VehicleId): void => {
     focus: 'overview',
     focusToken: useGarageStore.getState().focusToken + 1,
     lit: false,
+    hotspots: [],
   })
   inputManager.lockBlocked = true
   inputManager.suspended = true
@@ -35,8 +39,8 @@ export const closeGarage = (save: boolean): void => {
   const { phase, vehicle, trailer, snapshot } = useGarageStore.getState()
   if (phase !== 'open' || !vehicle || !snapshot) return
   if (!save) {
-    setVehicleFit(vehicle, snapshot.vehicle)
-    if (trailer && snapshot.trailer) setTrailerFit(trailer, snapshot.trailer)
+    putVehicleFit(vehicle, snapshot.vehicle)
+    if (trailer && snapshot.trailer) putTrailerFit(trailer, snapshot.trailer)
   }
   useGarageStore.setState({ phase: 'closing' })
   closeTimer = setTimeout(() => {
@@ -47,9 +51,34 @@ export const closeGarage = (save: boolean): void => {
   }, GARAGE_ANIMATION_MS)
 }
 
+/** Does what a showroom dot stands for: opens or closes a door, flips a switch, folds the seats into a bed. */
+export const triggerHotspot = (spot: ShowHotspot, interior: InteriorSpec | undefined): void => {
+  if (interior) {
+    const doors = showroomDoors(interior)
+    if (spot.kind === 'door') doors.toggle(spot.index)
+    else if (spot.kind === 'fixture') doors.toggleFixture(spot.index)
+    else if (spot.kind === 'convert') doors.toggleNight()
+    else doors.flip(spot.index)
+  }
+  garageView.invalidate()
+}
+
 /** Frames `focus` (an option unfolded, a tab picked). */
 export const focusGarage = (focus: GarageFocus, tab?: GarageTab): void =>
   useGarageStore.setState((s) => ({ focus, tab: tab ?? s.tab, focusToken: s.focusToken + 1 }))
+
+/** Sets a fit, its layout worn first (a layout the load on board does not fit refuses the whole change). */
+const putVehicleFit = (id: VehicleId, fit: VehicleFit): boolean => {
+  if (fit.layout !== null && !applyLayout(id, fit.layout)) return false
+  setVehicleFit(id, fit)
+  return true
+}
+
+const putTrailerFit = (id: TrailerId, fit: TrailerFit): boolean => {
+  if (fit.layout !== null && !applyLayout(id, fit.layout)) return false
+  setTrailerFit(id, fit)
+  return true
+}
 
 /** Changes the vehicle's fit; a new hitch uncouples its trailer (the trailer's tab stays). */
 export const fitVehicle = (patch: Partial<VehicleFit>): void => {
@@ -57,14 +86,14 @@ export const fitVehicle = (patch: Partial<VehicleFit>): void => {
   if (!vehicle) return
   const current = useFitStore.getState().vehicles[vehicle]
   const next = { ...current, ...patch }
+  if (!putVehicleFit(vehicle, next)) return
   if (!sameHitches(current, next)) uncoupleFrom(vehicle)
-  setVehicleFit(vehicle, next)
 }
 
 export const fitTrailer = (patch: Partial<TrailerFit>): void => {
   const { trailer } = useGarageStore.getState()
   if (!trailer) return
-  setTrailerFit(trailer, { ...useFitStore.getState().trailers[trailer], ...patch })
+  putTrailerFit(trailer, { ...useFitStore.getState().trailers[trailer], ...patch })
 }
 
 /** Back to the factory setup, the vehicle's and its trailer's. */
@@ -72,5 +101,5 @@ export const resetGarage = (): void => {
   const { vehicle, trailer } = useGarageStore.getState()
   if (!vehicle) return
   fitVehicle(FACTORY_FITS[vehicle])
-  if (trailer) setTrailerFit(trailer, FACTORY_TRAILER_FITS[trailer])
+  if (trailer) putTrailerFit(trailer, FACTORY_TRAILER_FITS[trailer])
 }

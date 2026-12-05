@@ -17,6 +17,7 @@ export interface Drawing {
 export const useDrawing = (vehicle: VehicleId, trailer: TrailerId | null): Drawing => {
   // A new fit, a new drawing (the hitch markers move).
   const fit = useFitStore((s) => s.vehicles[vehicle])
+  const trailerFit = useFitStore((s) => (trailer ? s.trailers[trailer] : null))
   return useMemo(() => {
     if (trailer) {
       const def = TRAILERS[trailer]
@@ -29,7 +30,7 @@ export const useDrawing = (vehicle: VehicleId, trailer: TrailerId | null): Drawi
     const front = spec.axles[0]!.z
     return { blueprint: buildBlueprint({ ...def, spec }), wheelBase: spec.wheelBase, axleSpan: [front, front + spec.wheelBase] }
     // `fit` stands for `fittedHitches[vehicle]`, rebuilt with it.
-  }, [vehicle, trailer, fit])
+  }, [vehicle, trailer, fit, trailerFit])
 }
 
 const TITLES = { side: 'bp.view.side', top: 'bp.view.top', front: 'bp.view.front' } as const

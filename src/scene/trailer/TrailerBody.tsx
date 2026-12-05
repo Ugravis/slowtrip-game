@@ -11,6 +11,7 @@ import { TrailerTailLights } from '@/scene/vehicle/Headlights'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
 import { useCargoStore } from '@/state/cargoStore'
 import { useDebugStore } from '@/state/debugStore'
+import { useFitStore } from '@/state/fitStore'
 import { carrierOf, towBrakes, trailerCargo, trailers, unstrapVehicle, type LiveTrailer } from '@/state/trailerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { inputManager } from '@/game/input'
@@ -53,6 +54,8 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
   const respawnToken = useDebugStore((s) => s.respawnToken)
   // Bumped on every coupling: the stands crank up or down.
   useCargoStore((s) => s.revision)
+  // A garage layout swaps `spec.interior`: redraw with it.
+  useFitStore((s) => s.trailers[id].layout)
   // Its tail lamps light with its tractor's lights (read on render: a coupling re-renders it).
   const lights = useVehicleStore((s) => {
     const id = trailer.current?.tractor?.id

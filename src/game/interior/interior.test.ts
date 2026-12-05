@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createWalkState } from '@/game/player'
 import { TRAILERS } from '@/game/trailer'
+import { FITOUT_LAYOUTS } from './layouts'
 import { VEHICLES, buildFrameLayout } from '@/game/vehicle'
 import {
   CABIN_RADIUS,
@@ -110,7 +111,7 @@ describe('cabin walk', () => {
   it('stops at the furniture', () => {
     const s = cabin(0, 0.5)
     walk(s, new Doors(spec), 0, 1, 2)
-    expect(s.position.z).toBeCloseTo(spec.obstacles[0]!.center.z - spec.obstacles[0]!.size.z / 2 - CABIN_RADIUS)
+    expect(s.position.z).toBeCloseTo(spec.obstacles.at(-1)!.center.z - spec.obstacles.at(-1)!.size.z / 2 - CABIN_RADIUS)
   })
 
   it('steps down and out through the open side door, never jumping', () => {
@@ -283,5 +284,29 @@ describe('caravan frame', () => {
       expect(r.center.y + r.size[1] / 2).toBeLessThan(room.floor)
       expect(r.center.z - r.size[2] / 2).toBeGreaterThanOrEqual(room.min.z - 0.1)
     }
+  })
+})
+
+describe('shower and folding seats', () => {
+  const lounge = FITOUT_LAYOUTS.van4x4!.find((l) => l.id === 'lounge')!.interior
+  const walkIn = (room: typeof spec, doors: Doors, from: { x: number; z: number }, dx: number, dz: number): CabinState => {
+    const s = { ...createWalkState({ x: from.x, y: room.floor, z: from.z }), ground: GROUND } as CabinState
+    for (let i = 0; i < 120; i++) moveCabin(s, { x: dx * 0.05, y: 0, z: dz * 0.05 }, room, doors)
+    return s
+  }
+
+  it('keeps the walker out of the shower while its door is shut, lets him in once open', () => {
+    const door = spec.fixtures![0]!
+    const z = (door.pivot.z + door.end.z) / 2
+    const shut = new Doors(spec)
+    expect(walkIn(spec, shut, { x: 0, z }, -1, 0).position.x).toBeGreaterThan(door.pivot.x)
+    const open = new Doors(spec)
+    open.fixtureProgress[0] = 1
+    expect(walkIn(spec, open, { x: 0, z }, -1, 0).position.x).toBeLessThan(door.pivot.x - 0.2)
+  })
+
+  it('never lets the walker through the table or the bed between the benches', () => {
+    const s = walkIn(lounge, new Doors(lounge), { x: 0.2, z: 1.5 }, 0, 1)
+    expect(s.position.z).toBeLessThan(1.75)
   })
 })

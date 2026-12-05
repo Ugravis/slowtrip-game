@@ -285,10 +285,14 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     // Only a vehicle has a helm.
     else if (use.kind === 'helm') setTarget({ kind: 'helm', vehicle: id as VehicleId })
     else if (use.kind === 'switch') setTarget({ kind: 'switch', vehicle: id, fixture: spec.switches![use.index]!.id, on: doors.on[use.index]! })
+    else if (use.kind === 'fixture') setTarget({ kind: 'fixture', vehicle: id, door: spec.fixtures![use.index]!.id, open: doors.fixtureOpen[use.index]! })
+    else if (use.kind === 'convert') setTarget({ kind: 'convert', vehicle: id, night: doors.night })
     else setTarget({ kind: 'door', vehicle: id, opening: spec.openings[use.opening]!.id, open: doors.open[use.opening]! })
     if (!pressed || !use) return
     if (use.kind === 'helm') takeWheel(id as VehicleId)
     else if (use.kind === 'switch') doors.flip(use.index)
+    else if (use.kind === 'fixture') doors.toggleFixture(use.index)
+    else if (use.kind === 'convert') doors.toggleNight()
     else doors.toggle(use.opening)
   }
 

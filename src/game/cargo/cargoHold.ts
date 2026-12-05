@@ -33,8 +33,21 @@ export class CargoHold {
   /** Center of mass of the load, chassis space (the bay center when empty). */
   readonly center: Vec3
 
-  constructor(readonly bay: CargoBaySpec | undefined) {
+  constructor(public bay: CargoBaySpec | undefined) {
     this.center = { ...(bay?.center ?? { x: 0, y: 0, z: 0 }) }
+  }
+
+  /** Whether the load on board fits in `bay`. */
+  fitsIn(bay: CargoBaySpec): boolean {
+    return this.mass <= bay.maxMass && this.volume <= bay.maxVolume
+  }
+
+  /** Swaps the bay (another fit-out layout), the load staying on board: refused when it would not fit. */
+  setBay(bay: CargoBaySpec): boolean {
+    if (!this.fitsIn(bay)) return false
+    this.bay = bay
+    this.refresh()
+    return true
   }
 
   /** Units of `good` that still fit, by mass and by volume. */

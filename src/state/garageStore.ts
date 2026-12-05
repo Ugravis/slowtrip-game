@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { GarageCameraState, GarageFocus } from '@/game/camera/garageCamera'
-import type { TrailerFit, VehicleFit } from '@/game/garage'
+import type { Hotspot, TrailerFit, VehicleFit } from '@/game/garage'
+import type { Vec3 } from '@/game/core/math'
+import { Doors, type InteriorSpec } from '@/game/interior'
 import type { TrailerId } from '@/game/trailer'
 import type { VehicleId } from '@/game/vehicle'
 
@@ -26,6 +28,13 @@ interface GarageState {
   focusToken: number
   /** A lamp option is unfolded: the showroom shows the lamps lit, whatever the vehicle's switch. */
   lit: boolean
+  /** The dots on the body shown, world space: each drives a door, a switch or the lights. */
+  hotspots: ShowHotspot[]
+}
+
+/** A hotspot with its place in the showroom's world, where the dot is projected from. */
+export interface ShowHotspot extends Hotspot {
+  world: Vec3
 }
 
 /**
@@ -41,7 +50,19 @@ export const useGarageStore = create<GarageState>()(() => ({
   focus: 'overview',
   focusToken: 0,
   lit: false,
+  hotspots: [],
 }))
+
+/**
+ * The showroom's own doors and switches per room: the dots open them, the game's are left alone. A new
+ * layout is a new room, closed.
+ */
+const showroomRooms = new WeakMap<InteriorSpec, Doors>()
+export const showroomDoors = (spec: InteriorSpec): Doors => {
+  let doors = showroomRooms.get(spec)
+  if (!doors) showroomRooms.set(spec, (doors = new Doors(spec)))
+  return doors
+}
 
 /** The garage window is up (or closing): the game is paused, the vehicle keys do nothing. */
 export const isGarageOpen = (): boolean => useGarageStore.getState().phase !== 'closed'

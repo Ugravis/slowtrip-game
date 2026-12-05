@@ -1,6 +1,8 @@
-import { useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
-import type { Pose } from '@/game/garage'
+import { hotspotsOf, type Pose } from '@/game/garage'
+import type { InteriorSpec } from '@/game/interior'
+import { toWorld } from '@/game/vehicle/attitude'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type IndependentSpec, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { BodyShell } from '@/scene/vehicle/BodyShell'
@@ -13,13 +15,16 @@ import { TrailerTailLights, VehicleHeadlights } from '@/scene/vehicle/Headlights
 import { VehicleHitch } from '@/scene/vehicle/HitchView'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from '@/scene/vehicle/SolidAxleRig'
+import { InteriorModel } from '@/scene/vehicle/InteriorView'
+import { DimGroup } from './DimGroup'
 import { showroomPoses } from './showroomPoses'
 import { TowPointView } from '@/scene/vehicle/TowPointView'
 import { WinchView } from '@/scene/vehicle/WinchView'
-import { TrailerParts } from '@/scene/trailer/TrailerParts'
+import { CARAVAN_LEAF, TrailerParts } from '@/scene/trailer/TrailerParts'
 import { vehicleCargo } from '@/state/cargoStore'
 import { trailerCargo, trailers, vehicleSims } from '@/state/trailerStore'
-import { useGarageStore } from '@/state/garageStore'
+import { useFitStore } from '@/state/fitStore'
+import { garageView, showroomDoors, useGarageStore } from '@/state/garageStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 
 /**
@@ -37,15 +42,34 @@ const Placed = ({ pose, groupRef, children }: { pose: Pose; groupRef?: RefObject
   </group>
 )
 
+/**
+ * The dots of the body shown, in showroom space: its doors, switches and folding seats (chassis points
+ * moved to where the body stands). Cleared with the body.
+ */
+const useHotspots = (pose: Pose | undefined, interior: InteriorSpec | undefined): void => {
+  useEffect(() => {
+    if (!pose) return
+    const spots = hotspotsOf(interior).map((h) => ({ ...h, world: toWorld(pose.p, pose.q, h.at) }))
+    useGarageStore.setState({ hotspots: spots })
+    garageView.invalidate()
+    return () => useGarageStore.setState({ hotspots: [] })
+  }, [pose, interior])
+}
+
 /** The vehicle as it stands in the hangar, redrawn on the showroom floor with its fitted hitch and lamps. */
 export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const live = vehicleSims[id]
   const sim = useMemo(() => ({ current: live ? awake(live) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live) : []), [live])
   const lit = useGarageStore((s) => s.lit)
+  const dim = useGarageStore((s) => s.focus === 'fitout')
   const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit
+  // A garage layout swaps `spec.interior`: redraw with it.
+  const layout = useFitStore((s) => s.vehicles[id].layout)
+  const furniture = useFitStore((s) => s.vehicles[id].furnitureColor)
   const chassisRef = useRef<Group>(null)
   const spec = VEHICLES[id].spec
+  useHotspots(poses[0], spec.interior)
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
   const axleRefs = useMemo(() => spec.axles.map(() => ({ current: null }) as RefObject<Group | null>), [spec])
   const springTops = useMemo(() => (solid ? springAnchors(solid).map((a) => a.top) : []), [solid])
@@ -53,25 +77,32 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   return (
     <>
       <Placed pose={poses[0]} groupRef={chassisRef}>
-        <BodyShell spec={spec} />
-        {solid && <ChassisFrame spec={spec} anchors={springTops} />}
-        <VehicleHeadlights id={id} spec={spec} on={lights} />
-        <FuelTankView id={id} spec={spec} />
+        {/* Faint while the fit-out is the subject; the room and the load bay stay as they are. */}
+        <DimGroup dim={dim} again={lights}>
+          <BodyShell spec={spec} />
+          {solid && <ChassisFrame spec={spec} anchors={springTops} />}
+          <VehicleHeadlights id={id} spec={spec} on={lights} />
+          <FuelTankView id={id} spec={spec} />
+          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
+          <VehicleHitch id={id} />
+          {!solid && <IndependentRig spec={spec as IndependentSpec} sim={sim} />}
+          <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
+          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+        </DimGroup>
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
-        {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
-        <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
-        <VehicleHitch id={id} />
-        {!solid && <IndependentRig spec={spec as IndependentSpec} sim={sim} />}
-        <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
-        <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+        {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} key={layout} />}
       </Placed>
-      {solid &&
-        solid.axles.map((_, axle) => (
-          <Placed key={axle} pose={poses[axle + 1]!} groupRef={axleRefs[axle]}>
-            <SolidAxleAssembly spec={solid} axle={axle} sim={sim} />
-          </Placed>
-        ))}
-      {solid && <SolidAxleSprings spec={solid} sim={sim} chassisRef={chassisRef} axleRefs={axleRefs} />}
+      {solid && (
+        <DimGroup dim={dim}>
+          {solid.axles.map((_, axle) => (
+            <Placed key={axle} pose={poses[axle + 1]!} groupRef={axleRefs[axle]}>
+              <SolidAxleAssembly spec={solid} axle={axle} sim={sim} />
+            </Placed>
+          ))}
+          <SolidAxleSprings spec={solid} sim={sim} chassisRef={chassisRef} axleRefs={axleRefs} />
+        </DimGroup>
+      )}
     </>
   )
 }
@@ -80,20 +111,28 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
 export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: VehicleId }) => {
   // Lit with the vehicle's lights, as when towed, or while a lamp option is unfolded.
   const lit = useGarageStore((s) => s.lit)
+  const dim = useGarageStore((s) => s.focus === 'fitout')
   const lights = useVehicleStore((s) => s.vehicles[vehicle].lights) || lit
+  // A garage layout swaps `spec.interior`: redraw with it.
+  const layout = useFitStore((s) => s.trailers[id].layout)
+  const furniture = useFitStore((s) => s.trailers[id].furnitureColor)
   const live = trailers[id]
   const sim = useMemo(() => ({ current: live ? awake(live.sim) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live.sim) : []), [live])
   const { spec, tuning } = TRAILERS[id]
+  useHotspots(poses[0], spec.interior)
   if (!live || !poses[0]) return null
   return (
     <Placed pose={poses[0]}>
-      <BodyShell spec={spec} />
-      <TrailerParts spec={spec} tuning={tuning} coupled={live.tractor !== null} drawbarOffset={live.drawbarOffset} />
-      <TrailerTailLights id={id} spec={spec} on={lights} />
+      <DimGroup dim={dim} again={lights}>
+        <BodyShell spec={spec} />
+        <TrailerParts spec={spec} tuning={tuning} coupled={live.tractor !== null} drawbarOffset={live.drawbarOffset} />
+        <TrailerTailLights id={id} spec={spec} on={lights} />
+        <IndependentRig spec={spec} sim={sim} />
+        {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+      </DimGroup>
       <CargoBayView hold={trailerCargo[id]} />
-      <IndependentRig spec={spec} sim={sim} />
-      {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+      {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} leafLook={CARAVAN_LEAF} key={layout} />}
     </Placed>
   )
 }

@@ -17,7 +17,11 @@ export const InteractPrompt = ({ touch }: { touch: boolean }) => {
       ? `${t(target.open ? 'interact.closeDoor' : 'interact.openDoor')} · ${t(`door.${target.opening}` as MessageKey)}`
       : target?.kind === 'switch'
         ? `${t(target.on ? 'interact.switchOff' : 'interact.switchOn')} · ${t(`fixture.${target.fixture}` as MessageKey)}`
-        : target
+        : target?.kind === 'fixture'
+          ? `${t(target.open ? 'interact.closeDoor' : 'interact.openDoor')} · ${t(`door.${target.door}` as MessageKey)}`
+          : target?.kind === 'convert'
+            ? t(target.night ? 'interact.foldSeats' : 'interact.foldBed')
+            : target
           ? t('interact.takeWheel')
           : null
   return (

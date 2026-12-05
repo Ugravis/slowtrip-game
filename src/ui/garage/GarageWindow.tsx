@@ -6,7 +6,7 @@ import { FACTORY_FITS, FACTORY_TRAILER_FITS, useFitStore } from '@/state/fitStor
 import { closeGarage, focusGarage, resetGarage } from '@/state/garageActions'
 import { useGarageStore, type GarageTab } from '@/state/garageStore'
 import { GarageKpis } from './GarageKpis'
-import { SECTION_FOCUS, TRAILER_SECTIONS, TrailerOptions, VEHICLE_SECTIONS, VehicleOptions, type GarageSection } from './GarageOptions'
+import { SECTION_FOCUS, TrailerOptions, VehicleOptions, trailerSections, vehicleSections, type GarageSection } from './GarageOptions'
 import { GarageService } from './GarageService'
 import { GarageViewer } from './GarageViewer'
 import './Garage.css'
@@ -64,7 +64,7 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
 
   if (!vehicle) return null
   const onTrailer = tab === 'trailer' && trailer !== null
-  const sections = onTrailer ? TRAILER_SECTIONS : VEHICLE_SECTIONS
+  const sections = onTrailer ? trailerSections(trailer) : vehicleSections(vehicle)
   const allOpen = sections.every((s) => open.has(s))
 
   const toggle = (id: GarageSection) => {

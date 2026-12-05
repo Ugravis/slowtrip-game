@@ -18,6 +18,8 @@ export type PlayerMode = 'driving' | 'onFoot'
 export type FootTarget =
   | { kind: 'door'; vehicle: InteriorHost; opening: string; open: boolean }
   | { kind: 'switch'; vehicle: InteriorHost; fixture: string; on: boolean }
+  | { kind: 'fixture'; vehicle: InteriorHost; door: string; open: boolean }
+  | { kind: 'convert'; vehicle: InteriorHost; night: boolean }
   | { kind: 'helm'; vehicle: VehicleId }
 
 const sameTarget = (a: FootTarget | null, b: FootTarget | null): boolean =>
@@ -28,7 +30,9 @@ const sameTarget = (a: FootTarget | null, b: FootTarget | null): boolean =>
     a.vehicle === b.vehicle &&
     (a.kind === 'helm' ||
       (a.kind === 'door' && b.kind === 'door' && a.opening === b.opening && a.open === b.open) ||
-      (a.kind === 'switch' && b.kind === 'switch' && a.fixture === b.fixture && a.on === b.on)))
+      (a.kind === 'switch' && b.kind === 'switch' && a.fixture === b.fixture && a.on === b.on) ||
+      (a.kind === 'fixture' && b.kind === 'fixture' && a.door === b.door && a.open === b.open) ||
+      (a.kind === 'convert' && b.kind === 'convert' && a.night === b.night)))
 
 interface PlayerState {
   mode: PlayerMode

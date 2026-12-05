@@ -12,6 +12,7 @@ import { LegendPanel } from '@/ui/blueprints/LegendPanel'
 import { layerCss } from '@/ui/blueprints/layerStyle'
 import { CursorArrow } from '@/ui/quick/Crosshair'
 import { BlueprintSlide, slideFrame, useDrawing } from './GarageBlueprint'
+import { HotspotDots } from './HotspotDots'
 
 /** Zoom per wheel pixel: exponential, the same feel at any distance. */
 const WHEEL_ZOOM = 0.0015
@@ -19,6 +20,9 @@ const WHEEL_ZOOM = 0.0015
 const CLICK_SLOP = 4
 /** Horizontal swipe, in pixels, that turns a blueprint slide. */
 const SWIPE = 50
+
+/** What the blueprints keep in full while the fit-out is unfolded. */
+const FITOUT_LAYERS: readonly BlueprintLayer[] = ['fitout', 'bay', 'cargo']
 
 /** The 3D view first, then the blueprint's side, top and front views; after the last, the first again. */
 const SLIDES = ['3d', 'side', 'top', 'front'] as const
@@ -123,6 +127,7 @@ const ShowroomSlide = () => {
       onWheel={onWheel}
     >
       <Showroom onReady={onReady} />
+      {ready && <HotspotDots />}
       {!ready && <span className="garage__spinner" role="status" aria-label={t('garage.loading')} />}
       {/* On the page's body: inside the sliding frame (a transform), a fixed position would be off. */}
       {held && createPortal(<CursorArrow at={held} className="garage__cursor" />, document.body)}
@@ -161,6 +166,9 @@ export const GarageViewer = ({ vehicle, trailer }: { vehicle: VehicleId; trailer
     () =>
       useGarageStore.subscribe((s, prev) => {
         if (s.focusToken !== prev.focusToken && s.focus !== 'overview') go(0)
+        // The fit-out is the subject: the blueprints keep it and the load bay, the rest goes faint.
+        if (s.focus === 'fitout' && prev.focus !== 'fitout') setDimmed(new Set(BLUEPRINT_LAYERS.filter((l) => !FITOUT_LAYERS.includes(l))))
+        else if (s.focus !== 'fitout' && prev.focus === 'fitout') setDimmed(new Set())
       }),
     [go],
   )

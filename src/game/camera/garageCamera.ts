@@ -16,8 +16,8 @@ export interface GarageCameraState {
   goal: OrbitView
 }
 
-/** What the garage frames: the whole body, the hitch, the head or tail lamps. */
-export type GarageFocus = 'overview' | 'hitch' | 'head' | 'tail'
+/** What the garage frames: the whole body, the hitch, the head or tail lamps, the fit-out room. */
+export type GarageFocus = 'overview' | 'hitch' | 'head' | 'tail' | 'fitout'
 
 /** Chassis-space features of the body framed. */
 export interface FocusFrame {
@@ -29,6 +29,8 @@ export interface FocusFrame {
   saddle?: boolean
   headY: number
   tailY: number
+  /** The fitted-out room, if any. */
+  room?: { min: Vec3; max: Vec3 }
 }
 
 export const MIN_DISTANCE = 1.5
@@ -55,6 +57,12 @@ export const focusView = (focus: GarageFocus, frame: FocusFrame, heading: number
   const center = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 }
   const lamp = Math.max(2.5, width * 1.1 + 1.5)
   const local = (yaw: number, pitch: number, distance: number, target: Vec3): OrbitView => ({ yaw: yaw + heading, pitch, distance, target: toWorld(target) })
+  const room = focus === 'fitout' ? frame.room : undefined
+  if (room) {
+    const c = { x: (room.min.x + room.max.x) / 2, y: (room.min.y + room.max.y) / 2, z: (room.min.z + room.max.z) / 2 }
+    // From above and the doorway's side, down into the room.
+    return local(Math.PI / 2 - 0.3, 0.95, Math.max(4, Math.hypot(room.max.z - room.min.z, room.max.x - room.min.x) * 1.5), c)
+  }
   switch (focus) {
     case 'hitch':
       if (frame.hitch) return local(0.55, frame.saddle ? 0.75 : 0.3, frame.saddle ? 5 : 4, frame.hitch)
