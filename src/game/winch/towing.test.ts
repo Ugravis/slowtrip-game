@@ -273,10 +273,11 @@ describe('tow points', () => {
     heavyTractor: [0.6, 0.95],
     rigidTruck: [0.35, 0.8],
     military: [0.65, 1.1],
-    carrier: [0.55, 0.95],
+    carrier: [0.55, 1.1],
     bogieCarrier: [0.85, 1.35],
     fastTracked: [1.1, 1.5],
     fastBogie: [1.1, 1.5],
+    excavator: [0.9, 1.45],
     crawler: [0.75, 1.15],
   }
   for (const id of VEHICLE_IDS)

@@ -16,7 +16,7 @@ beforeAll(async () => {
 const LOW: DriveInput['drivetrain'] = { ...DEFAULT_DRIVETRAIN, lowRange: true }
 const drive = (throttle: number, steer = 0, low = false): DriveInput => ({ throttle, steer, handbrake: false, drivetrain: low ? LOW : DEFAULT_DRIVETRAIN })
 const HOLD: DriveInput = { ...IDLE, handbrake: true }
-const TRACKED = ['carrier', 'bogieCarrier', 'fastTracked', 'fastBogie', 'crawler'] as const
+const TRACKED = ['carrier', 'bogieCarrier', 'fastTracked', 'fastBogie', 'excavator', 'crawler'] as const
 const specOf = (id: (typeof TRACKED)[number]): TrackedSpec => VEHICLES[id].spec as TrackedSpec
 
 /** A fixed box on the bench's flat ground (its top at y = 0). */
@@ -37,7 +37,7 @@ describe('every tracked vehicle', () => {
     const world = logWorld(-6, 0.25)
     const sim = createTracked(world, 1.1, undefined, id)
     run(world, sim, VEHICLES[id].tuning, 1)
-    run(world, sim, VEHICLES[id].tuning, 14, drive(1, 0, true))
+    run(world, sim, VEHICLES[id].tuning, 18, drive(1, 0, true))
     expect(sim.chassis.translation().z).toBeLessThan(-11)
     expect(sim.knockSpeed).toBeLessThan(1)
   })
@@ -135,5 +135,16 @@ describe('rigid track frames', () => {
       const slope = (ls[n - 1]! - ls[0]!) / (zs[n - 1]! - zs[0]!)
       for (let a = 0; a < n; a++) expect(Math.abs(ls[a]! - (ls[0]! + slope * (zs[a]! - zs[0]!)))).toBeLessThan(0.03)
     }
+  })
+  it("keeps an excavator's welded frames square to the chassis: the body tilts instead", () => {
+    const world = createFlatWorld()
+    const exc = specOf('excavator')
+    box(world, { x: -exc.track / 2, y: 0.06, z: -1.4 }, { x: 0.45, y: 0.06, z: 0.8 })
+    const sim = createTracked(world, 1.1, undefined, 'excavator')
+    run(world, sim, VEHICLES.excavator.tuning, 3, HOLD)
+    expect(sim.frameAngle).toBe(0)
+    const q = sim.chassis.rotation()
+    // Rolled toward the right track, the left one riding on the step.
+    expect(Math.abs(2 * (q.w * q.z + q.x * q.y))).toBeGreaterThan(0.005)
   })
 })

@@ -30,7 +30,8 @@ export interface TrackDrive extends PowertrainView {
   /** Steering stick as the cab's wheel shows it, -1..1. */
   readonly steer: number
   readonly force: number[]
-  update(input: DriveInput, dt: number, forwardSpeed: number, tuning: GearTuning): void
+  /** `mass`: the vehicle's, in kg (a mechanical drive's rotating parts add to its inertia). */
+  update(input: DriveInput, dt: number, forwardSpeed: number, tuning: GearTuning, mass: number): void
   report(pushed: readonly [number, number], ground: readonly [number, number], slipping: boolean, dt: number): void
   reset(): void
 }
@@ -59,8 +60,9 @@ const HOLD_SPEED = 0.15
 const BRAKE = 0.75
 /** Engine braking and drag with the pedal released, per track, relative to `maxForce`. */
 const COAST = 0.04
-/** Steering path capacity per track, relative to `maxForce`: it brakes the inner track and drives the outer. */
-const STEER_FORCE = 1
+/** Steering path capacity per track, relative to `maxForce`: it brakes the inner track and drives the outer, geared
+ * lower than the drive (the engine revved for it), so it pulls more than the gears do. */
+const STEER_FORCE = 1.4
 /** Engine speed share the driver revs for a pivot in neutral at full steer. */
 const PIVOT_REV = 0.6
 /** The engine revs up for a pivot over this time constant, in seconds. */
@@ -68,6 +70,15 @@ const PIVOT_TAU = 0.3
 /** Against the motion, past this speed (m/s), the pedal brakes (same as the gearbox's direction rule). */
 const DIRECTION_SWITCH_SPEED = 0.6
 const LOAD_TAU = 0.3
+/**
+ * Rotating parts' inertia as a share of the vehicle's mass: the tracks, road wheels and sprockets, plus
+ * the engine and converter seen through the gear (times its ratio to top gear, squared).
+ */
+const TRACK_INERTIA = 0.15
+const ENGINE_INERTIA = 0.08
+const ACCEL_TAU = 0.15
+/** The engine's push builds at most this share of `maxForce` per track per second. */
+const PUSH_RISE = 0.6
 
 export class MechanicalTrackDrive implements TrackDrive {
   readonly belt: [number, number] = [0, 0]
@@ -93,6 +104,11 @@ export class MechanicalTrackDrive implements TrackDrive {
   private grip = 0
   /** Engine speed the driver holds for a pivot, eased, in rpm (0 otherwise). */
   private pivotRpm = 0
+  /** Forward speed last step (null before any) and acceleration, smoothed, in m/s and m/s². */
+  private speed: number | null = null
+  private accel = 0
+  /** Engine push per track last step, in newtons (see `PUSH_RISE`). */
+  private launch = 0
 
   constructor(
     readonly spec: MechanicalTrackSpec,
@@ -109,8 +125,10 @@ export class MechanicalTrackDrive implements TrackDrive {
     return this.effective
   }
 
-  update(input: DriveInput, dt: number, forwardSpeed: number, tuning: GearTuning): void {
+  update(input: DriveInput, dt: number, forwardSpeed: number, tuning: GearTuning, mass: number): void {
     const { spec, gearbox } = this
+    if (this.speed !== null) this.accel += ((forwardSpeed - this.speed) / dt - this.accel) * (1 - Math.exp(-dt / ACCEL_TAU))
+    this.speed = forwardSpeed
     const running = input.engineOn !== false
     this.braked = input.handbrake || !running
     const throttle = this.braked ? 0 : clamp(input.throttle, -1, 1)
@@ -123,8 +141,9 @@ export class MechanicalTrackDrive implements TrackDrive {
     const pivot = running && throttle === 0 && !moving && steer !== 0 ? e.idleRpm + (e.maxRpm - e.idleRpm) * PIVOT_REV * Math.abs(steer) : 0
     this.pivotRpm += (pivot - this.pivotRpm) * (1 - Math.exp(-dt / PIVOT_TAU))
     gearbox.rpm = Math.max(gearbox.rpm, this.pivotRpm)
-    // Backing up, the nose swings away from the steer, like a car's.
-    const dir = forwardSpeed < -HOLD_SPEED || gearbox.gear === REVERSE ? -1 : 1
+    // Backing up, the nose swings away from the steer, like a car's; a pivot always turns toward it
+    // (reverse still selected from the last manoeuvre does not count).
+    const dir = throttle < 0 || (throttle === 0 && forwardSpeed < -HOLD_SPEED) ? -1 : 1
     let diff = dir * steer * spec.steerSpeed * Math.min(1, gearbox.rpm / e.maxRpm) / 2
     const cap = turnDiffCap(this.mean, this.track)
     diff = clamp(diff, -cap, cap)
@@ -137,8 +156,21 @@ export class MechanicalTrackDrive implements TrackDrive {
     let hold = 0
     if (this.holding) hold = half * BRAKE
     else if (braking) hold = half * BRAKE * Math.abs(throttle)
-    else if (throttle !== 0) push = (gearbox.gear === REVERSE ? -1 : 1) * half * gearbox.traction * gearbox.throttle
+    else if (throttle !== 0) {
+      push = (gearbox.gear === REVERSE ? -1 : 1) * half * gearbox.traction * gearbox.throttle
+      // Speeding up also spins up the engine (through the gear's ratio), the tracks and the wheels: what
+      // that takes is not left to push the vehicle.
+      const r = gearbox.gear === REVERSE ? e.ratios[0]! : e.ratios[gearbox.gear]!
+      const inertia = TRACK_INERTIA + ENGINE_INERTIA * (r / e.ratios[e.ratios.length - 1]!) ** 2
+      const spin = (inertia * mass * Math.max(0, Math.sign(push) * this.accel)) / 2
+      push -= Math.sign(push) * Math.min(Math.abs(push), spin)
+    }
     else push = -Math.sign(forwardSpeed) * half * COAST * (moving ? 1 : 0)
+    // The converter fills and the driver feeds the pedal in: the push builds over a couple of seconds
+    // (and drops at once).
+    const rise = PUSH_RISE * half * dt
+    push = push * this.launch >= 0 && Math.abs(push) > Math.abs(this.launch) ? this.launch + Math.sign(push) * Math.min(rise, Math.abs(push) - Math.abs(this.launch)) : push
+    this.launch = push
     for (let side = 0; side < 2; side++) {
       const sign = side === 0 ? 1 : -1
       // Holding or braking: the belts brought to a stop; else they keep the mean the engine pushes,
@@ -161,7 +193,8 @@ export class MechanicalTrackDrive implements TrackDrive {
   reset(): void {
     this.belt[0] = this.belt[1] = 0
     this.push[0] = this.push[1] = 0
-    this.diff = this.mean = this.steer = this.pivotRpm = 0
+    this.diff = this.mean = this.steer = this.pivotRpm = this.accel = this.launch = 0
+    this.speed = null
     this.load = this.grip = 0
     this.limit = null
   }

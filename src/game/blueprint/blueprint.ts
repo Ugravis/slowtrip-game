@@ -224,7 +224,13 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
       }
     if (susp.kind === 'rigid') rod('axle', { x, y: hubY[0]!, z: zs[0]! }, { x, y: hubY[0]!, z: susp.pivotZ }, ARM_RADIUS)
   }
-  if (susp.kind === 'rigid') rod('axle', { x: -spec.springSpacing, y: hubY[0]!, z: zs[0]! }, { x: spec.springSpacing, y: hubY[0]!, z: zs[0]! }, ARM_RADIUS)
+  if (susp.kind === 'rigid') {
+    const x = spec.springSpacing
+    const y = hubY[0]!
+    // Oscillating: the equalizer bar across the noses and the pivot shaft at the back. Welded: two cross beams.
+    const across = susp.maxAngle > 0 ? [zs[0]!, susp.pivotZ] : [zs[0]! + 0.6, susp.pivotZ - 0.6]
+    for (const z of across) rod('axle', { x: -x, y, z }, { x, y, z }, ARM_RADIUS)
+  }
 }
 
 /** Tracks: the engine, its drive to the sprockets (see `buildTrackDriveLayout`), the hitch. */

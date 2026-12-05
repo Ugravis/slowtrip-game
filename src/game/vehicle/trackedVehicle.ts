@@ -22,6 +22,8 @@ const FORWARD = { x: 0, y: 0, z: -1 }
 const SIDE_GRIP = 0.5
 /** Belt and road wheel losses on firm ground (drag force / load): rubber tracks lose about 5 %. */
 const TRACK_ROLLING = 0.05
+/** Track losses' growth with speed, per m/s (about 0.09 of the weight at 45 km/h, as tracked vehicles see). */
+const TRACK_ROLLING_SPEED = 0.003
 
 /** Half the thickness of the belt slabs swept under the road wheels, in meters. */
 const SLAB_HALF_THICKNESS = 0.04
@@ -72,7 +74,11 @@ interface EndRun {
 
 /** Fastest a bogie's pivot or a rigid track frame is taken to stroke (m/s, rad/s): a massless part would jump. */
 const MAX_PIVOT_SPEED = 2.5
-const MAX_FRAME_SPEED = 1.5
+const MAX_FRAME_SPEED = 0.4
+/** Equalizer bar: its rubber stops' rate (moment per radian past the stop, in the balance's m² units), their travel, the frames' lag (s). */
+const STOP_RATE = 4
+const STOP_TRAVEL = 0.02
+const FRAME_TAU = 0.3
 /** Most an obstacle's flank leans the belt's support away from the body's up, in radians. */
 const MAX_LEAN = 0.6
 
@@ -311,20 +317,26 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
       }
       return m
     }
+    // Past its stops the bar squashes rubber pads: a moment against it that grows with the overshoot.
+    const balance = (angle: number): number => imbalance(angle) - STOP_RATE * Math.sign(angle) * Math.max(0, Math.abs(angle) - maxAngle)
+    // Welded frames (no equalizer) stay square to the chassis: no stop travel either.
+    const reach = maxAngle > 0 ? maxAngle + STOP_TRAVEL : 0
     let target: number
-    if (imbalance(-maxAngle) <= 0) target = -maxAngle
-    else if (imbalance(maxAngle) >= 0) target = maxAngle
+    if (balance(-reach) <= 0) target = -reach
+    else if (balance(reach) >= 0) target = reach
     else {
-      let lo = -maxAngle
-      let hi = maxAngle
+      let lo = -reach
+      let hi = reach
       for (let n = 0; n < FRAME_ITERATIONS; n++) {
         const mid = (lo + hi) / 2
-        if (imbalance(mid) > 0) lo = mid
+        if (balance(mid) > 0) lo = mid
         else hi = mid
       }
       target = (lo + hi) / 2
     }
-    this.frameAngle += clamp(target - this.frameAngle, -MAX_FRAME_SPEED * dt, MAX_FRAME_SPEED * dt)
+    // The frames' own inertia: the bar eases toward its balance instead of snapping to it.
+    const eased = (target - this.frameAngle) * (1 - Math.exp(-dt / FRAME_TAU))
+    this.frameAngle += clamp(eased, -MAX_FRAME_SPEED * dt, MAX_FRAME_SPEED * dt)
     for (let i = 0; i < wheels.length; i++) {
       const frame = rest - this.rise(i, this.frameAngle)
       if (hits[i] && hits[i]!.length <= frame) continue
@@ -358,7 +370,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   }
 
   protected drive(input: DriveInput, tuning: VehicleTuning, dt: number): void {
-    this.drivetrain.update(input, dt, this.forwardSpeed(), tuning)
+    this.drivetrain.update(input, dt, this.forwardSpeed(), tuning, this.chassis.mass())
     // The cab's wheel follows the steering stick, though no wheel turns.
     this.steering.lead = this.drivetrain.steer * tuning.maxSteer
     this.hold.update(this.forwardSpeed(), !this.drivetrain.holding || input.freeRolling === true, this.drivetrain.braked)
@@ -408,7 +420,8 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
       massShare,
       friction: tuning.frictionSlip,
       sideFriction: tuning.frictionSlip * SIDE_GRIP,
-      rolling: TRACK_ROLLING,
+      // Belts flexing round the wheels and grousers in the ground: more losses the faster they run.
+      rolling: TRACK_ROLLING + TRACK_ROLLING_SPEED * Math.abs(vLong),
       dt,
     })
     chassis.applyImpulseAtPoint(scale(fwd, out.longImpulse), support.point, true)

@@ -5,6 +5,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   DoubleSide,
   InstancedMesh,
@@ -15,10 +16,11 @@ import {
   Vector3,
   type Mesh,
 } from 'three'
-import { beltLoop, beltPointCount, buildWheelSpecs, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
+import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, totalMass, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { BayEdges, paintEngine } from './Driveline'
 import { TrackDriveParts } from './TrackDriveParts'
+import { TIRE_SHADE } from './Wheel'
 import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createSpringGeometry } from './vehicleGeometry'
@@ -42,6 +44,11 @@ const DAMPER_RISE = 0.35
 /** Bogie beams and rigid track frames: radius; frames reach this far ahead of the front road wheel. */
 const BEAM_RADIUS = 0.06
 const FRAME_NOSE = 0.15
+/** Rigid frames: the pivot shaft's and the equalizer's center pin's radius, the pin's height. */
+const PIN_RADIUS = 0.08
+const PIN_HEIGHT = 0.3
+/** Welded frames: the car body's cross beams, this far in from the frames' ends. */
+const WELD_INSET = 0.6
 /** Block from the frame's rail out over each spring: height, length, and overhang past the spring. */
 const BRACKET_HEIGHT = 0.08
 const BRACKET_LENGTH = 0.14
@@ -131,7 +138,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       belts: [createBeltGeometry(points), createBeltGeometry(points)],
       treads,
       beltMats: treads.map((map) => new MeshStandardMaterial({ map, roughness: 0.9, flatShading: true, side: DoubleSide })),
-      wheelMat: new MeshStandardMaterial({ color: '#3a3d40', roughness: 0.7, flatShading: true }),
+      // White: each road wheel's instance color shows its load, as a tire's does (see `loadColor`).
+      wheelMat: new MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, flatShading: true }),
       drumMat: metal('#5b636b', 0.45),
       armMat: ghost(),
       engineMat: ghost('#2a2f34'),
@@ -160,6 +168,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       a: new Vector3(),
       b: new Vector3(),
       hub: new Vector3(),
+      color: new Color(),
+      staticLoad: (totalMass(spec) * 9.81) / (axleCount * 2),
       loop: new Float32Array(points * 2),
       along: new Float32Array(points),
       /** Per side (0 left), per axle: the road wheels' hubs, chassis space. */
@@ -225,6 +235,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       dummy.scale.set(1, 1, 1)
       dummy.updateMatrix()
       roads.setMatrixAt(i, dummy.matrix)
+      const [r, g, bl] = loadColor(state.load / tmp.staticLoad, state.inContact)
+      roads.setColorAt(i, tmp.color.setRGB(r * TIRE_SHADE, g * TIRE_SHADE, bl * TIRE_SHADE))
       const x = w.side * inner
       // Stub axle from the arm (or beam, or frame) out to the road wheel's hub.
       a.set(x, hub.y, hub.z)
@@ -314,11 +326,29 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         const k = side < 0 ? 0 : 1
         idlers[k]!.y = spec.idler.y + lift(side, spec.idler.z)
       }
-      a.set(-inner, restY + lift(-1, zFront), zFront)
-      b.set(inner, restY + lift(1, zFront), zFront)
-      place(parts, nParts++, BEAM_RADIUS)
+      if (susp.maxAngle > 0) {
+        // Equalizer bar across the noses, on its center pin in the hull; the pivot shaft through the hull
+        // at the back, the frames' hinges on its ends.
+        a.set(-inner, restY + lift(-1, zFront), zFront)
+        b.set(inner, restY + lift(1, zFront), zFront)
+        place(parts, nParts++, BEAM_RADIUS)
+        a.set(0, restY, zFront)
+        b.set(0, restY + PIN_HEIGHT, zFront)
+        place(parts, nParts++, PIN_RADIUS)
+        a.set(-inner, restY, susp.pivotZ)
+        b.set(inner, restY, susp.pivotZ)
+        place(parts, nParts++, PIN_RADIUS)
+      } else {
+        // Welded: cross beams of the car body tie both frames.
+        for (const z of [zFront + WELD_INSET, susp.pivotZ - WELD_INSET]) {
+          a.set(-inner, restY, z)
+          b.set(inner, restY, z)
+          place(parts, nParts++, BEAM_RADIUS * 1.5)
+        }
+      }
     }
     roads.instanceMatrix.needsUpdate = true
+    if (roads.instanceColor) roads.instanceColor.needsUpdate = true
     spindles.instanceMatrix.needsUpdate = true
     for (const [mesh, count] of [
       [arms, nArms],
@@ -388,14 +418,14 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   return (
     <>
       <ChassisFrame spec={spec} anchors={NO_ANCHORS} />
-      <TrackDriveParts spec={spec} />
+      <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} />
       <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
       <instancedMesh ref={bracketsRef} args={[assets.box, assets.bracketMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={wheelsRef} args={[assets.roadWheel, assets.wheelMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={drumsRef} args={[assets.drum, assets.drumMat, 4]} frustumCulled={false} />
       <instancedMesh ref={armsRef} args={[assets.link, assets.armMat, wheels.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={springsRef} args={[assets.spring, assets.springMat, wheels.length]} frustumCulled={false} />
-      <instancedMesh ref={partsRef} args={[assets.link, assets.bracketMat, wheels.length * 3 + 4]} frustumCulled={false} />
+      <instancedMesh ref={partsRef} args={[assets.link, assets.bracketMat, wheels.length * 3 + 6]} frustumCulled={false} />
       <instancedMesh ref={spindlesRef} args={[assets.link, assets.spindleMat, wheels.length]} frustumCulled={false} />
       {assets.belts.map((g, side) => (
         <mesh key={side} ref={beltRefs[side]} geometry={g} material={assets.beltMats[side]} frustumCulled={false} />

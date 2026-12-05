@@ -41,6 +41,7 @@ describe('hitches', () => {
       bogieCarrier: 'hook',
       fastTracked: 'hook',
       fastBogie: 'hook',
+      excavator: null,
       crawler: 'hook',
       independent: 'ball',
       solidAxle: 'combined',

@@ -27,7 +27,7 @@ import type { Vec3 } from '@/game/core/math'
 import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 
-const BLUE = '#2a6fdb'
+export const BLUE = '#2a6fdb'
 /** Engine output reaching this part. Shafts: white keeps the blue/white stripes as they are. */
 const DRIVEN_SHAFT = new Color('#ffffff')
 const DRIVEN_PART = new Color(BLUE)
@@ -90,16 +90,16 @@ const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
 const DIFF_SIZE = 0.22
 /** Axle (ring and pinion) ratio: the propshaft turns this much faster than the wheels. */
-const FINAL_DRIVE = 4
+export const FINAL_DRIVE = 4
 /** Helical stripes per meter of shaft, and around it. */
 const STRIPES_PER_M = 5
 const STRIPES_AROUND = 2
-const SHAFT_AXIS = new Vector3(0, 1, 0)
+export const SHAFT_AXIS = new Vector3(0, 1, 0)
 /** Instances a road car does not have (propshafts, an undriven axle's parts) collapse to nothing. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0)
 
 /** One diagonal blue band on white: tiled on a cylinder it winds into a helix. */
-const createStripeTexture = (): CanvasTexture => {
+export const createStripeTexture = (): CanvasTexture => {
   const size = 64
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -127,7 +127,7 @@ const createStripeTexture = (): CanvasTexture => {
  * Striped shaft material. The stripes are sized in meters, not per shaft: the vertex
  * shader scales the V coordinate by each instance's length (its matrix Y column).
  */
-const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial => {
+export const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map, roughness: 0.4, metalness: 0.2 })
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(

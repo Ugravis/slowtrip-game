@@ -35,7 +35,7 @@ export const LAYER_STYLES: Record<BlueprintLayer, LayerStyle> = {
   differential: { dark: '#f08a30', light: '#d06a10', fill: 0.5, mark: 'solid' },
   transfer: { dark: '#a98bf0', light: '#7a55d6', fill: 0.45, mark: 'solid' },
   gearbox: { dark: '#3fc1d9', light: '#1694ab', fill: 0.45, mark: 'solid' },
-  hydraulic: { dark: '#5fd0a0', light: '#1e8f62', fill: 0.4, mark: 'solid' },
+  hydraulic: { dark: '#6fa8ff', light: '#2a5fc0', fill: 0.4, mark: 'solid' },
   engine: { dark: '#2a6fdb', fill: 0.55, mark: 'solid' },
   winch: { dark: '#ff6fae', light: '#d63c82', fill: 0, mark: 'marker' },
   hitch: { dark: '#ffd23f', light: '#b48c00', fill: 0, mark: 'marker' },

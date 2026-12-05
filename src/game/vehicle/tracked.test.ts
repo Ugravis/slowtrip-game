@@ -160,7 +160,7 @@ describe('TrackedVehicle', () => {
     const sim = createTracked(world, 2)
     run(world, sim, T, 1)
     // High range up 17°: the climb takes about all of the power.
-    run(world, sim, T, 4, drive(1))
+    run(world, sim, T, 7, drive(1))
     expect(sim.drivetrain.gearbox.throttle).toBeGreaterThan(0.8)
     expect(sim.drivetrain.gearbox.rpm).toBeLessThanOrEqual(SPEC.gearbox.peakRpm)
   })
@@ -190,7 +190,7 @@ describe('TrackedVehicle', () => {
     const sim = createTracked(world, 2)
     run(world, sim, T, 2)
     let peak = 0
-    run(world, sim, T, 3, drive(1), () => {
+    run(world, sim, T, 6, drive(1), () => {
       peak = Math.max(peak, sim.forwardSpeed())
     })
     const v = sim.forwardSpeed()

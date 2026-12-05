@@ -327,6 +327,7 @@ export type VehicleId =
   | 'bogieCarrier'
   | 'fastTracked'
   | 'fastBogie'
+  | 'excavator'
   | 'crawler'
 
 /**
@@ -955,7 +956,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
         // Under the pintle hook.
-        { label: 'rear', mount: { x: 0, y: -0.45, z: 3.47 } },
+        { label: 'rear', mount: { x: 0, y: -0.5, z: 3.47 } },
         { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
         { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
       ],
@@ -1335,11 +1336,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mass: 10000,
       damageCapacity: 2000,
       driveline: { allWheelDrive: false, diffLock: false },
-      // 250 kW diesel, torque converter and 4-speed automatic: 40 km/h in 4th, about 15 km/h in 1st.
-      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2.2 },
-      // Propshaft back to a double differential between the sprockets: 60 kN in 1st (about 205 kW at the
+      // 200 kW diesel (20 kW/t), torque converter and 4-speed automatic: 40 km/h in 4th, 15 km/h in 1st.
+      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2 },
+      // Propshaft back to a double differential between the sprockets: 48 kN in 1st (about 165 kW at the
       // sprockets at peak torque), the tracks 1.1 m/s apart at full steer and governed speed.
-      transmission: { kind: 'mechanical', maxForce: 60000, steerSpeed: 1.1 },
+      transmission: { kind: 'mechanical', maxForce: 48000, steerSpeed: 1.1 },
       centerOfMass: { x: 0, y: 0.15, z: 0 },
       hitch: { kind: 'hook', mount: { x: 0, y: 0.05, z: 2.9 } },
       towPoints: [
@@ -1348,11 +1349,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'left', mount: { x: -1.35, y: 0.45, z: 0 } },
         { label: 'right', mount: { x: 1.35, y: 0.45, z: 0 } },
       ],
-      // Diesel up front on the right, under the cab's floor; the gearbox behind it.
+      // Diesel up front in the middle, under the cab's floor; the gearbox behind it.
       engine: {
-        center: { x: 0.5, y: 0.45, z: -2.15 },
+        center: { x: 0, y: 0.45, z: -2.15 },
         size: { x: 0.85, y: 0.55, z: 1.0 },
-        bay: { center: { x: 0.5, y: 0.45, z: -2.15 }, size: { x: 1.2, y: 0.6, z: 1.3 } },
+        bay: { center: { x: 0, y: 0.45, z: -2.15 }, size: { x: 1.2, y: 0.6, z: 1.3 } },
       },
       frame: { bottom: -0.35, top: 0.15, front: -2.45, rear: 2.45 },
       lampY: 1.0,
@@ -1389,8 +1390,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         idleFlow: 3.5,
         fullFlow: 65,
         fillRate: 100,
-        // Left of the propshaft.
-        tanks: [{ shape: 'box', center: { x: -0.05, y: -0.1, z: 0.4 }, size: { x: 0.6, y: 0.5, z: 1.1 } }],
+        // A saddle tank each side, outboard of the rails: the propshaft runs between them.
+        tanks: [
+          { shape: 'box', center: { x: -0.62, y: -0.1, z: 0.4 }, size: { x: 0.22, y: 0.45, z: 1.6 } },
+          { shape: 'box', center: { x: 0.62, y: -0.1, z: 0.4 }, size: { x: 0.22, y: 0.45, z: 1.6 } },
+        ],
         filler: { x: -1.35, y: 0.6, z: 0.4 },
       },
     },
@@ -1521,11 +1525,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mass: 12000,
       damageCapacity: 2200,
       driveline: { allWheelDrive: false, diffLock: false },
-      // 350 kW diesel, torque converter and 4-speed automatic: 45 km/h in 4th, about 20 km/h in 1st.
-      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2.2 },
-      // Propshaft back to a double differential between the sprockets: 72 kN in 1st (about 280 kW at the
+      // 240 kW diesel (20 kW/t), torque converter and 4-speed automatic: 45 km/h in 4th, 17 km/h in 1st.
+      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2 },
+      // Propshaft back to a double differential between the sprockets: 51 kN in 1st (about 200 kW at the
       // sprockets at peak torque), the tracks 1.25 m/s apart at full steer and governed speed (30°/s pivot).
-      transmission: { kind: 'mechanical', maxForce: 72000, steerSpeed: 1.25 },
+      transmission: { kind: 'mechanical', maxForce: 51000, steerSpeed: 1.25 },
       centerOfMass: { x: 0, y: 0.15, z: 0 },
       hitch: { kind: 'hook', mount: { x: 0, y: 0.05, z: 3.15 } },
       towPoints: [
@@ -1534,11 +1538,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { label: 'left', mount: { x: -1.45, y: 0.45, z: 0 } },
         { label: 'right', mount: { x: 1.45, y: 0.45, z: 0 } },
       ],
-      // Diesel up front on the right, under the cab's floor; the gearbox behind it.
+      // Diesel up front in the middle, under the cab's floor; the gearbox behind it.
       engine: {
-        center: { x: 0.55, y: 0.45, z: -2.3 },
+        center: { x: 0, y: 0.45, z: -2.3 },
         size: { x: 0.9, y: 0.55, z: 1.1 },
-        bay: { center: { x: 0.55, y: 0.45, z: -2.3 }, size: { x: 1.3, y: 0.6, z: 1.4 } },
+        bay: { center: { x: 0, y: 0.45, z: -2.3 }, size: { x: 1.3, y: 0.6, z: 1.4 } },
       },
       frame: { bottom: -0.35, top: 0.15, front: -2.7, rear: 2.7 },
       lampY: 1.0,
@@ -1574,8 +1578,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         idleFlow: 4,
         fullFlow: 80,
         fillRate: 100,
-        // Left of the propshaft.
-        tanks: [{ shape: 'box', center: { x: -0.05, y: -0.1, z: 0.5 }, size: { x: 0.6, y: 0.5, z: 1.4 } }],
+        // A saddle tank each side, outboard of the rails: the propshaft runs between them.
+        tanks: [
+          { shape: 'box', center: { x: -0.67, y: -0.1, z: 0.4 }, size: { x: 0.3, y: 0.45, z: 1.6 } },
+          { shape: 'box', center: { x: 0.67, y: -0.1, z: 0.4 }, size: { x: 0.3, y: 0.45, z: 1.6 } },
+        ],
         filler: { x: -1.45, y: 0.6, z: 0.5 },
       },
     },
@@ -1617,7 +1624,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       hitch: { kind: 'hook', mount: { x: 0, y: -0.3, z: 3.5 } },
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.3, z: -3.45 } },
-        { label: 'rear', mount: { x: 0, y: -0.3, z: 3.45 } },
+        { label: 'rear', mount: { x: 0, y: 0, z: 3.45 } },
         { label: 'left', mount: { x: -1.5, y: -0.1, z: 0 } },
         { label: 'right', mount: { x: 1.5, y: -0.1, z: 0 } },
       ],
@@ -1685,6 +1692,96 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frictionSlip: 1,
       maxSpeed: 3.4,
       lowRangeRatio: 2,
+    },
+  },
+  excavator: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Excavator undercarriage',
+      // A 20 t excavator without its boom, arm and bucket: 4.6 m long tracks, 2.6 m wide, 3 m tall. The
+      // track frames are welded to the car body under the swing ring; the house on top carries the cab
+      // ahead on the left, the engine across the back and the counterweight behind it. Ground at rest
+      // about 1 m under the chassis origin.
+      mass: 17000,
+      damageCapacity: 3000,
+      driveline: { allWheelDrive: false, diffLock: false },
+      gearbox: { ratios: [1], idleRpm: 900, peakRpm: 1800, maxRpm: 2000, lowRange: true, converterRatio: 1 },
+      // 120 kW diesel, about 100 kW at the travel motors; 5.6 km/h, 3.3 km/h with more pull in low range.
+      transmission: { kind: 'hydrostatic', power: 100000, maxForce: 180000, maxSpeed: 1.55, lowRangeRatio: 1.7 },
+      // Low and toward the counterweight.
+      centerOfMass: { x: 0, y: 0.1, z: 0.35 },
+      // No hitch: an excavator tows nothing. Recovery points on the house's deck and counterweight.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: 0.15, z: -1.55 } },
+        { label: 'rear', mount: { x: 0, y: 0.35, z: 2.1 } },
+        { label: 'left', mount: { x: -1.3, y: 0.2, z: 0.2 } },
+        { label: 'right', mount: { x: 1.3, y: 0.2, z: 0.2 } },
+      ],
+      // Diesel across the back of the house, its tandem pump toward the swing ring's middle.
+      engine: {
+        center: { x: 0, y: 0.75, z: 0.95 },
+        size: { x: 1.2, y: 0.7, z: 0.65 },
+        bay: { center: { x: 0, y: 0.8, z: 0.95 }, size: { x: 2.3, y: 0.85, z: 1.0 } },
+      },
+      frame: { bottom: -0.5, top: 0, front: -1.9, rear: 1.9 },
+      lampY: 1.6,
+      body: [
+        // Car body between the track frames, under the swing ring.
+        { halfExtents: { x: 0.65, y: 0.2, z: 0.85 }, center: { x: 0, y: -0.25, z: 0 } },
+        // The house's deck.
+        { halfExtents: { x: 1.25, y: 0.15, z: 1.55 }, center: { x: 0, y: 0.2, z: 0.05 } },
+        // Engine hood, across the back.
+        { halfExtents: { x: 1.25, y: 0.45, z: 0.55 }, center: { x: 0, y: 0.8, z: 0.9 } },
+        // Counterweight, behind it.
+        { halfExtents: { x: 1.25, y: 0.4, z: 0.3 }, center: { x: 0, y: 0.65, z: 1.75 } },
+        // Cab, ahead on the left.
+        { halfExtents: { x: 0.48, y: 0.8, z: 0.75 }, center: { x: -0.72, y: 1.15, z: -0.75 } },
+        // Fuel and hydraulic tanks, ahead on the right.
+        { halfExtents: { x: 0.45, y: 0.4, z: 0.55 }, center: { x: 0.8, y: 0.75, z: -0.6 } },
+      ],
+      // Seat in the middle of the cab, the travel levers ahead.
+      cockpit: {
+        hip: { x: -0.72, y: 0.85, z: -0.7 },
+        recline: 0.2,
+        heel: { y: 0.4, z: -1.2 },
+        wheel: { center: { x: -0.72, y: 1.2, z: -1.1 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+      },
+      wheelBase: 2.88,
+      // Seven track rollers a side, 0.48 m apart, on frames welded to the car body.
+      axles: [-1.44, -0.96, -0.48, 0, 0.48, 0.96, 1.44].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.0,
+      wheelRadius: 0.2,
+      wheelWidth: 0.6,
+      springSpacing: 0.62,
+      mountHeight: -0.55,
+      // Sprockets at the back, under the counterweight; idlers ahead.
+      sprocket: { y: -0.45, z: 1.95, radius: 0.38 },
+      idler: { y: -0.55, z: -1.95, radius: 0.35 },
+      // Welded frames: no swing at all.
+      suspension: { kind: 'rigid', pivotZ: 1.95, maxAngle: 0 },
+      fuel: {
+        capacity: 400,
+        idleFlow: 3,
+        fullFlow: 40,
+        fillRate: 100,
+        tanks: [{ shape: 'box', center: { x: 0.8, y: 0.75, z: -0.6 }, size: { x: 0.75, y: 0.7, z: 0.9 } }],
+        filler: { x: 0.8, y: 1.15, z: -0.6 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // No springs: only the pads and rollers give, as on the crawler.
+      stiffness: 100,
+      compression: 3,
+      relaxation: 3.5,
+      restLength: 0.25,
+      maxTravel: 0.4,
+      antiRoll: 0,
+      rollCenter: 0.2,
+      frictionSlip: 1,
+      maxSpeed: 1.55,
+      lowRangeRatio: 1.7,
     },
   },
   crawler: {

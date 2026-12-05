@@ -21,8 +21,11 @@ export interface HydrostaticSpec {
   lowRangeRatio: number
 }
 
-/** Belt command ramps, in m/s²: the pumps swivel progressively, and the stick release slows to a stop. */
-const COMMAND_ACCEL = 1.2
+/**
+ * Belt command ramps, in m/s²: the pumps swivel progressively (a heavy machine gathers speed over several
+ * seconds), and the stick release slows to a stop.
+ */
+const COMMAND_ACCEL = 0.5
 const COMMAND_DECEL = 2.5
 /** Below this command (m/s) the belts are held: the hydraulic circuit locks the motors. */
 const HOLD_COMMAND = 0.02

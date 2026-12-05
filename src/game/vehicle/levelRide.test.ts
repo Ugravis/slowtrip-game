@@ -38,6 +38,7 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   bogieCarrier: (w) => createTracked(w, 1.1, undefined, 'bogieCarrier'),
   fastTracked: (w) => createTracked(w, 1.1, undefined, 'fastTracked'),
   fastBogie: (w) => createTracked(w, 1.1, undefined, 'fastBogie'),
+  excavator: (w) => createTracked(w, 1.1, undefined, 'excavator'),
   crawler: (w) => createTracked(w, 1.1, undefined, 'crawler'),
 }
 
