@@ -66,6 +66,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit
   // A garage layout swaps `spec.interior`: redraw with it.
   const layout = useFitStore((s) => s.vehicles[id].layout)
+  const furniture = useFitStore((s) => s.vehicles[id].furnitureColor)
   const chassisRef = useRef<Group>(null)
   const spec = VEHICLES[id].spec
   useHotspots(poses[0], spec.interior)
@@ -90,7 +91,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
           <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
         </DimGroup>
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
-        {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} key={layout} />}
+        {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} key={layout} />}
       </Placed>
       {solid && (
         <DimGroup dim={dim}>
@@ -114,6 +115,7 @@ export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: Vehic
   const lights = useVehicleStore((s) => s.vehicles[vehicle].lights) || lit
   // A garage layout swaps `spec.interior`: redraw with it.
   const layout = useFitStore((s) => s.trailers[id].layout)
+  const furniture = useFitStore((s) => s.trailers[id].furnitureColor)
   const live = trailers[id]
   const sim = useMemo(() => ({ current: live ? awake(live.sim) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live.sim) : []), [live])
@@ -130,7 +132,7 @@ export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: Vehic
         {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
       </DimGroup>
       <CargoBayView hold={trailerCargo[id]} />
-      {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} leafLook={CARAVAN_LEAF} key={layout} />}
+      {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} leafLook={CARAVAN_LEAF} key={layout} />}
     </Placed>
   )
 }

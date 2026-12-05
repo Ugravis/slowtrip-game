@@ -41,12 +41,12 @@ const KITCHEN = tag('kitchen', [
   { kind: 'steel', center: { x: -1.14, y: WORKTOP + 0.1, z: 2.6 }, size: { x: 0.03, y: 0.2, z: 0.03 } },
   { kind: 'wood', center: { x: -1.03, y: 1.93, z: 2.3 }, size: { x: 0.34, y: 0.6, z: 1.4 } },
 ])
-/** Wardrobe in the front right corner, fridge before the door, under the window. */
-const WARDROBE = tag('wardrobe', [{ kind: 'wood', center: { x: 0.95, y: (FLOOR + 2.25) / 2, z: -0.1 }, size: { x: 0.5, y: 2.25 - FLOOR, z: 0.8 } }])
+/** Wardrobe in the front left corner, fridge before the door, under the window. */
+const WARDROBE = tag('wardrobe', [{ kind: 'wood', center: { x: -0.95, y: (FLOOR + 2.25) / 2, z: -0.1 }, size: { x: 0.5, y: 2.25 - FLOOR, z: 0.8 } }])
 const FRIDGE = tag('fridge', [{ kind: 'steel', center: { x: 0.95, y: (FLOOR + 0.95) / 2, z: 1.5 }, size: { x: 0.5, y: 0.95 - FLOOR, z: 0.6 } }])
 
 const KITCHEN_OBSTACLE: InteriorBox = { center: { x: -0.9, y: 0.3, z: 2.3 }, size: { x: 0.6, y: 0.9, z: 1.42 } }
-const WARDROBE_OBSTACLE: InteriorBox = { center: { x: 0.95, y: 1, z: -0.1 }, size: { x: 0.5, y: 2.4, z: 0.8 } }
+const WARDROBE_OBSTACLE: InteriorBox = { center: { x: -0.95, y: 1, z: -0.1 }, size: { x: 0.5, y: 2.4, z: 0.8 } }
 const FRIDGE_OBSTACLE: InteriorBox = { center: { x: 0.95, y: 0.4, z: 1.5 }, size: { x: 0.5, y: 1.1, z: 0.6 } }
 
 const HOB: SwitchSpec = {
@@ -67,80 +67,94 @@ const lightAt = (z: number): { furniture: FurnitureBox; switch: SwitchSpec } => 
   },
 })
 
-/** Shower stall in the rear right corner: tray, a wall toward the room, a glazed door on the aisle side. */
-const SHOWER = tag('shower', [
-  { kind: 'steel', center: { x: 0.75, y: FLOOR + 0.03, z: 4.2 }, size: { x: 0.9, y: 0.06, z: 0.9 } },
+/** Shower stalls, 0.9 m square in a right-hand corner: tray, a wall toward the room, a glazed door on the aisle side. */
+const tray = (z: number): Omit<FurnitureBox, 'part'> => ({ kind: 'steel', center: { x: 0.75, y: FLOOR + 0.035, z }, size: { x: 0.9, y: 0.06, z: 0.9 } })
+/** Front right: the room's front edge at its back, the wall toward the lounge. */
+const SHOWER_FRONT = tag('shower', [
+  tray(-0.05),
+  { kind: 'wood', center: { x: 0.75, y: 0.95, z: 0.385 }, size: { x: 0.9, y: 2.2, z: 0.03 } },
+  { kind: 'steel', center: { x: 1.1, y: 1.9, z: -0.05 }, size: { x: 0.04, y: 0.04, z: 0.2 } },
+])
+const SHOWER_FRONT_DOOR: FixtureDoor = { id: 'shower', pivot: { x: 0.3, z: -0.45 }, end: { x: 0.3, z: 0.35 }, bottom: -0.15, top: 2.15, swing: -Math.PI / 2 }
+const SHOWER_FRONT_OBSTACLE: InteriorBox = { center: { x: 0.75, y: 1, z: -0.05 }, size: { x: 0.9, y: 2.3, z: 0.9 } }
+/** Rear right. */
+const SHOWER_REAR = tag('shower', [
+  tray(4.2),
   { kind: 'wood', center: { x: 0.75, y: 0.95, z: 3.765 }, size: { x: 0.9, y: 2.2, z: 0.03 } },
   { kind: 'steel', center: { x: 1.1, y: 1.9, z: 4.2 }, size: { x: 0.04, y: 0.04, z: 0.2 } },
 ])
-const SHOWER_DOOR: FixtureDoor = { id: 'shower', pivot: { x: 0.3, z: 4.6 }, end: { x: 0.3, z: 3.8 }, bottom: -0.15, top: 2.15, swing: Math.PI / 2 }
-const SHOWER_OBSTACLE: InteriorBox = { center: { x: 0.75, y: 1, z: 4.2 }, size: { x: 0.9, y: 2.3, z: 0.9 } }
+const SHOWER_REAR_DOOR: FixtureDoor = { id: 'shower', pivot: { x: 0.3, z: 4.6 }, end: { x: 0.3, z: 3.8 }, bottom: -0.15, top: 2.15, swing: Math.PI / 2 }
+const SHOWER_REAR_OBSTACLE: InteriorBox = { center: { x: 0.75, y: 1, z: 4.2 }, size: { x: 0.9, y: 2.3, z: 0.9 } }
 
-const COMMON = { ...SHELL, openings: OPENINGS, fixtures: [SHOWER_DOOR] }
-const COMMON_FURNITURE: FurnitureBox[] = [...BED, ...KITCHEN, ...WARDROBE, ...FRIDGE, ...SHOWER]
-const COMMON_OBSTACLES: InteriorBox[] = [KITCHEN_OBSTACLE, WARDROBE_OBSTACLE, FRIDGE_OBSTACLE, SHOWER_OBSTACLE]
-const LIGHT = lightAt(3.4)
+const COMMON = { ...SHELL, openings: OPENINGS }
+const COMMON_FURNITURE: FurnitureBox[] = [...BED, ...KITCHEN, ...WARDROBE, ...FRIDGE]
+const COMMON_OBSTACLES: InteriorBox[] = [KITCHEN_OBSTACLE, WARDROBE_OBSTACLE, FRIDGE_OBSTACLE]
+
+/** A bench of `size` at `center`, cushion on it. */
+const bench = (cx: number, cz: number, sx: number, sz: number): Omit<FurnitureBox, 'part'>[] => [
+  { kind: 'wood', center: { x: cx, y: (FLOOR + 0.25) / 2, z: cz }, size: { x: sx, y: 0.25 - FLOOR, z: sz } },
+  { kind: 'fabric', center: { x: cx, y: 0.31, z: cz }, size: { x: sx - 0.02, y: 0.12, z: sz - 0.02 } },
+]
+const benchBox = (cx: number, cz: number, sx: number, sz: number): InteriorBox => ({ center: { x: cx, y: 0.3, z: cz }, size: { x: sx, y: 0.9, z: sz } })
+const table = (cx: number, cz: number, sx: number, sz: number): Omit<FurnitureBox, 'part'>[] => [
+  { kind: 'wood', center: { x: cx, y: 0.57, z: cz }, size: { x: sx, y: 0.04, z: sz } },
+  { kind: 'steel', center: { x: cx, y: (FLOOR + 0.55) / 2, z: cz }, size: { x: 0.06, y: 0.55 - FLOOR, z: 0.06 } },
+]
 
 /**
  * Camper fit-out of the fifth-wheel caravan's living box (outer faces ±1.25 m, rear 4.7 m, its front
  * open above 0.65 m onto the upper deck): a door on the right hinged at its rear edge, between the
- * windows; a kitchen run facing it; a wardrobe and a fridge on the right; a shower in the rear right
- * corner and a lounge around it; the bed up on the deck, over the pick-up.
+ * windows; a kitchen run facing it; a wardrobe front left and a fridge on the right; a shower in the
+ * front right corner, a U-shaped lounge across the rear; the bed up on the deck, over the pick-up.
  */
+const LIGHT = lightAt(3.4)
 export const CARAVAN_FITOUT: InteriorSpec = {
   ...COMMON,
+  fixtures: [SHOWER_FRONT_DOOR],
   furniture: [
     ...COMMON_FURNITURE,
-    // Lounge: a bench along the left wall and one across the rear, a table on one leg.
+    ...SHOWER_FRONT,
     ...tag('lounge', [
-      { kind: 'wood', center: { x: -0.95, y: (FLOOR + 0.25) / 2, z: 3.9 }, size: { x: 0.5, y: 0.25 - FLOOR, z: 1.5 } },
-      { kind: 'fabric', center: { x: -0.95, y: 0.31, z: 3.9 }, size: { x: 0.48, y: 0.12, z: 1.46 } },
-      { kind: 'fabric', center: { x: -1.15, y: 0.66, z: 3.9 }, size: { x: 0.1, y: 0.58, z: 1.46 } },
-      { kind: 'wood', center: { x: -0.2, y: (FLOOR + 0.25) / 2, z: 4.4 }, size: { x: 0.9, y: 0.25 - FLOOR, z: 0.5 } },
-      { kind: 'fabric', center: { x: -0.2, y: 0.31, z: 4.4 }, size: { x: 0.88, y: 0.12, z: 0.48 } },
-      { kind: 'fabric', center: { x: -0.2, y: 0.66, z: 4.6 }, size: { x: 0.88, y: 0.58, z: 0.1 } },
-      { kind: 'wood', center: { x: -0.45, y: 0.57, z: 3.7 }, size: { x: 0.6, y: 0.04, z: 0.6 } },
-      { kind: 'steel', center: { x: -0.45, y: (FLOOR + 0.55) / 2, z: 3.7 }, size: { x: 0.06, y: 0.55 - FLOOR, z: 0.06 } },
+      ...bench(0, 4.4, 2.4, 0.5),
+      { kind: 'fabric', center: { x: 0, y: 0.66, z: 4.6 }, size: { x: 2.36, y: 0.58, z: 0.1 } },
+      ...bench(-0.95, 3.675, 0.5, 0.95),
+      ...bench(0.95, 3.675, 0.5, 0.95),
+      ...table(0, 3.7, 0.7, 0.6),
     ]),
     LIGHT.furniture,
   ],
-  obstacles: [
-    ...COMMON_OBSTACLES,
-    { center: { x: -0.95, y: 0.3, z: 3.9 }, size: { x: 0.5, y: 0.9, z: 1.5 } },
-    { center: { x: -0.2, y: 0.3, z: 4.4 }, size: { x: 0.9, y: 0.9, z: 0.5 } },
-    { center: { x: -0.45, y: 0.3, z: 3.7 }, size: { x: 0.6, y: 0.9, z: 0.6 } },
-  ],
+  obstacles: [SHOWER_FRONT_OBSTACLE, ...COMMON_OBSTACLES, benchBox(0, 4.4, 2.4, 0.5), benchBox(-0.95, 3.675, 0.5, 0.95), benchBox(0.95, 3.675, 0.5, 0.95), benchBox(0, 3.7, 0.7, 0.6)],
   switches: [HOB, LIGHT.switch],
 }
 
-/** Lockers in the lounge's benches: what the caravan carries. */
+/** Lockers in the lounge's rear bench: what the caravan carries. */
 export const CARAVAN_LOCKERS: CargoBaySpec = {
-  center: { x: -0.2, y: 0.04, z: 4.4 },
-  halfExtents: { x: 0.43, y: 0.19, z: 0.22 },
+  center: { x: 0, y: 0.04, z: 4.4 },
+  halfExtents: { x: 1.15, y: 0.19, z: 0.22 },
   maxMass: 150,
-  maxVolume: 0.3,
+  maxVolume: 0.35,
 }
 
 /** Bunks along the left wall for children, a ladder; lockers under the lower one. */
+const BUNK_X = -0.875
 const BUNKS = tag('bunks', [
-  { kind: 'wood', center: { x: -0.82, y: (FLOOR + 0.5) / 2, z: 3.9 }, size: { x: 0.76, y: 0.5 - FLOOR, z: 1.5 } },
-  { kind: 'fabric', center: { x: -0.82, y: 0.56, z: 3.9 }, size: { x: 0.72, y: 0.12, z: 1.46 } },
-  { kind: 'wood', center: { x: -0.82, y: 1.3, z: 3.9 }, size: { x: 0.76, y: 0.05, z: 1.5 } },
-  { kind: 'fabric', center: { x: -0.82, y: 1.38, z: 3.9 }, size: { x: 0.72, y: 0.1, z: 1.46 } },
-  { kind: 'steel', center: { x: -0.4, y: 0.9, z: 3.2 }, size: { x: 0.04, y: 1.9, z: 0.04 } },
-  { kind: 'steel', center: { x: -0.4, y: 0.9, z: 4.6 }, size: { x: 0.04, y: 1.9, z: 0.04 } },
+  { kind: 'wood', center: { x: BUNK_X, y: (FLOOR + 0.5) / 2, z: 3.9 }, size: { x: 0.65, y: 0.5 - FLOOR, z: 1.5 } },
+  { kind: 'fabric', center: { x: BUNK_X, y: 0.56, z: 3.9 }, size: { x: 0.61, y: 0.12, z: 1.46 } },
+  { kind: 'wood', center: { x: BUNK_X, y: 1.3, z: 3.9 }, size: { x: 0.65, y: 0.05, z: 1.5 } },
+  { kind: 'fabric', center: { x: BUNK_X, y: 1.38, z: 3.9 }, size: { x: 0.61, y: 0.1, z: 1.46 } },
+  { kind: 'steel', center: { x: -0.54, y: 0.9, z: 3.2 }, size: { x: 0.04, y: 1.9, z: 0.04 } },
+  { kind: 'steel', center: { x: -0.54, y: 0.9, z: 4.6 }, size: { x: 0.04, y: 1.9, z: 0.04 } },
 ])
+/** A corner seat with a small table in the front right corner. */
+const CORNER = tag('corner', [...bench(0.95, 0, 0.5, 1.0), { kind: 'fabric', center: { x: 1.15, y: 0.66, z: 0 }, size: { x: 0.1, y: 0.58, z: 0.96 } }, ...table(0.4, 0, 0.6, 0.5)])
 
-/** Washroom: toilet and basin on the left of the rear, a short seat between them and the shower. */
-const WASHROOM = tag('toilet', [
-  { kind: 'steel', center: { x: -0.95, y: (FLOOR + 0.4) / 2, z: 4.35 }, size: { x: 0.4, y: 0.4 - FLOOR, z: 0.5 } },
-  { kind: 'wood', center: { x: -0.95, y: (FLOOR + 0.85) / 2, z: 3.7 }, size: { x: 0.5, y: 0.85 - FLOOR, z: 0.6 } },
-  { kind: 'steel', center: { x: -0.95, y: 0.87, z: 3.7 }, size: { x: 0.34, y: 0.04, z: 0.3 } },
+/** Expedition: a shelving frame over the whole rear, a floor mat, a rail. */
+const FRAME = tag('rack', [
+  ...[-1.15, 1.15].flatMap((x) => [3.3, 4.6].map((z): Omit<FurnitureBox, 'part'> => ({ kind: 'steel', center: { x, y: 0.5, z }, size: { x: 0.04, y: 1.3, z: 0.04 } }))),
+  ...[-1.15, 1.15].map((x): Omit<FurnitureBox, 'part'> => ({ kind: 'steel', center: { x, y: 1.14, z: 3.95 }, size: { x: 0.04, y: 0.04, z: 1.34 } })),
+  { kind: 'steel', center: { x: 0, y: FLOOR + 0.015, z: 3.95 }, size: { x: 2.3, y: 0.01, z: 1.34 } },
 ])
-const SEAT = tag('lounge', [
-  { kind: 'wood', center: { x: -0.2, y: (FLOOR + 0.3) / 2, z: 4.4 }, size: { x: 0.9, y: 0.3 - FLOOR, z: 0.5 } },
-  { kind: 'fabric', center: { x: -0.2, y: 0.36, z: 4.4 }, size: { x: 0.88, y: 0.12, z: 0.48 } },
-])
+const EXPEDITION_LIGHT = lightAt(2.3)
 
 /** Each layout's fit-out weight (kg, all included: the caravan's bare box is `BARE_MASS`), room and lockers. */
 export const CARAVAN_LAYOUTS: readonly FitoutLayout[] = [
@@ -149,27 +163,31 @@ export const CARAVAN_LAYOUTS: readonly FitoutLayout[] = [
     id: 'bunks',
     interior: {
       ...COMMON,
-      furniture: [...COMMON_FURNITURE, ...BUNKS, LIGHT.furniture],
-      obstacles: [...COMMON_OBSTACLES, { center: { x: -0.82, y: 0.8, z: 3.9 }, size: { x: 0.8, y: 1.9, z: 1.5 } }],
-      switches: [HOB, LIGHT.switch],
-    },
-    cargo: { center: { x: -0.82, y: 0.04, z: 3.9 }, halfExtents: { x: 0.36, y: 0.19, z: 0.7 }, maxMass: 120, maxVolume: 0.35 },
-    mass: 440,
-  },
-  {
-    id: 'washroom',
-    interior: {
-      ...COMMON,
-      furniture: [...COMMON_FURNITURE, ...WASHROOM, ...SEAT, LIGHT.furniture],
+      fixtures: [SHOWER_REAR_DOOR],
+      furniture: [...COMMON_FURNITURE, ...SHOWER_REAR, ...BUNKS, ...CORNER, LIGHT.furniture],
       obstacles: [
+        SHOWER_REAR_OBSTACLE,
         ...COMMON_OBSTACLES,
-        { center: { x: -0.95, y: 0.2, z: 4.35 }, size: { x: 0.4, y: 0.6, z: 0.5 } },
-        { center: { x: -0.95, y: 0.4, z: 3.7 }, size: { x: 0.5, y: 1.0, z: 0.6 } },
-        { center: { x: -0.2, y: 0.3, z: 4.4 }, size: { x: 0.9, y: 0.9, z: 0.5 } },
+        { center: { x: BUNK_X, y: 0.8, z: 3.9 }, size: { x: 0.7, y: 1.9, z: 1.5 } },
+        benchBox(0.95, 0, 0.5, 1.0),
+        benchBox(0.4, 0, 0.6, 0.5),
       ],
       switches: [HOB, LIGHT.switch],
     },
-    cargo: { center: { x: -0.2, y: 0.04, z: 4.4 }, halfExtents: { x: 0.43, y: 0.19, z: 0.22 }, maxMass: 60, maxVolume: 0.12 },
-    mass: 470,
+    cargo: { center: { x: BUNK_X, y: 0.04, z: 3.9 }, halfExtents: { x: 0.3, y: 0.19, z: 0.7 }, maxMass: 120, maxVolume: 0.35 },
+    mass: 440,
+  },
+  {
+    id: 'expedition',
+    interior: {
+      ...COMMON,
+      fixtures: [SHOWER_FRONT_DOOR],
+      furniture: [...COMMON_FURNITURE, ...SHOWER_FRONT, ...FRAME, EXPEDITION_LIGHT.furniture],
+      obstacles: [SHOWER_FRONT_OBSTACLE, ...COMMON_OBSTACLES],
+      switches: [HOB, EXPEDITION_LIGHT.switch],
+    },
+    // The whole rear is a trunk, up to the rail.
+    cargo: { center: { x: 0, y: 0.43, z: 3.95 }, halfExtents: { x: 1.1, y: 0.6, z: 0.65 }, maxMass: 500, maxVolume: 2.6 },
+    mass: 360,
   },
 ]

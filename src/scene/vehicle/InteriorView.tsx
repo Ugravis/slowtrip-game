@@ -6,6 +6,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DOOR_COLLIDER_GROUPS, DOOR_SOLVER_GROUPS } from '@/game/physics/groups'
 import { LEAF_THICKNESS, floorPlates, leafBox, leafPose, type FurnitureKind, type InteriorBox, type InteriorSpec, type LeafPose } from '@/game/interior'
 import type { Doors } from '@/game/interior'
+import { useFitStore } from '@/state/fitStore'
+import type { TrailerId } from '@/game/trailer'
+import type { VehicleId } from '@/game/vehicle'
 import { interiorDoors, type InteriorHost } from '@/state/interiorStore'
 import { metal } from './materials'
 
@@ -151,6 +154,30 @@ const InteriorMeshes = ({ res, refs, floorY }: { res: Resources; refs: MeshRefs;
     </group>
 )
 
+/** Fixture doors swing; the seats sink as the bed comes up, both scaled about the floor. */
+const placeExtras = (res: Resources, refs: MeshRefs, doors: Doors, floor: number): void => {
+  res.fixtures.forEach((f, i) => {
+    const g = refs.fixtures.current[i]
+    if (g) g.rotation.y = f.closed + f.fixture.swing * ease(doors.fixtureProgress[i]!)
+  })
+  const n = ease(doors.nightProgress)
+  const fold = (g: Group | null, k: number) => {
+    if (!g) return
+    g.visible = k > 0.02
+    g.scale.y = Math.max(k, 0.001)
+    g.position.y = floor * (1 - Math.max(k, 0.001))
+  }
+  fold(refs.day.current, 1 - n)
+  fold(refs.night.current, n)
+}
+
+/** Cabinetry color: set on the shared wood material, no rebuild. */
+const useWoodColor = (res: Resources, color: string): void => {
+  useEffect(() => {
+    res.materials.wood.color.set(color)
+  }, [res, color])
+}
+
 const useMeshRefs = (): MeshRefs => ({
   leaves: useRef<(Group | null)[]>([]),
   glows: useRef<(Mesh | null)[]>([]),
@@ -183,6 +210,13 @@ export const InteriorView = ({
   const shown = useRef<number[]>([])
   const glowRefs = refs.glows
   const res = useInteriorResources(spec, leafLook)
+  const woodColor = useFitStore((s) => (id in s.vehicles ? s.vehicles[id as VehicleId].furnitureColor : s.trailers[id as TrailerId].furnitureColor))
+  useWoodColor(res, woodColor)
+  // A new room (a layout): its extras placed on the first frame.
+  const extrasPlaced = useRef(false)
+  useEffect(() => {
+    extrasPlaced.current = false
+  }, [res])
   useEffect(
     () => () => {
       // Gone already when the body went first (its colliders with it).
@@ -209,6 +243,10 @@ export const InteriorView = ({
       shown.current = []
     }
     doors.step(Math.min(delta, MAX_DT))
+    if (doors.moving || !extrasPlaced.current) {
+      placeExtras(res, refs, doors, spec.floor)
+      extrasPlaced.current = true
+    }
     glowRefs.current.forEach((g, i) => {
       if (g) g.visible = doors.on[i]!
     })
@@ -238,11 +276,12 @@ export const InteriorView = ({
  * The same room for the garage's showroom: no physics, its own `Doors` (the garage opens and closes
  * them without touching the game's). Asks a frame while a door moves: the showroom renders on demand.
  */
-export const InteriorModel = ({ spec, doors, leafLook = SHELL_LEAF }: { spec: InteriorSpec; doors: Doors; leafLook?: LeafLook }) => {
+export const InteriorModel = ({ spec, doors, woodColor, leafLook = SHELL_LEAF }: { spec: InteriorSpec; doors: Doors; woodColor: string; leafLook?: LeafLook }) => {
   const invalidate = useThree((s) => s.invalidate)
   const refs = useMeshRefs()
   const shown = useRef<number[]>([])
   const res = useInteriorResources(spec, leafLook)
+  useWoodColor(res, woodColor)
   const pose = useMemo<LeafPose>(() => ({ x: 0, z: 0, rotY: 0, width: 0 }), [])
   // Leaves and glows as the doors stand: each frame asked (a door moves, a switch flips), set in place.
   const place = useMemo(
@@ -250,20 +289,7 @@ export const InteriorModel = ({ spec, doors, leafLook = SHELL_LEAF }: { spec: In
       refs.glows.current.forEach((g, i) => {
         if (g) g.visible = doors.on[i]!
       })
-      // Fixture doors swing; the seats sink as the bed comes up, both scaled about the floor.
-      res.fixtures.forEach((f, i) => {
-        const g = refs.fixtures.current[i]
-        if (g) g.rotation.y = f.closed + f.fixture.swing * ease(doors.fixtureProgress[i]!)
-      })
-      const n = ease(doors.nightProgress)
-      const fold = (g: Group | null, k: number) => {
-        if (!g) return
-        g.visible = k > 0.02
-        g.scale.y = Math.max(k, 0.001)
-        g.position.y = spec.floor * (1 - Math.max(k, 0.001))
-      }
-      fold(refs.day.current, 1 - n)
-      fold(refs.night.current, n)
+      placeExtras(res, refs, doors, spec.floor)
       res.leaves.forEach((l, i) => {
         const p = doors.progress[l.opening]!
         if (shown.current[i] === p) return

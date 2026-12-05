@@ -45,7 +45,7 @@ const part = (name: string, boxes: Omit<FurnitureBox, 'part'>[]): FurnitureBox[]
 /** Shower cabin behind the driver's seat, against the left wall: tray, panels, a glazed door onto the aisle. */
 const SHOWER_Z = { from: -0.4, to: 0.3 }
 const SHOWER: FurnitureBox[] = part('shower', [
-  { kind: 'steel', center: { x: -0.57, y: FLOOR + 0.03, z: -0.05 }, size: { x: 0.62, y: 0.06, z: 0.7 } },
+  { kind: 'steel', center: { x: -0.57, y: FLOOR + 0.035, z: -0.05 }, size: { x: 0.62, y: 0.06, z: 0.7 } },
   { kind: 'wood', center: { x: -0.57, y: 0.9, z: SHOWER_Z.from + 0.015 }, size: { x: 0.62, y: 1.8, z: 0.03 } },
   { kind: 'wood', center: { x: -0.57, y: 0.9, z: SHOWER_Z.to - 0.015 }, size: { x: 0.62, y: 1.8, z: 0.03 } },
   { kind: 'steel', center: { x: -0.84, y: 1.55, z: -0.05 }, size: { x: 0.06, y: 0.04, z: 0.2 } },

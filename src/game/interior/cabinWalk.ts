@@ -237,8 +237,18 @@ export const doorInReach = (spec: InteriorSpec, x: number, z: number, inside: bo
 export const helmInReach = (spec: InteriorSpec, x: number, z: number): boolean =>
   spec.helm !== undefined && Math.hypot(x - spec.helm.x, z - spec.helm.z) <= spec.helm.reach
 
-/** What the action key does inside at (x, z): a door, a switch (indices), the helm, or nothing. */
-export type CabinUse = { kind: 'door'; opening: number } | { kind: 'switch'; index: number } | { kind: 'helm' } | null
+/** What the action key does inside at (x, z): a door, a switch, a fixture door (indices), the folding seats, the helm, or nothing. */
+export type CabinUse =
+  | { kind: 'door'; opening: number }
+  | { kind: 'switch'; index: number }
+  | { kind: 'fixture'; index: number }
+  | { kind: 'convert' }
+  | { kind: 'helm' }
+  | null
+
+/** How near a fixture door's middle, or the folding seats, the walker must be (m). */
+export const FIXTURE_REACH = 0.85
+export const CONVERT_REACH = 1.1
 
 /**
  * The nearest in reach inside of the doors, the switches and the helm. A door the walker stands in
@@ -261,6 +271,20 @@ export const cabinUse = (spec: InteriorSpec, doors: Doors, x: number, z: number)
       best = { kind: 'switch', index }
     }
   })
+  spec.fixtures?.forEach((f, index) => {
+    const d = Math.hypot(x - (f.pivot.x + f.end.x) / 2, z - (f.pivot.z + f.end.z) / 2)
+    if (d <= FIXTURE_REACH && d < nearest) {
+      nearest = d
+      best = { kind: 'fixture', index }
+    }
+  })
+  if (spec.convert) {
+    const d = Math.hypot(x - spec.convert.at.x, z - spec.convert.at.z)
+    if (d <= CONVERT_REACH && d < nearest) {
+      nearest = d
+      best = { kind: 'convert' }
+    }
+  }
   if (helmInReach(spec, x, z) && Math.hypot(x - spec.helm!.x, z - spec.helm!.z) < nearest) best = { kind: 'helm' }
   return best
 }

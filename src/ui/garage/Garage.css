@@ -723,13 +723,13 @@
   flex-direction: column;
   border-radius: 8px;
   background: rgb(255 255 255 / 0.06);
-  outline: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px transparent;
   transition:
     background 120ms,
-    outline-color 120ms;
+    box-shadow 120ms;
 }
 .garage__layout.is-on {
-  outline-color: var(--garage-accent);
+  box-shadow: inset 0 0 0 2px var(--garage-accent);
   background: rgb(42 111 219 / 0.14);
 }
 .garage__layout-pick {
@@ -777,17 +777,28 @@
 .garage__layout-more[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
+.garage__layout-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms ease;
+}
+.garage__layout-fold.is-open {
+  grid-template-rows: 1fr;
+}
 .garage__layout-details {
-  padding: 2px 8px 8px;
+  min-height: 0;
+  overflow: hidden;
   font-size: 12px;
 }
 .garage__layout-details p {
-  margin: 0 0 6px;
+  margin: 0;
+  padding: 10px 8px;
   opacity: 0.8;
 }
 .garage__layout-details ul {
-  margin: 0 0 6px;
-  padding: 0;
+  margin: 0;
+  padding: 10px 8px;
+  border-top: 1px solid var(--garage-line);
   list-style: none;
   display: grid;
   gap: 4px;
@@ -801,7 +812,8 @@
   flex: none;
   opacity: 0.7;
 }
-.garage__layout-storage {
+.garage__layout-details .garage__layout-storage {
+  border-top: 1px solid var(--garage-line);
   font-size: 11px;
   opacity: 0.6;
 }

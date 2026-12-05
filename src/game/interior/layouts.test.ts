@@ -50,6 +50,27 @@ describe('fit-out layouts', () => {
         }
   })
 
+  it('swings every fixture door through clear floor', () => {
+    for (const layouts of Object.values(FITOUT_LAYOUTS))
+      for (const l of layouts)
+        for (const f of l.interior.fixtures ?? []) {
+          const len = Math.hypot(f.end.x - f.pivot.x, f.end.z - f.pivot.z)
+          const closed = Math.atan2(-(f.end.z - f.pivot.z), f.end.x - f.pivot.x)
+          // Obstacles the pivot touches are the cabin itself.
+          const others = l.interior.obstacles.filter(
+            (b) => !(Math.abs(f.pivot.x - b.center.x) <= b.size.x / 2 + 0.05 && Math.abs(f.pivot.z - b.center.z) <= b.size.z / 2 + 0.05),
+          )
+          for (let a = 0.2; a <= 1; a += 0.1)
+            for (let r = 0.1; r <= len; r += 0.1) {
+              const rot = closed + f.swing * a
+              const x = f.pivot.x + Math.cos(rot) * r
+              const z = f.pivot.z - Math.sin(rot) * r
+              const hit = others.some((b) => Math.abs(x - b.center.x) < b.size.x / 2 - 0.02 && Math.abs(z - b.center.z) < b.size.z / 2 - 0.02)
+              expect(hit, `${l.id} door at ${x.toFixed(2)},${z.toFixed(2)}`).toBe(false)
+            }
+        }
+  })
+
   it('tags every piece of furniture, and every layout holds a different set of parts', () => {
     for (const layouts of Object.values(FITOUT_LAYOUTS)) {
       const sets = layouts.map((l) => layoutParts(l).sort().join())

@@ -42,9 +42,8 @@ const PART_ICONS: Record<string, LucideIcon> = {
   light: Lightbulb,
 }
 
-const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layout: FitoutLayout; on: boolean; blocked: boolean; onPick: () => void }) => {
+const Card = ({ host, layout, on, blocked, more, onPick, onMore }: { host: InteriorHost; layout: FitoutLayout; on: boolean; blocked: boolean; more: boolean; onPick: () => void; onMore: () => void }) => {
   const t = useT()
-  const [more, setMore] = useState(false)
   const key = (suffix: string) => `fitout.${host}.${layout.id}.${suffix}` as MessageKey
   const parts = useMemo(() => layoutParts(layout), [layout])
   return (
@@ -54,11 +53,11 @@ const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layou
         <span className="garage__layout-name">{t(key('name'))}</span>
         <span className="garage__layout-meta">{t('garage.fitout.mass', { kg: layout.mass })}</span>
       </button>
-      <button className="garage__layout-more" aria-expanded={more} onClick={() => setMore(!more)}>
+      <button className="garage__layout-more" aria-expanded={more} onClick={onMore}>
         <span>{t('garage.fitout.contents')}</span>
         <ChevronDown size={14} aria-hidden />
       </button>
-      {more && (
+      <div className={`garage__layout-fold ${more ? 'is-open' : ''}`} inert={!more}>
         <div className="garage__layout-details">
           <p>{t(key('desc'))}</p>
           <ul>
@@ -74,7 +73,7 @@ const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layou
           </ul>
           <p className="garage__layout-storage">{t('garage.fitout.storage', { kg: layout.cargo.maxMass, vol: layout.cargo.maxVolume })}</p>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -83,12 +82,26 @@ const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layou
 export const LayoutCards = ({ host, value, onPick }: { host: InteriorHost; value: string | null; onPick: (id: string) => void }) => {
   const t = useT()
   const layouts = layoutsOf(host)
+  // One description open at a time; picking a layout closes the one that was open.
+  const [openId, setOpenId] = useState<string | null>(null)
   const blocked = (l: FitoutLayout) => l.id !== value && !canWear(host, l.id)
   return (
     <div className="garage__category">
       <div className="garage__layouts" role="radiogroup" aria-label={t('garage.section.fitout')}>
         {layouts.map((l) => (
-          <Card key={l.id} host={host} layout={l} on={l.id === value} blocked={blocked(l)} onPick={() => onPick(l.id)} />
+          <Card
+            key={l.id}
+            host={host}
+            layout={l}
+            on={l.id === value}
+            blocked={blocked(l)}
+            more={openId === l.id}
+            onPick={() => {
+              setOpenId(null)
+              onPick(l.id)
+            }}
+            onMore={() => setOpenId(openId === l.id ? null : l.id)}
+          />
         ))}
       </div>
       {layouts.some(blocked) && <p className="garage__note garage__note--warn">{t('garage.fitout.blocked')}</p>}
