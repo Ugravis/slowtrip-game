@@ -1,4 +1,4 @@
-import type { Collider, Cuboid, Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
+import type { Collider, Ray, RigidBody, Shape, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import { WHEEL_QUERY_GROUPS } from '@/game/physics/groups'
 import { dot, rotate, type Quat } from './attitude'
@@ -26,12 +26,11 @@ const movingBody = (collider: { parent(): RigidBody | null }): RigidBody | null 
 }
 
 /**
- * Sweeps a stretch of belt, a thin slab (`halfWidth` across, `halfLength` along, `halfThickness`
- * thick), down along the suspension axis: it finds the highest ground anywhere under that stretch, so
- * a log between two road wheels lifts the belt over it instead of slipping between them.
+ * Sweeps a stretch of belt down along the suspension axis: it finds the highest ground anywhere under
+ * that stretch, so a log between two road wheels lifts the belt over it instead of slipping between
+ * them. `shape`: the stretch, in the belt's frame; `depth`: from its center down to its underside.
  */
 export class BeltProbe {
-  private readonly shape: Cuboid
   private readonly ray: Ray
   private readonly skipped: Collider[] = []
   private readonly notSkipped = (c: Collider): boolean => !this.skipped.includes(c)
@@ -39,15 +38,13 @@ export class BeltProbe {
   constructor(
     private readonly world: World,
     rapier: WheelProbeApi,
-    halfWidth: number,
-    readonly halfThickness: number,
-    readonly halfLength: number,
+    private readonly shape: Shape,
+    private readonly depth: number,
   ) {
-    this.shape = new rapier.Cuboid(halfWidth, halfThickness, halfLength)
     this.ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   }
 
-  /** Casts the slab from `start` (its center), turned by `rot`, along unit `dir` over `maxDistance`. */
+  /** Casts the stretch from `start` (its center), the belt's frame turned by `rot`, along unit `dir` over `maxDistance`. */
   cast(start: Vec3, rot: Quat, dir: Vec3, maxDistance: number, exclude: RigidBody): BeltHit | null {
     let hit = this.world.castShape(start, rot, dir, this.shape, 0, maxDistance, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude)
     this.skipped.length = 0
@@ -59,7 +56,7 @@ export class BeltProbe {
     if (!hit || hit.time_of_impact <= 1e-4) return null
     const point = { ...hit.witness1 }
     // Rapier stops a sweep early, by up to a few cm and differently for every pose: springs would read
-    // that as motion. When the slab met the ground straight under its center (it rests flat on it),
+    // that as motion. When the stretch met the ground straight under its center (it rests flat on it),
     // that ray's distance is exact, and its normal is the one to push along.
     let distance = hit.time_of_impact
     let normal: Vec3 | null = null
@@ -67,9 +64,9 @@ export class BeltProbe {
     if (dot(dir, under) > 0.999) {
       this.ray.origin = start
       this.ray.dir = dir
-      const floor = this.world.castRayAndGetNormal(this.ray, maxDistance + this.halfThickness, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude, this.notSkipped)
+      const floor = this.world.castRayAndGetNormal(this.ray, maxDistance + this.depth, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude, this.notSkipped)
       if (floor) {
-        const t = floor.timeOfImpact - this.halfThickness
+        const t = floor.timeOfImpact - this.depth
         if (Math.abs(t - distance) < MAX_REFINE) {
           distance = t
           normal = { ...floor.normal }

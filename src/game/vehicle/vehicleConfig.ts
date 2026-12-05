@@ -60,9 +60,10 @@ interface VehicleSpecBase {
   /**
    * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
    * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails, low along
-   * the sills and cut around each axle (see `buildFrameLayout`).
+   * the sills and cut around each axle (see `buildFrameLayout`). `front`, `rear`: the rails' ends in z,
+   * else 10 cm inside the body's.
    */
-  frame?: { bottom: number; top: number; front?: number }
+  frame?: { bottom: number; top: number; front?: number; rear?: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
   /**
@@ -1317,15 +1318,10 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         size: { x: 0.9, y: 0.9, z: 1.2 },
         bay: { center: { x: 0.8, y: 0.975, z: -2.2 }, size: { x: 1.3, y: 1.05, z: 2.3 } },
       },
-      frame: { bottom: -0.5, top: -0.1 },
+      // Up to the deck, between the drums: nothing past the belts' ends.
+      frame: { bottom: -0.4, top: 0.15, front: -2.6, rear: 2.6 },
       lampY: 1.2,
       body: [
-        // Hull between the tracks, short of their ends: the belt runs meet obstacles first.
-        { halfExtents: { x: 0.7, y: 0.4, z: 2.3 }, center: { x: 0, y: -0.1, z: 0 } },
-        // Track units' upper run and fenders, inside the belt loop's top: the belt slabs take what comes
-        // at the tracks from below and ahead (see `TrackedVehicle`).
-        { halfExtents: { x: 0.375, y: 0.22, z: 2.4 }, center: { x: -1.125, y: -0.08, z: 0 } },
-        { halfExtents: { x: 0.375, y: 0.22, z: 2.4 }, center: { x: 1.125, y: -0.08, z: 0 } },
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.5, y: 0.15, z: 3.45 }, center: { x: 0, y: 0.3, z: 0 } },
         // Cab, front left.
@@ -1349,7 +1345,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       track: 2.25,
       wheelRadius: 0.3,
       wheelWidth: 0.75,
-      springSpacing: 1.125,
+      // Springs inboard of the road wheels, under the frame's brackets.
+      springSpacing: 0.74,
       mountHeight: -0.4,
       // Raised drums: the belt runs climb about 30° up to them, onto logs and steps up to about 0.5 m.
       sprocket: { y: -0.25, z: 2.35, radius: 0.42 },
@@ -1359,7 +1356,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         idleFlow: 3,
         fullFlow: 55,
         fillRate: 100,
-        tanks: [{ shape: 'box', center: { x: -0.4, y: -0.1, z: -1.0 }, size: { x: 0.6, y: 0.5, z: 1.0 } }],
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.1, z: -1.0 }, size: { x: 0.7, y: 0.45, z: 1.0 } }],
         filler: { x: -1.45, y: 0.45, z: -1.0 },
       },
     },

@@ -1,4 +1,4 @@
-import type { Collider, Cuboid, Cylinder, Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
+import type { Collider, ConvexPolyhedron, Cuboid, Cylinder, Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import { WHEEL_QUERY_GROUPS } from '@/game/physics/groups'
 import { mulQuat, rotate, type Quat } from './attitude'
@@ -8,6 +8,7 @@ import type { WheelColliderApi } from './wheelColliders'
 export interface WheelProbeApi extends WheelColliderApi {
   Cuboid: typeof Cuboid
   Cylinder: typeof Cylinder
+  ConvexPolyhedron: typeof ConvexPolyhedron
   Ray: typeof Ray
 }
 

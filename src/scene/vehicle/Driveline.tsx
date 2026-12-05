@@ -79,6 +79,13 @@ export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage:
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
 const BAY_INSET = 0.02
 
+/** The engine compartment: blue edges only, for its proportions; inset so they never meet the body's. */
+export const BayEdges = ({ bay, box }: { bay: Box; box: BoxGeometry }) => (
+  <group position={[bay.center.x, bay.center.y, bay.center.z]} scale={bay.size.map((v) => v - 2 * BAY_INSET) as [number, number, number]}>
+    <Edges geometry={box} color={BLUE} lineWidth={BOX_EDGE_WIDTH} />
+  </group>
+)
+
 const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
 const DIFF_SIZE = 0.22
@@ -327,10 +334,7 @@ export const Driveline = ({
   const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
   return (
     <group>
-      {/* The engine compartment: blue edges only, for its proportions; inset so they never meet the body's. */}
-      <group position={at(bay)} scale={bay.size.map((v) => v - 2 * BAY_INSET) as [number, number, number]}>
-        <Edges geometry={assets.box} color={BLUE} lineWidth={BOX_EDGE_WIDTH} />
-      </group>
+      <BayEdges bay={bay} box={assets.box} />
       <mesh geometry={assets.box} material={assets.engineBlock} position={at(engine)} scale={engine.size} renderOrder={1} />
       {sump && <mesh geometry={assets.box} material={assets.engineBlock} position={at(sump)} scale={sump.size} renderOrder={1} />}
       <mesh geometry={assets.box} material={assets.engine} position={at(gearbox)} scale={gearbox.size} renderOrder={1} />

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -16,7 +16,8 @@ import {
   type Mesh,
 } from 'three'
 import { beltLoop, beltPointCount, buildWheelSpecs, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
-import { paintEngine } from './Driveline'
+import { ChassisFrame, RAIL_X } from './ChassisFrame'
+import { BayEdges, paintEngine } from './Driveline'
 import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createSpringGeometry } from './vehicleGeometry'
@@ -29,11 +30,15 @@ const ROAD_WHEEL_WIDTH = 0.7
 /** Trailing arms, inboard of the road wheels: pivot on the hull this far ahead of the hub, above it. */
 const ARM_LEAD = 0.4
 const ARM_RADIUS = 0.04
-/** Springs and arms stand this far inboard of the road wheels' inner face, in meters. */
-const INBOARD = 0.12
 const SPINDLE_RADIUS = 0.035
+/** Bracket holding a spring and its arm's pivot under the frame: thickness, and overhang past them. */
+const BRACKET_THICKNESS = 0.06
+const BRACKET_OVERHANG = 0.06
 /** Tread texture: one grouser per `PITCH`, drawn on a few pixels. */
 const TREAD_PIXELS = 32
+
+/** The frame's own brackets are drawn here, one draw call for all (see `bracketsRef`). */
+const NO_ANCHORS: Vector3[] = []
 
 const createTread = (): CanvasTexture => {
   const canvas = document.createElement('canvas')
@@ -84,8 +89,9 @@ interface Props {
 
 /**
  * Simulated (opaque): road wheels at their hubs, rolling; the belts around them, the sprockets and the
- * idlers, running at the belts' speed (the tread scrolls). Reading aids (see-through): trailing arms and
- * the engine, lit by the ignition (see `paintEngine`). One draw call per part kind, no per-frame
+ * idlers, running at the belts' speed (the tread scrolls); springs, under brackets on the frame.
+ * Reading aids (see-through): frame and center of mass (see `ChassisFrame`), trailing arms, the engine
+ * compartment and the engine, lit by the ignition (see `paintEngine`). One draw call per part kind, no per-frame
  * allocation: the belts' vertices are rewritten in place.
  */
 export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
@@ -105,6 +111,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       drum: new CylinderGeometry(1, 1, spec.wheelWidth * 0.5, 12).rotateZ(Math.PI / 2),
       link: createLinkGeometry(),
       engine: new BoxGeometry(spec.engine.size.x, spec.engine.size.y, spec.engine.size.z),
+      box: new BoxGeometry(1, 1, 1),
+      bracketMat: metal('#4b5560'),
       belts: [createBeltGeometry(points), createBeltGeometry(points)],
       treads,
       beltMats: treads.map((map) => new MeshStandardMaterial({ map, roughness: 0.9, flatShading: true, side: DoubleSide })),
@@ -128,6 +136,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   const armsRef = useRef<InstancedMesh>(null)
   const springsRef = useRef<InstancedMesh>(null)
   const spindlesRef = useRef<InstancedMesh>(null)
+  const bracketsRef = useRef<InstancedMesh>(null)
   const beltRefs = [useRef<Mesh>(null), useRef<Mesh>(null)]
   const tmp = useMemo(
     () => ({
@@ -145,6 +154,24 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     [points, roadZ.length],
   )
 
+  // Brackets from the frame's rail out over each spring and back over its arm's pivot: fixed to the hull.
+  useLayoutEffect(() => {
+    const mesh = bracketsRef.current
+    if (!mesh) return
+    const dummy = new Object3D()
+    const inner = RAIL_X
+    const outer = spec.springSpacing + BRACKET_OVERHANG
+    wheels.forEach((w, i) => {
+      const back = w.mount.z + BRACKET_OVERHANG
+      const front = w.mount.z - ARM_LEAD - BRACKET_OVERHANG
+      dummy.position.set((w.side * (inner + outer)) / 2, w.mount.y, (back + front) / 2)
+      dummy.scale.set(outer - inner, BRACKET_THICKNESS, back - front)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+  }, [spec, wheels])
+
   useFrame(({ clock }, delta) => {
     tmp.engine = paintEngine(assets.engineMat, ignition, damage, clock.elapsedTime, tmp.engine)
     const s = sim.current as TrackedVehicle | null
@@ -160,7 +187,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     const { dummy, a, b, loop, along, hubs } = tmp
     const half = spec.track / 2
     // Spring and arm plane, inboard of the road wheels.
-    const inner = half - (spec.wheelWidth * ROAD_WHEEL_WIDTH) / 2 - INBOARD
+    const inner = spec.springSpacing
     const place = (mesh: InstancedMesh, i: number, radius: number): void => {
       placeBetween(a, b, radius, dummy)
       dummy.updateMatrix()
@@ -246,9 +273,12 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     drums.instanceMatrix.needsUpdate = true
   })
 
-  const { center: e } = spec.engine
+  const { center: e, bay } = spec.engine
   return (
     <>
+      <ChassisFrame spec={spec} anchors={NO_ANCHORS} />
+      <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
+      <instancedMesh ref={bracketsRef} args={[assets.box, assets.bracketMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={wheelsRef} args={[assets.roadWheel, assets.wheelMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={drumsRef} args={[assets.drum, assets.drumMat, 4]} frustumCulled={false} />
       <instancedMesh ref={armsRef} args={[assets.link, assets.armMat, wheels.length]} frustumCulled={false} renderOrder={1} />

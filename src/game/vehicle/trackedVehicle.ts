@@ -1,4 +1,4 @@
-import type { RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
+import type { ConvexPolyhedron, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import { dot, mulQuat, rotate, type Quat } from './attitude'
 import { BeltProbe } from './beltProbe'
@@ -22,6 +22,33 @@ const TRACK_ROLLING = 0.05
 
 /** Half the thickness of the belt slabs swept under the road wheels, in meters. */
 const SLAB_HALF_THICKNESS = 0.04
+/**
+ * The belt's underside under each road wheel, seen from the side: an arc this wide in radius rather
+ * than a flat slab, so an obstacle coming under the belt lifts the road wheel progressively (a slab's
+ * corner meets a log's flank at half its height at once). It rises only about 9 cm halfway to the next
+ * road wheel: a log there sinks that little into the belt between them.
+ */
+const BELT_RADIUS = 0.7
+/**
+ * The arc's facets (Rapier sweeps curved shapes centimeters off; each vertex costs sweep time) and how
+ * far up it reaches each way: 35 cm, about 60 cm ahead and behind the hub.
+ */
+const ARC_STEP = Math.PI / 6
+const ARC_REACH = Math.PI / 3
+
+/**
+ * Prism across the belt (`halfWidth`) whose underside is the arc, its lowest point `depth` under the
+ * shape's origin; its top is the chord between the arc's ends.
+ */
+const beltArc = (rapier: WheelProbeApi, halfWidth: number, depth: number): ConvexPolyhedron => {
+  const v: number[] = []
+  for (let a = -ARC_REACH; a <= ARC_REACH + 1e-9; a += ARC_STEP) {
+    const z = BELT_RADIUS * Math.sin(a)
+    const y = -depth + BELT_RADIUS * (1 - Math.cos(a))
+    v.push(-halfWidth, y, z, halfWidth, y, z)
+  }
+  return new rapier.ConvexPolyhedron(new Float32Array(v), null)
+}
 /** The end runs start this far above the road wheel's underside: on flat ground the flat stretch carries it. */
 const RUN_LIFT = 0.02
 /** An end run takes over only on something standing this far above the ground the flat stretch rests on. */
@@ -65,7 +92,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   private readonly touching: [number, number] = [0, 0]
   private readonly slipping: [boolean, boolean] = [false, false]
   private loadsReady = false
-  /** Flat stretch of belt under each road wheel, reaching halfway to its neighbors. */
+  /** Stretch of belt under each road wheel, rounded up toward its neighbors (see `BELT_RADIUS`). */
   private readonly flat: BeltProbe
   /** Inclined runs up to the idler (front) and the sprocket (rear). */
   private readonly front: EndRun
@@ -81,10 +108,8 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     this.bumpPushOut = 8
     this.lastAxle = spec.axles.length - 1
     const zs = spec.axles.map((a) => a.z)
-    let gap = Infinity
-    for (let a = 1; a < zs.length; a++) gap = Math.min(gap, zs[a]! - zs[a - 1]!)
     const halfWidth = spec.wheelWidth / 2
-    this.flat = new BeltProbe(world, rapier, halfWidth, SLAB_HALF_THICKNESS, gap / 2)
+    this.flat = new BeltProbe(world, rapier, beltArc(rapier, halfWidth, SLAB_HALF_THICKNESS), SLAB_HALF_THICKNESS)
     const bottom = spec.mountHeight - tuning.restLength - spec.wheelRadius
     const endRun = (end: { y: number; z: number; radius: number }, z: number, dir: -1 | 1): EndRun => {
       const run = Math.abs(end.z - z)
@@ -97,7 +122,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
       // its half thickness above it, along the underside's upward normal (dz = -dir·s, dy = c).
       const h = SLAB_HALF_THICKNESS
       return {
-        probe: new BeltProbe(world, rapier, halfWidth, h, length / 2),
+        probe: new BeltProbe(world, rapier, new rapier.Cuboid(halfWidth, h, length / 2), h),
         pitch: { x: Math.sin((-dir * angle) / 2), y: 0, z: 0, w: Math.cos((-dir * angle) / 2) },
         dy: -spec.wheelRadius + RUN_LIFT + (s * length) / 2 + c * h,
         dz: (dir * c * length) / 2 - dir * s * h,
