@@ -28,8 +28,6 @@ interface GarageState {
   focusToken: number
   /** A lamp option is unfolded: the showroom shows the lamps lit, whatever the vehicle's switch. */
   lit: boolean
-  /** The lights switched on by their dot in the showroom (the game's own switch is left alone). */
-  lights: boolean
   /** The dots on the body shown, world space: each drives a door, a switch or the lights. */
   hotspots: ShowHotspot[]
 }
@@ -52,7 +50,6 @@ export const useGarageStore = create<GarageState>()(() => ({
   focus: 'overview',
   focusToken: 0,
   lit: false,
-  lights: false,
   hotspots: [],
 }))
 

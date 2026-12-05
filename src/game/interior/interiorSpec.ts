@@ -36,8 +36,24 @@ export interface OpeningSpec {
 
 export type FurnitureKind = 'wood' | 'fabric' | 'steel' | 'hob'
 
-/** A piece of fit-out: what it is drawn in, and `part`, the item of the layout it belongs to (a bed, the kitchen...). */
-export type FurnitureBox = InteriorBox & { kind: FurnitureKind; part?: string }
+/**
+ * A piece of fit-out: what it is drawn in, and `part`, the item of the layout it belongs to (a bed, the
+ * kitchen...). `mode`: only there as day seating or as the night bed (see `InteriorSpec.convert`).
+ */
+export type FurnitureBox = InteriorBox & { kind: FurnitureKind; part?: string; mode?: 'day' | 'night' }
+
+/**
+ * A door inside the room (a shower's), swung by the garage only: closed it spans `pivot` to `end` (chassis
+ * XZ) between `bottom` and `top`; open, it turns `swing` rad about the pivot (three.js sense, about Y).
+ */
+export interface FixtureDoor {
+  id: string
+  pivot: { x: number; z: number }
+  end: { x: number; z: number }
+  bottom: number
+  top: number
+  swing: number
+}
 
 /**
  * Something the action key turns on and off inside (a hob, a lamp): within `reach` of floor point `at`
@@ -70,6 +86,10 @@ export interface InteriorSpec {
   /** What the walker cannot walk through: furniture standing on the floor. */
   obstacles: InteriorBox[]
   switches?: SwitchSpec[]
+  /** Doors inside the room, no collider: the garage swings them. */
+  fixtures?: FixtureDoor[]
+  /** Seats that fold into a bed (`mode` 'day' / 'night' furniture): where its dot goes, chassis space. */
+  convert?: { at: Vec3 }
   /** Within `reach` of this floor point (chassis XZ), the action key takes the wheel. */
   helm?: { x: number; z: number; reach: number }
 }

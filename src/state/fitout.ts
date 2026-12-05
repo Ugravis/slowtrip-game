@@ -1,5 +1,5 @@
 import type { CargoHold } from '@/game/cargo'
-import { Doors, layoutsOf, type FitoutLayout, type InteriorSpec } from '@/game/interior'
+import { BARE_MASS, Doors, layoutsOf, type FitoutLayout, type InteriorSpec } from '@/game/interior'
 import type { CargoBaySpec } from '@/game/cargo'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type VehicleId } from '@/game/vehicle'
@@ -16,9 +16,6 @@ interface Fitted {
 
 const specOf = (host: InteriorHost): Fitted => (host in VEHICLES ? VEHICLES[host as VehicleId].spec : TRAILERS[host as TrailerId].spec) as Fitted
 const holdOf = (host: InteriorHost): CargoHold => (host in VEHICLES ? vehicleCargo[host as VehicleId] : trailerCargo[host as TrailerId])
-
-/** Factory mass of each host with a layout: the layouts weigh against it. */
-const BASE_MASS: Partial<Record<InteriorHost, number>> = {}
 
 export const layoutOf = (host: InteriorHost, id: string | null): FitoutLayout | undefined => layoutsOf(host).find((l) => l.id === id)
 
@@ -39,12 +36,9 @@ export const applyLayout = (host: InteriorHost, id: string | null): boolean => {
   const spec = specOf(host)
   if (spec.interior === layout.interior) return true
   if (!holdOf(host).setBay(layout.cargo)) return false
-  BASE_MASS[host] ??= spec.mass - (layoutOf(host, currentId(host) ?? null)?.mass ?? 0)
-  spec.mass = BASE_MASS[host]! + layout.mass
+  spec.mass = BARE_MASS[host]! + layout.mass
   spec.interior = layout.interior
   spec.cargo = layout.cargo
   interiorDoors[host] = new Doors(layout.interior)
   return true
 }
-
-const currentId = (host: InteriorHost): string | undefined => layoutsOf(host).find((l) => l.interior === specOf(host).interior)?.id

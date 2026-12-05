@@ -110,7 +110,7 @@ describe('cabin walk', () => {
   it('stops at the furniture', () => {
     const s = cabin(0, 0.5)
     walk(s, new Doors(spec), 0, 1, 2)
-    expect(s.position.z).toBeCloseTo(spec.obstacles[0]!.center.z - spec.obstacles[0]!.size.z / 2 - CABIN_RADIUS)
+    expect(s.position.z).toBeCloseTo(spec.obstacles.at(-1)!.center.z - spec.obstacles.at(-1)!.size.z / 2 - CABIN_RADIUS)
   })
 
   it('steps down and out through the open side door, never jumping', () => {

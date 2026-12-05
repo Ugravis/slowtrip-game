@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import { hotspotsOf, type Pose } from '@/game/garage'
 import type { InteriorSpec } from '@/game/interior'
-import type { Vec3 } from '@/game/core/math'
 import { toWorld } from '@/game/vehicle/attitude'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, bodyBounds, type IndependentSpec, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { VEHICLES, type IndependentSpec, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { BodyShell } from '@/scene/vehicle/BodyShell'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
 import { ChassisFrame } from '@/scene/vehicle/ChassisFrame'
@@ -44,17 +43,17 @@ const Placed = ({ pose, groupRef, children }: { pose: Pose; groupRef?: RefObject
 )
 
 /**
- * The dots of the body shown, in showroom space: its doors and switches (chassis points moved to where
- * the body stands), and the lights at `lamp`. Cleared with the body.
+ * The dots of the body shown, in showroom space: its doors, switches and folding seats (chassis points
+ * moved to where the body stands). Cleared with the body.
  */
-const useHotspots = (pose: Pose | undefined, interior: InteriorSpec | undefined, lamp: Vec3 | null): void => {
+const useHotspots = (pose: Pose | undefined, interior: InteriorSpec | undefined): void => {
   useEffect(() => {
     if (!pose) return
-    const spots = hotspotsOf(interior, lamp).map((h) => ({ ...h, world: toWorld(pose.p, pose.q, h.at) }))
+    const spots = hotspotsOf(interior).map((h) => ({ ...h, world: toWorld(pose.p, pose.q, h.at) }))
     useGarageStore.setState({ hotspots: spots })
     garageView.invalidate()
     return () => useGarageStore.setState({ hotspots: [] })
-  }, [pose, interior, lamp])
+  }, [pose, interior])
 }
 
 /** The vehicle as it stands in the hangar, redrawn on the showroom floor with its fitted hitch and lamps. */
@@ -64,14 +63,12 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const poses = useMemo(() => (live ? showroomPoses(live) : []), [live])
   const lit = useGarageStore((s) => s.lit)
   const dim = useGarageStore((s) => s.focus === 'fitout')
-  const dotLights = useGarageStore((s) => s.lights)
-  const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit || dotLights
+  const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit
   // A garage layout swaps `spec.interior`: redraw with it.
   const layout = useFitStore((s) => s.vehicles[id].layout)
   const chassisRef = useRef<Group>(null)
   const spec = VEHICLES[id].spec
-  const lamp = useMemo(() => ({ x: 0, y: spec.lampY ?? 0.55, z: bodyBounds(spec).min.z }), [spec])
-  useHotspots(poses[0], spec.interior, lamp)
+  useHotspots(poses[0], spec.interior)
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
   const axleRefs = useMemo(() => spec.axles.map(() => ({ current: null }) as RefObject<Group | null>), [spec])
   const springTops = useMemo(() => (solid ? springAnchors(solid).map((a) => a.top) : []), [solid])
@@ -114,19 +111,14 @@ export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: Vehic
   // Lit with the vehicle's lights, as when towed, or while a lamp option is unfolded.
   const lit = useGarageStore((s) => s.lit)
   const dim = useGarageStore((s) => s.focus === 'fitout')
-  const dotLights = useGarageStore((s) => s.lights)
-  const lights = useVehicleStore((s) => s.vehicles[vehicle].lights) || lit || dotLights
+  const lights = useVehicleStore((s) => s.vehicles[vehicle].lights) || lit
   // A garage layout swaps `spec.interior`: redraw with it.
   const layout = useFitStore((s) => s.trailers[id].layout)
   const live = trailers[id]
   const sim = useMemo(() => ({ current: live ? awake(live.sim) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live.sim) : []), [live])
   const { spec, tuning } = TRAILERS[id]
-  const lamp = useMemo(() => {
-    const tail = spec.tailLamps?.y ?? 0.55
-    return { x: 0, y: tail, z: bodyBounds(spec).max.z }
-  }, [spec])
-  useHotspots(poses[0], spec.interior, lamp)
+  useHotspots(poses[0], spec.interior)
   if (!live || !poses[0]) return null
   return (
     <Placed pose={poses[0]}>

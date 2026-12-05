@@ -71,7 +71,7 @@ const RedrawOnChange = () => {
     const offs = [
       useFitStore.subscribe(() => invalidate()),
       useVehicleStore.subscribe(() => invalidate()),
-      useGarageStore.subscribe((s, prev) => (s.lit !== prev.lit || s.lights !== prev.lights || s.focus !== prev.focus) && invalidate()),
+      useGarageStore.subscribe((s, prev) => (s.lit !== prev.lit || s.focus !== prev.focus) && invalidate()),
     ]
     return () => offs.forEach((off) => off())
   }, [invalidate])

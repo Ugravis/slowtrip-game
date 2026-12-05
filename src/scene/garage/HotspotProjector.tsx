@@ -13,6 +13,8 @@ export const hotspotElements: (HTMLElement | null)[] = []
 export const HotspotProjector = () => {
   const p = useMemo(() => new Vector3(), [])
   useFrame(({ camera, size }) => {
+    // The camera has just been moved: its matrices are only refreshed at render, after this.
+    camera.updateMatrixWorld()
     const spots = useGarageStore.getState().hotspots
     for (let i = 0; i < spots.length; i++) {
       const el = hotspotElements[i]

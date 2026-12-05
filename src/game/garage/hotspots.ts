@@ -2,12 +2,12 @@ import type { Vec3 } from '@/game/core/math'
 import { wallPoint, type InteriorSpec } from '@/game/interior'
 
 /** What a showroom dot does: the in-game interaction it stands for. */
-export type HotspotKind = 'door' | 'switch' | 'lights'
+export type HotspotKind = 'door' | 'fixture' | 'switch' | 'convert'
 
-/** A clickable dot on the showroom's body: `index` is the opening or switch of the interior it drives. */
+/** A clickable dot on the showroom's body: `index` is the opening, fixture door or switch of the interior it drives. */
 export interface Hotspot {
   kind: HotspotKind
-  /** The opening's or switch's id (`side`, `hob`...), '' for the lights. */
+  /** The opening's, fixture's or switch's id (`side`, `shower`, `hob`...); 'convert' for the folding seats. */
   id: string
   index: number
   /** Chassis space; the showroom puts the world point beside it. */
@@ -18,10 +18,10 @@ export interface Hotspot {
 const DOT_OFFSET = 0.12
 
 /**
- * The interactions a body offers in game, as dots: each doorway of its room (opened and closed by the
- * action key), each switch (hob, lamp), and its lights. `lamp`: where the front lamps are, if any.
+ * What the garage lets you drive on a room, as dots: each doorway (opened and closed in game by the
+ * action key), each switch (hob, lamp), each door inside (a shower's) and the seats that fold into a bed.
  */
-export const hotspotsOf = (interior: InteriorSpec | undefined, lamp: Vec3 | null): Hotspot[] => {
+export const hotspotsOf = (interior: InteriorSpec | undefined): Hotspot[] => {
   const out: Hotspot[] = []
   const flat = { x: 0, z: 0 }
   interior?.openings.forEach((o, index) => {
@@ -32,6 +32,9 @@ export const hotspotsOf = (interior: InteriorSpec | undefined, lamp: Vec3 | null
     const g = s.glow[0]!.center
     out.push({ kind: 'switch', id: s.id, index, at: { x: g.x, y: g.y + 0.1, z: g.z } })
   })
-  if (lamp) out.push({ kind: 'lights', id: '', index: 0, at: lamp })
+  interior?.fixtures?.forEach((f, index) => {
+    out.push({ kind: 'fixture', id: f.id, index, at: { x: (f.pivot.x + f.end.x) / 2, y: (f.top + f.bottom) / 2, z: (f.pivot.z + f.end.z) / 2 } })
+  })
+  if (interior?.convert) out.push({ kind: 'convert', id: 'convert', index: 0, at: interior.convert.at })
   return out
 }

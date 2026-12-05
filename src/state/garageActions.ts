@@ -27,7 +27,6 @@ export const openGarage = (vehicle: VehicleId): void => {
     focus: 'overview',
     focusToken: useGarageStore.getState().focusToken + 1,
     lit: false,
-    lights: false,
     hotspots: [],
   })
   inputManager.lockBlocked = true
@@ -52,12 +51,13 @@ export const closeGarage = (save: boolean): void => {
   }, GARAGE_ANIMATION_MS)
 }
 
-/** Does what a showroom dot stands for: opens or closes a door, flips a switch, the lights. */
+/** Does what a showroom dot stands for: opens or closes a door, flips a switch, folds the seats into a bed. */
 export const triggerHotspot = (spot: ShowHotspot, interior: InteriorSpec | undefined): void => {
-  if (spot.kind === 'lights') useGarageStore.setState((s) => ({ lights: !s.lights }))
-  else if (interior) {
+  if (interior) {
     const doors = showroomDoors(interior)
     if (spot.kind === 'door') doors.toggle(spot.index)
+    else if (spot.kind === 'fixture') doors.toggleFixture(spot.index)
+    else if (spot.kind === 'convert') doors.toggleNight()
     else doors.flip(spot.index)
   }
   garageView.invalidate()

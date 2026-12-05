@@ -715,7 +715,7 @@
 /* Fit-out layouts: small cards, the plan of the room, the name, the weight; the contents unfold. */
 .garage__layouts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 .garage__layout {
@@ -787,7 +787,19 @@
 }
 .garage__layout-details ul {
   margin: 0 0 6px;
-  padding-left: 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.garage__layout-details li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.garage__layout-details li svg {
+  flex: none;
+  opacity: 0.7;
 }
 .garage__layout-storage {
   font-size: 11px;
@@ -840,25 +852,18 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   cursor: pointer;
   pointer-events: auto;
 }
 .garage__hotspot::after {
   content: '';
   position: absolute;
-  inset: 8px;
+  inset: 7px;
   border-radius: 50%;
   background: #fff;
-  box-shadow:
-    0 0 0 2px rgb(0 0 0 / 0.35),
-    0 0 8px rgb(255 255 255 / 0.8);
-  transition: transform 120ms;
-}
-.garage__hotspot:hover::after,
-.garage__hotspot:focus-visible::after {
-  transform: scale(1.5);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35);
 }
 .garage.is-touch .garage__hotspot {
   width: 40px;

@@ -22,11 +22,11 @@ export const HotspotDots = () => {
   if (!vehicle) return null
   const interior = tab === 'trailer' && trailer ? TRAILERS[trailer].spec.interior : VEHICLES[vehicle].spec.interior
   const label = (h: ShowHotspot): string =>
-    h.kind === 'lights'
-      ? t('garage.hotspot.lights')
-      : h.kind === 'door'
-        ? t('garage.hotspot.door', { name: t(`fitout.door.${h.id}` as MessageKey) })
-        : t('garage.hotspot.switch', { name: t(`fitout.switch.${h.id}` as MessageKey) })
+    h.kind === 'convert'
+      ? t('garage.hotspot.convert')
+      : h.kind === 'switch'
+        ? t('garage.hotspot.switch', { name: t(`fitout.switch.${h.id}` as MessageKey) })
+        : t('garage.hotspot.door', { name: t(`fitout.door.${h.id}` as MessageKey) })
   return (
     <div className="garage__hotspots">
       {spots.map((h, i) => (

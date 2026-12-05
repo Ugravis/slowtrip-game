@@ -10,6 +10,7 @@ import { interiorDoors, type InteriorHost } from '@/state/interiorStore'
 import { metal } from './materials'
 
 const MAX_DT = 0.1
+const ease = (t: number): number => t * t * (3 - 2 * t)
 
 /** One geometry out of boxes: a single draw call. */
 const mergeBoxes = (boxes: readonly InteriorBox[]): BufferGeometry => {
@@ -40,9 +41,20 @@ const useInteriorResources = (spec: InteriorSpec, leafLook: LeafLook) => {
       steel: metal('#b4bbc3', 0.3),
       hob: metal('#1e2024', 0.4),
     }
-    const furniture = FURNITURE_KINDS.flatMap((kind) => {
-      const boxes = spec.furniture.filter((f) => f.kind === kind)
-      return boxes.length ? [{ geometry: mergeBoxes(boxes), material: materials[kind] }] : []
+    // One merged mesh per material; the seats that fold into a bed and the bed they fold into apart.
+    const furnitureOf = (mode: 'day' | 'night' | undefined) =>
+      FURNITURE_KINDS.flatMap((kind) => {
+        const boxes = spec.furniture.filter((f) => f.kind === kind && f.mode === mode)
+        return boxes.length ? [{ geometry: mergeBoxes(boxes), material: materials[kind] }] : []
+      })
+    const furniture = furnitureOf(undefined)
+    const day = furnitureOf('day')
+    const night = furnitureOf('night')
+    // Each fixture door in its pivot's frame: across +X from the pivot, turned to its closed heading.
+    const fixtures = (spec.fixtures ?? []).map((f) => {
+      const length = Math.hypot(f.end.x - f.pivot.x, f.end.z - f.pivot.z)
+      const panel = new BoxGeometry(length, f.top - f.bottom, 0.03).translate(length / 2, (f.top + f.bottom) / 2, 0)
+      return { fixture: f, panel, edges: new EdgesGeometry(panel), closed: Math.atan2(-(f.end.z - f.pivot.z), f.end.x - f.pivot.x) }
     })
     const floor = mergeBoxes(floorPlates(spec))
     const floorMat = new MeshStandardMaterial({ color: '#77736c', roughness: 0.95 })
@@ -69,7 +81,7 @@ const useInteriorResources = (spec: InteriorSpec, leafLook: LeafLook) => {
     }
     // What each switch lights up: unlit color, no light cast (a light would cost every material a recompile).
     const glows = (spec.switches ?? []).map((s) => ({ geometry: mergeBoxes(s.glow), material: new MeshBasicMaterial({ color: s.color }) }))
-    return { materials, furniture, floor, floorMat, leaves, leafMats, glows }
+    return { materials, furniture, day, night, fixtures, floor, floorMat, leaves, leafMats, glows }
   }, [spec, leafLook])
   useEffect(
     () => () => {
@@ -96,17 +108,41 @@ const useInteriorResources = (spec: InteriorSpec, leafLook: LeafLook) => {
 type Resources = ReturnType<typeof useInteriorResources>
 
 /** The room's meshes: floor, furniture, glows, door leaves. Their owner moves leaves and glows in place. */
-const InteriorMeshes = ({ res, leafRefs, glowRefs }: { res: Resources; leafRefs: RefObject<(Group | null)[]>; glowRefs: RefObject<(Mesh | null)[]> }) => (
+interface MeshRefs {
+  leaves: RefObject<(Group | null)[]>
+  glows: RefObject<(Mesh | null)[]>
+  fixtures: RefObject<(Group | null)[]>
+  day: RefObject<Group | null>
+  night: RefObject<Group | null>
+}
+
+const InteriorMeshes = ({ res, refs, floorY }: { res: Resources; refs: MeshRefs; floorY: number }) => (
     <group>
       <mesh geometry={res.floor} material={res.floorMat} />
       {res.furniture.map((f, i) => (
         <mesh key={i} geometry={f.geometry} material={f.material} />
       ))}
+      <group ref={refs.day}>
+        {res.day.map((f, i) => (
+          <mesh key={i} geometry={f.geometry} material={f.material} />
+        ))}
+      </group>
+      <group ref={refs.night} visible={false} scale-y={0.001} position-y={floorY}>
+        {res.night.map((f, i) => (
+          <mesh key={i} geometry={f.geometry} material={f.material} />
+        ))}
+      </group>
+      {res.fixtures.map((f, i) => (
+        <group key={i} ref={(g) => void (refs.fixtures.current[i] = g)} position={[f.fixture.pivot.x, 0, f.fixture.pivot.z]} rotation-y={f.closed}>
+          <mesh geometry={f.panel} material={res.leafMats.fill} renderOrder={2} />
+          <lineSegments geometry={f.edges} material={res.leafMats.edge} renderOrder={3} />
+        </group>
+      ))}
       {res.glows.map((g, i) => (
-        <mesh key={i} ref={(m) => void (glowRefs.current[i] = m)} geometry={g.geometry} material={g.material} visible={false} />
+        <mesh key={i} ref={(m) => void (refs.glows.current[i] = m)} geometry={g.geometry} material={g.material} visible={false} />
       ))}
       {res.leaves.map((l, i) => (
-        <group key={i} ref={(g) => void (leafRefs.current[i] = g)}>
+        <group key={i} ref={(g) => void (refs.leaves.current[i] = g)}>
           {l.glass && <mesh geometry={l.glass} material={res.leafMats.glass} />}
           <mesh geometry={l.panel} material={res.leafMats.fill} renderOrder={2} />
           <lineSegments geometry={l.edges} material={res.leafMats.edge} renderOrder={3} />
@@ -114,6 +150,14 @@ const InteriorMeshes = ({ res, leafRefs, glowRefs }: { res: Resources; leafRefs:
       ))}
     </group>
 )
+
+const useMeshRefs = (): MeshRefs => ({
+  leaves: useRef<(Group | null)[]>([]),
+  glows: useRef<(Mesh | null)[]>([]),
+  fixtures: useRef<(Group | null)[]>([]),
+  day: useRef<Group | null>(null),
+  night: useRef<Group | null>(null),
+})
 
 /**
  * A room in a vehicle or a trailer: its floor, its furniture (one merged mesh per material), and the
@@ -133,10 +177,11 @@ export const InteriorView = ({
 }) => {
   const doors = interiorDoors[id]!
   const { world, rapier } = useRapier()
-  const leafRefs = useRef<(Group | null)[]>([])
+  const refs = useMeshRefs()
+  const leafRefs = refs.leaves
   const colliders = useRef<ReturnType<typeof world.createCollider>[] | null>(null)
   const shown = useRef<number[]>([])
-  const glowRefs = useRef<(Mesh | null)[]>([])
+  const glowRefs = refs.glows
   const res = useInteriorResources(spec, leafLook)
   useEffect(
     () => () => {
@@ -186,7 +231,7 @@ export const InteriorView = ({
     })
   })
 
-  return <InteriorMeshes res={res} leafRefs={leafRefs} glowRefs={glowRefs} />
+  return <InteriorMeshes res={res} refs={refs} floorY={spec.floor} />
 }
 
 /**
@@ -195,30 +240,43 @@ export const InteriorView = ({
  */
 export const InteriorModel = ({ spec, doors, leafLook = SHELL_LEAF }: { spec: InteriorSpec; doors: Doors; leafLook?: LeafLook }) => {
   const invalidate = useThree((s) => s.invalidate)
-  const leafRefs = useRef<(Group | null)[]>([])
-  const glowRefs = useRef<(Mesh | null)[]>([])
+  const refs = useMeshRefs()
   const shown = useRef<number[]>([])
   const res = useInteriorResources(spec, leafLook)
   const pose = useMemo<LeafPose>(() => ({ x: 0, z: 0, rotY: 0, width: 0 }), [])
   // Leaves and glows as the doors stand: each frame asked (a door moves, a switch flips), set in place.
   const place = useMemo(
     () => () => {
-      glowRefs.current.forEach((g, i) => {
+      refs.glows.current.forEach((g, i) => {
         if (g) g.visible = doors.on[i]!
       })
+      // Fixture doors swing; the seats sink as the bed comes up, both scaled about the floor.
+      res.fixtures.forEach((f, i) => {
+        const g = refs.fixtures.current[i]
+        if (g) g.rotation.y = f.closed + f.fixture.swing * ease(doors.fixtureProgress[i]!)
+      })
+      const n = ease(doors.nightProgress)
+      const fold = (g: Group | null, k: number) => {
+        if (!g) return
+        g.visible = k > 0.02
+        g.scale.y = Math.max(k, 0.001)
+        g.position.y = spec.floor * (1 - Math.max(k, 0.001))
+      }
+      fold(refs.day.current, 1 - n)
+      fold(refs.night.current, n)
       res.leaves.forEach((l, i) => {
         const p = doors.progress[l.opening]!
         if (shown.current[i] === p) return
         shown.current[i] = p
         leafPose(spec, spec.openings[l.opening]!, l.leaf, p, pose)
-        const g = leafRefs.current[i]
+        const g = refs.leaves.current[i]
         if (g) {
           g.position.set(pose.x, 0, pose.z)
           g.rotation.y = pose.rotY
         }
       })
     },
-    [res, spec, doors, pose],
+    [res, spec, doors, pose, refs],
   )
   // New meshes, new leaves: placed at once, before the first frame.
   useEffect(() => {
@@ -227,10 +285,10 @@ export const InteriorModel = ({ spec, doors, leafLook = SHELL_LEAF }: { spec: In
     invalidate()
   }, [place, invalidate])
   useFrame((_, delta) => {
-    const moving = doors.progress.some((p, i) => p !== (doors.open[i] ? 1 : 0))
+    const moving = doors.moving
     if (moving) doors.step(Math.min(delta, MAX_DT))
     place()
     if (moving) invalidate()
   })
-  return <InteriorMeshes res={res} leafRefs={leafRefs} glowRefs={glowRefs} />
+  return <InteriorMeshes res={res} refs={refs} floorY={spec.floor} />
 }

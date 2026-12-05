@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { FITOUT_LAYOUTS, layoutParts, layoutPlan } from './layouts'
+import { TRAILERS, type TrailerId } from '@/game/trailer'
+import { VEHICLES, type VehicleId } from '@/game/vehicle'
+import { BARE_MASS, FITOUT_LAYOUTS, layoutParts, layoutPlan } from './layouts'
 
 const inside = (b: { center: { x: number; z: number }; size: { x: number; z: number } }, s: { min: { x: number; z: number }; max: { x: number; z: number } }) =>
   b.center.x - b.size.x / 2 >= s.min.x - 0.2 && b.center.x + b.size.x / 2 <= s.max.x + 0.2 && b.center.z - b.size.z / 2 >= s.min.z - 3 && b.center.z + b.size.z / 2 <= s.max.z + 0.2
 
 describe('fit-out layouts', () => {
-  it('lists the factory layout first, at no extra weight', () => {
-    for (const layouts of Object.values(FITOUT_LAYOUTS)) expect(layouts[0]!.mass).toBe(0)
+  it('weighs every layout in full, on top of the bare body', () => {
+    for (const [host, layouts] of Object.entries(FITOUT_LAYOUTS)) {
+      const spec = (host in VEHICLES ? VEHICLES[host as VehicleId] : TRAILERS[host as TrailerId]).spec
+      expect(spec.mass).toBe(BARE_MASS[host]! + layouts[0]!.mass)
+      for (const l of layouts) expect(l.mass).toBeGreaterThan(0)
+    }
+  })
+
+  it('always has a shower, a hob and a bed (or seats that fold into one)', () => {
+    for (const layouts of Object.values(FITOUT_LAYOUTS))
+      for (const l of layouts) {
+        const parts = layoutParts(l)
+        expect(parts, l.id).toContain('shower')
+        expect(parts, l.id).toContain('kitchen')
+        expect(parts.includes('bed') || parts.includes('convert'), l.id).toBe(true)
+        expect(l.interior.fixtures?.some((f) => f.id === 'shower'), l.id).toBe(true)
+      }
   })
 
   it('has unique ids, a hob switch the walker can reach, and furniture inside the room', () => {

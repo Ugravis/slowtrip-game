@@ -4,14 +4,14 @@ import { CARAVAN_LAYOUTS } from './caravanFitout'
 import type { FurnitureKind, InteriorSpec } from './interiorSpec'
 
 /**
- * One way to fit out a room: its furniture and obstacles, the load bay it leaves, and its weight
- * against the factory layout (the first of its host's list: 0 kg). Plain data, swapped in the garage.
+ * One way to fit out a room: its furniture and obstacles, the load bay it leaves, and its own weight.
+ * Plain data, swapped in the garage; the factory layout is the first of its host's list.
  */
 export interface FitoutLayout {
   id: string
   interior: InteriorSpec
   cargo: CargoBaySpec
-  /** kg over (or under, negative) the factory layout. */
+  /** Weight of the whole fit-out, kg (on top of the host's `BARE_MASS`). */
   mass: number
 }
 
@@ -20,6 +20,9 @@ export const FITOUT_LAYOUTS: Readonly<Record<string, readonly FitoutLayout[]>> =
   van4x4: CAMPER_LAYOUTS,
   caravan: CARAVAN_LAYOUTS,
 }
+
+/** Mass of each host without any fit-out, kg: a layout's `mass` is added to it. */
+export const BARE_MASS: Readonly<Record<string, number>> = { van4x4: 1840, caravan: 2620 }
 
 /** The layouts `host` may wear: empty when its room has no alternative. */
 export const layoutsOf = (host: string): readonly FitoutLayout[] => FITOUT_LAYOUTS[host] ?? []
@@ -63,7 +66,8 @@ const RAISED = 1
  */
 export const layoutPlan = (spec: InteriorSpec): LayoutPlan => {
   const room = { x: -spec.max.z, y: spec.min.x, w: spec.max.z - spec.min.z, h: spec.max.x - spec.min.x }
-  const rects = spec.furniture.map((f) => ({
+  // By day: the night bed's boxes are not drawn.
+  const rects = spec.furniture.filter((f) => f.mode !== 'night').map((f) => ({
     x: -(f.center.z + f.size.z / 2),
     y: f.center.x - f.size.x / 2,
     w: f.size.z,

@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { Armchair, ArrowLeftRight, BedDouble, BedSingle, ChevronDown, CookingPot, Lightbulb, Package, Refrigerator, Shirt, ShowerHead, Sofa, Toilet, Utensils, type LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { layoutParts, layoutPlan, layoutsOf, type FitoutLayout } from '@/game/interior'
 import { useT, type MessageKey } from '@/i18n'
@@ -25,7 +25,22 @@ const PlanDrawing = ({ layout }: { layout: FitoutLayout }) => {
   )
 }
 
-const signed = (kg: number): string => (kg === 0 ? '±0' : kg > 0 ? `+${kg}` : `−${-kg}`)
+/** An icon per tagged part of a layout. */
+const PART_ICONS: Record<string, LucideIcon> = {
+  bed: BedDouble,
+  convert: ArrowLeftRight,
+  bunks: BedSingle,
+  kitchen: CookingPot,
+  wardrobe: Shirt,
+  dinette: Utensils,
+  bench: Armchair,
+  lounge: Sofa,
+  rack: Package,
+  fridge: Refrigerator,
+  shower: ShowerHead,
+  toilet: Toilet,
+  light: Lightbulb,
+}
 
 const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layout: FitoutLayout; on: boolean; blocked: boolean; onPick: () => void }) => {
   const t = useT()
@@ -37,7 +52,7 @@ const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layou
       <button role="radio" aria-checked={on} className="garage__layout-pick" disabled={blocked} title={blocked ? t('garage.fitout.blocked') : undefined} onClick={onPick}>
         <PlanDrawing layout={layout} />
         <span className="garage__layout-name">{t(key('name'))}</span>
-        <span className="garage__layout-meta">{t('garage.fitout.mass', { kg: signed(layout.mass) })}</span>
+        <span className="garage__layout-meta">{t('garage.fitout.mass', { kg: layout.mass })}</span>
       </button>
       <button className="garage__layout-more" aria-expanded={more} onClick={() => setMore(!more)}>
         <span>{t('garage.fitout.contents')}</span>
@@ -47,9 +62,15 @@ const Card = ({ host, layout, on, blocked, onPick }: { host: InteriorHost; layou
         <div className="garage__layout-details">
           <p>{t(key('desc'))}</p>
           <ul>
-            {parts.map((p) => (
-              <li key={p}>{t(`fitout.part.${p}` as MessageKey)}</li>
-            ))}
+            {parts.map((p) => {
+              const Icon = PART_ICONS[p] ?? Package
+              return (
+                <li key={p}>
+                  <Icon size={14} aria-hidden />
+                  <span>{t(`fitout.part.${p}` as MessageKey)}</span>
+                </li>
+              )
+            })}
           </ul>
           <p className="garage__layout-storage">{t('garage.fitout.storage', { kg: layout.cargo.maxMass, vol: layout.cargo.maxVolume })}</p>
         </div>
