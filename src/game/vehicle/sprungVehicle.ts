@@ -39,7 +39,7 @@ const GUARD_SLACK = 0.03
 const WALL_PUSH_OUT = 0.1
 
 /** Where a wheel meets the ground: spring length, contact point, and the wall it is held back by. */
-interface GroundContact {
+export interface GroundContact {
   length: number
   point: Vec3
   /** Ground normal when the wheel rests on a plane; otherwise rebuilt from the hub (edges). */
@@ -166,6 +166,33 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
    */
   protected abstract grip(i: number, support: Support, ground: Vec3 | null, hold: Vec3 | null, massShare: number, input: DriveInput, tuning: VehicleTuning, dt: number): number
 
+  /**
+   * Where wheel `i` meets the ground, from its spring mount at `mount` (world) down to `longest`
+   * (spring length at full droop), or null in the air. The wheel's own sweep by default.
+   */
+  protected sense(i: number, mount: Vec3, up: Vec3, down: Vec3, longest: number): GroundContact | null {
+    const { chassis } = this
+    const cq = chassis.rotation()
+    const r = this.spec.wheelRadius
+    // Starts one radius above the mount: an edge taller than full bump is still found, never inside the tire.
+    const sweep = this.probe.cast(add(mount, scale(up, r)), down, longest + r, cq, this.wheelStates[i]!.steer, chassis)
+    let contact: GroundContact | null = sweep && { length: sweep.distance - r, point: sweep.point, wall: null, body: sweep.body }
+    if (!contact) return null
+    // A wheel rolls up an edge below its axle, never one above it: that is a wall, and the ground
+    // under the hub carries the wheel. (Past full bump it still climbs: the body takes the hit.)
+    const floor = this.probe.floor(mount, down, longest + r, chassis)
+    const floorLength = floor ? floor.distance - r : longest
+    const aboveAxle = dot(sub(contact.point, add(mount, scale(down, floorLength))), up) > 0
+    if (floor && aboveAxle) contact = { length: floorLength, point: floor.point, wall: contact, body: floor.body }
+    else if (floor && onPlane(contact.point, floor)) {
+      // The tread rests on the ground under the hub: place it on that plane exactly.
+      contact = { length: restOnPlane(mount, down, floor, r) ?? contact.length, point: floor.point, normal: floor.normal, wall: null, body: floor.body }
+    }
+    // No tire spring here: the static squash lowers the hub on the ground (softer tires sit lower).
+    contact.length = Math.min(contact.length + this.sink, longest)
+    return contact
+  }
+
   /** After every wheel gripped; nothing by default. */
   protected afterGrip(_dt: number): void {}
 
@@ -194,29 +221,9 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
 
     // Sweep each wheel down its suspension axis; the hub stops where the tread first touches.
     for (let i = 0; i < wheels.length; i++) {
-      const w = wheels[i]!
-      const s = wheelStates[i]!
-      const mount = toWorld(cp, cq, w.mount)
-      // Starts one radius above the mount: an edge taller than full bump is still found, never inside the tire.
-      const sweep = this.probe.cast(add(mount, scale(up, r)), down, longest + r, cq, s.steer, chassis)
-      let contact: GroundContact | null = sweep && { length: sweep.distance - r, point: sweep.point, wall: null, body: sweep.body }
-      if (contact) {
-        // A wheel rolls up an edge below its axle, never one above it: that is a wall, and the ground
-        // under the hub carries the wheel. (Past full bump it still climbs: the body takes the hit.)
-        const floor = this.probe.floor(mount, down, longest + r, chassis)
-        const floorLength = floor ? floor.distance - r : longest
-        const aboveAxle = dot(sub(contact.point, add(mount, scale(down, floorLength))), up) > 0
-        if (floor && aboveAxle) contact = { length: floorLength, point: floor.point, wall: contact, body: floor.body }
-        else if (floor && onPlane(contact.point, floor)) {
-          // The tread rests on the ground under the hub: place it on that plane exactly.
-          contact = { length: restOnPlane(mount, down, floor, r) ?? contact.length, point: floor.point, normal: floor.normal, wall: null, body: floor.body }
-        }
-
-        // No tire spring here: the static squash lowers the hub on the ground (softer tires sit lower).
-        contact.length = Math.min(contact.length + sink, longest)
-      }
+      const contact = this.sense(i, toWorld(cp, cq, wheels[i]!.mount), up, down, longest)
       hits[i] = contact
-      s.suspensionLength = contact ? contact.length : longest
+      wheelStates[i]!.suspensionLength = contact ? contact.length : longest
     }
 
     for (let i = 0; i < wheels.length; i++) {

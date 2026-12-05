@@ -7,6 +7,7 @@ import { REVERSE } from './gearbox'
 import { mixTracks, trackForceCap } from './hydrostatic'
 import { solveTrack } from './trackContact'
 import { DT, IDLE, createFlatWorld, createTracked, run } from './testBench'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { VEHICLES } from './vehicleConfig'
 
 beforeAll(async () => {
@@ -29,8 +30,8 @@ describe('mixTracks', () => {
   it('slows the inner belt to turn, like a wheel', () => {
     const [l, r] = mix(1, 1)
     expect(l).toBe(1)
-    expect(r).toBeGreaterThan(0)
-    expect(r).toBeLessThan(0.5)
+    expect(r).toBeGreaterThan(0.5)
+    expect(r).toBeLessThan(1)
     // Backing up with the steer right swings the nose left, like a car: the left belt runs back faster.
     const [bl, br] = mix(-1, 1)
     expect(bl).toBeLessThan(br)
@@ -117,19 +118,49 @@ describe('TrackedVehicle', () => {
     const turned = headingOf(sim.chassis.rotation()) - h0
     expect(Math.abs(turned)).toBeGreaterThan(0.5)
     expect(Math.hypot(p.x - start.x, p.z - start.z)).toBeLessThan(0.5)
-    // Nose toward the steer: clockwise seen from above.
+    // Nose toward the steer: clockwise seen from above, at a heavy vehicle's pace.
     const yaw = sim.chassis.angvel().y
     expect(yaw).toBeLessThan(0)
+    expect(-yaw).toBeLessThan((30 * Math.PI) / 180)
+  })
+
+  it('stops turning soon after the steer is let go', () => {
+    const world = createFlatWorld()
+    const sim = createTracked(world)
+    run(world, sim, T, 1)
+    run(world, sim, T, 3, drive(1))
+    run(world, sim, T, 2, drive(1, 1))
+    run(world, sim, T, 0.3, drive(1))
+    const h0 = headingOf(sim.chassis.rotation())
+    run(world, sim, T, 1, drive(1))
+    expect(Math.abs(headingOf(sim.chassis.rotation()) - h0)).toBeLessThan(0.03)
+  })
+
+  it('turns the cab wheel with the steer', () => {
+    const world = createFlatWorld()
+    const sim = createTracked(world)
+    run(world, sim, T, 1, drive(0, 1))
+    expect(sim.steering.lead).toBeCloseTo(T.maxSteer)
+  })
+
+  it('works the engine as hard as the tracks load it', () => {
+    const world = createFlatWorld(0.3)
+    const sim = createTracked(world, 2)
+    run(world, sim, T, 1)
+    // High range up 17°: the climb takes about all of the power.
+    run(world, sim, T, 4, drive(1))
+    expect(sim.drivetrain.gearbox.throttle).toBeGreaterThan(0.8)
+    expect(sim.drivetrain.gearbox.rpm).toBeLessThanOrEqual(SPEC.gearbox.peakRpm)
   })
 
   it('turns while driving', () => {
     const world = createFlatWorld()
     const sim = createTracked(world)
     run(world, sim, T, 1)
-    run(world, sim, T, 3, drive(1))
+    run(world, sim, T, 3, drive(0.5))
     const h0 = headingOf(sim.chassis.rotation())
-    run(world, sim, T, 2, drive(1, 1))
-    expect(Math.abs(headingOf(sim.chassis.rotation()) - h0)).toBeGreaterThan(0.3)
+    run(world, sim, T, 2, drive(0.5, 1))
+    expect(Math.abs(headingOf(sim.chassis.rotation()) - h0)).toBeGreaterThan(0.4)
     expect(sim.forwardSpeed()).toBeGreaterThan(1)
   })
 
@@ -143,12 +174,31 @@ describe('TrackedVehicle', () => {
   })
 
   it('climbs a 25° slope in low range', () => {
-    // Nose-down toward -Z: drive backward up toward +Z? The world tilts the -Z side down, so face +Z.
-    const world = createFlatWorld(-0.44)
+    // A positive tilt raises the ground ahead (-Z).
+    const world = createFlatWorld(0.44)
     const sim = createTracked(world, 2)
     run(world, sim, T, 2)
-    const z0 = sim.chassis.translation().z
+    const y0 = sim.chassis.translation().y
     run(world, sim, T, 6, drive(1, 0, true))
-    expect(z0 - sim.chassis.translation().z).toBeGreaterThan(3)
+    expect(sim.chassis.translation().y - y0).toBeGreaterThan(1.5)
+  })
+
+  /** Flat ground with a log of `radius` lying across the way, `z` meters ahead (-Z). */
+  const logWorld = (z: number, radius: number) => {
+    const world = createFlatWorld()
+    const log = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, radius, z).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }))
+    world.createCollider(RAPIER.ColliderDesc.cylinder(4, radius).setCollisionGroups(STATIC_COLLIDER_GROUPS), log)
+    return world
+  }
+
+  it.each([0.15, 0.25, 0.4])('rolls over a log %s m in radius, forward and back', (radius) => {
+    const world = logWorld(-6, radius)
+    const sim = createTracked(world)
+    run(world, sim, T, 1)
+    run(world, sim, T, 10, drive(1, 0, true))
+    expect(sim.chassis.translation().z).toBeLessThan(-11)
+    run(world, sim, T, 12, drive(-1, 0, true))
+    expect(sim.chassis.translation().z).toBeGreaterThan(-1)
+    expect(sim.knockSpeed).toBeLessThan(1)
   })
 })

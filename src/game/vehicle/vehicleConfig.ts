@@ -1320,11 +1320,12 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.5, top: -0.1 },
       lampY: 1.2,
       body: [
-        // Hull between the tracks.
-        { halfExtents: { x: 0.7, y: 0.4, z: 3.0 }, center: { x: 0, y: -0.1, z: 0 } },
-        // Track units' upper run and fenders: the road wheels' own colliders take the lower part.
-        { halfExtents: { x: 0.375, y: 0.35, z: 2.75 }, center: { x: -1.125, y: -0.25, z: 0 } },
-        { halfExtents: { x: 0.375, y: 0.35, z: 2.75 }, center: { x: 1.125, y: -0.25, z: 0 } },
+        // Hull between the tracks, short of their ends: the belt runs meet obstacles first.
+        { halfExtents: { x: 0.7, y: 0.4, z: 2.3 }, center: { x: 0, y: -0.1, z: 0 } },
+        // Track units' upper run and fenders, inside the belt loop's top: the belt slabs take what comes
+        // at the tracks from below and ahead (see `TrackedVehicle`).
+        { halfExtents: { x: 0.375, y: 0.22, z: 2.4 }, center: { x: -1.125, y: -0.08, z: 0 } },
+        { halfExtents: { x: 0.375, y: 0.22, z: 2.4 }, center: { x: 1.125, y: -0.08, z: 0 } },
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.5, y: 0.15, z: 3.45 }, center: { x: 0, y: 0.3, z: 0 } },
         // Cab, front left.
@@ -1350,8 +1351,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       wheelWidth: 0.75,
       springSpacing: 1.125,
       mountHeight: -0.4,
-      sprocket: { y: -0.35, z: 2.35, radius: 0.42 },
-      idler: { y: -0.45, z: -2.35, radius: 0.36 },
+      // Raised drums: the belt runs climb about 30° up to them, onto logs and steps up to about 0.5 m.
+      sprocket: { y: -0.25, z: 2.35, radius: 0.42 },
+      idler: { y: -0.3, z: -2.35, radius: 0.36 },
       fuel: {
         capacity: 300,
         idleFlow: 3,

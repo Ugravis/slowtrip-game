@@ -25,13 +25,21 @@ const COMMAND_ACCEL = 1.2
 const COMMAND_DECEL = 2.5
 /** Below this command (m/s) the belts are held: the hydraulic circuit locks the motors. */
 const HOLD_COMMAND = 0.02
-/** Speed difference between the belts, at full steer, as a share of the stick's full stroke while moving. */
-const TURN_SHARE = 0.6
-/** Counter-rotation at full steer and no throttle (pivot turn), as a share of the full stroke. */
-const PIVOT_SHARE = 0.35
+/**
+ * Each belt's speed change at full steer, as a share of the stick's full stroke, while moving: a turn
+ * about 9 m wide in radius whatever the speed, about 20°/s at top speed.
+ */
+const TURN_SHARE = 0.12
+/** Counter-rotation at full steer and no throttle (pivot turn, about 20°/s), as a share of the full stroke. */
+const PIVOT_SHARE = 0.12
+/** Belt speed difference ramps, in m/s²: steering in, and back out (letting go stops the turn at once). */
+const TURN_IN = 1.5
+const TURN_OUT = 6
+/** Steering wheel shown in the cab: follows the stick at this rate, in strokes per second. */
+const WHEEL_RATE = 4
 /** Engine speed follows its target over this time constant, in seconds. */
 const RPM_TAU = 0.25
-/** Governor droop: full load pulls the engine this share below its governed speed. */
+/** Governor droop: full load pulls the engine this share below its rated speed (`peakRpm`). */
 const DROOP = 0.08
 /** Power and limit diagnosis smoothing, in seconds. */
 const LOAD_TAU = 0.3
@@ -111,6 +119,11 @@ export class HydrostaticDrive {
   readonly gearbox: HydrostaticEngine
   private readonly effective: DrivetrainState = { allWheelDrive: true, diffLock: true, lowRange: false }
   private readonly stroke: [number, number] = [0, 0]
+  /** Ramped mean belt speed and half their difference, in m/s. */
+  private mean = 0
+  private diff = 0
+  /** Steering stick as the cab's wheel shows it, -1..1, ramped. */
+  steer = 0
   private grip = 0
   /** Push times ground speed per track, last step, in W (negative braking). */
   private readonly sidePowerUsed: [number, number] = [0, 0]
@@ -140,24 +153,31 @@ export class HydrostaticDrive {
     this.effective.lowRange = this.lowRange
     this.braked = input.handbrake || !running
     const top = this.spec.maxSpeed / this.rangeRatio
-    mixTracks(this.braked ? 0 : input.throttle, this.braked ? 0 : input.steer, this.stroke)
+    const steer = this.braked ? 0 : clamp(input.steer, -1, 1)
+    this.steer += clamp(steer - this.steer, -WHEEL_RATE * dt, WHEEL_RATE * dt)
+    mixTracks(this.braked ? 0 : input.throttle, steer, this.stroke)
+    // The mean speed ramps like the vehicle's, the difference (the turn) on its own, quicker ramp.
+    const mean = ((this.stroke[0] + this.stroke[1]) / 2) * top
+    const diff = ((this.stroke[0] - this.stroke[1]) / 2) * top
+    const rate = Math.abs(mean) > Math.abs(this.mean) && mean * this.mean >= 0 ? COMMAND_ACCEL : COMMAND_DECEL
+    this.mean += clamp(mean - this.mean, -rate * dt, rate * dt)
+    const turn = Math.abs(diff) > Math.abs(this.diff) && diff * this.diff >= 0 ? TURN_IN : TURN_OUT
+    this.diff += clamp(diff - this.diff, -turn * dt, turn * dt)
+    this.belt[0] = this.mean + this.diff
+    this.belt[1] = this.mean - this.diff
     for (let side = 0; side < 2; side++) {
-      const want = this.stroke[side]! * top
-      const now = this.belt[side]!
-      // Speeding up the belt, or slowing it down (toward zero or across it).
-      const rate = Math.abs(want) > Math.abs(now) && want * now >= 0 ? COMMAND_ACCEL : COMMAND_DECEL
-      this.belt[side] = now + clamp(want - now, -rate * dt, rate * dt)
       // Parked or stalled: the spring-applied brakes hold the belts as hard as the relief pressure would.
       const power = sidePower(this.spec.power, this.sidePowerUsed[1 - side]!)
       this.cap[side] = this.braked ? trackForceCap(this.spec, this.lowRange, 0) : trackForceCap(this.spec, this.lowRange, this.belt[side]!, power)
     }
     this.holding = this.braked || (Math.abs(this.belt[0]) < HOLD_COMMAND && Math.abs(this.belt[1]) < HOLD_COMMAND && Math.abs(this.stroke[0]) + Math.abs(this.stroke[1]) === 0)
-    const stick = running ? Math.min(1, Math.max(Math.abs(input.throttle), Math.abs(input.steer))) : 0
-    this.gearbox.throttle = this.braked ? 0 : stick
+    const stick = running && !this.braked ? Math.min(1, Math.max(Math.abs(input.throttle), Math.abs(input.steer))) : 0
+    // The pumps take what the tracks need: the engine works as hard as they load it (fuel follows).
+    this.gearbox.throttle = running && !this.braked ? this.load : 0
     this.gearbox.gear = this.belt[0] + this.belt[1] < -HOLD_COMMAND ? REVERSE : 0
     const e = this.gearbox.spec
-    // The governor runs the engine up with the stick; the load pulls it down a little.
-    const target = running ? e.idleRpm + (e.maxRpm - e.idleRpm) * this.gearbox.throttle * (1 - DROOP * this.load) : 0
+    // The governor runs the engine up to its rated speed with the stick; the load pulls it down a little.
+    const target = running ? e.idleRpm + (e.peakRpm - e.idleRpm) * stick * (1 - DROOP * this.load) : 0
     this.gearbox.rpm += (target - this.gearbox.rpm) * (1 - Math.exp(-dt / RPM_TAU))
   }
 
@@ -185,6 +205,7 @@ export class HydrostaticDrive {
 
   reset(): void {
     this.belt[0] = this.belt[1] = 0
+    this.mean = this.diff = this.steer = 0
     this.sidePowerUsed[0] = this.sidePowerUsed[1] = 0
     this.load = 0
     this.grip = 0

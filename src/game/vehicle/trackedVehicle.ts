@@ -1,9 +1,10 @@
 import type { RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
-import { dot, rotate } from './attitude'
+import { dot, mulQuat, rotate, type Quat } from './attitude'
+import { BeltProbe } from './beltProbe'
 import type { DriveInput } from './driveLogic'
 import { HydrostaticDrive } from './hydrostatic'
-import { SprungVehicle, type Support } from './sprungVehicle'
+import { SprungVehicle, type GroundContact, type Support } from './sprungVehicle'
 import { Steering } from './steering'
 import { add, scale, sub } from './tireContact'
 import { solveTrack } from './trackContact'
@@ -15,9 +16,29 @@ const GRAVITY = { x: 0, y: -9.81, z: 0 }
 const UP = { x: 0, y: 1, z: 0 }
 const FORWARD = { x: 0, y: 0, z: -1 }
 /** Grip across the belt relative to along it: the grousers dig along, the patch skids across. */
-const SIDE_GRIP = 0.6
-/** Belt and road wheel losses on firm ground (drag force / load). */
-const TRACK_ROLLING = 0.03
+const SIDE_GRIP = 0.5
+/** Belt and road wheel losses on firm ground (drag force / load): rubber tracks lose about 5 %. */
+const TRACK_ROLLING = 0.05
+
+/** Half the thickness of the belt slabs swept under the road wheels, in meters. */
+const SLAB_HALF_THICKNESS = 0.04
+/** The end runs start this far above the road wheel's underside: on flat ground the flat stretch carries it. */
+const RUN_LIFT = 0.02
+/** An end run takes over only on something standing this far above the ground the flat stretch rests on. */
+const RUN_OBSTACLE = 0.03
+
+/**
+ * An inclined belt run at one end, from the end road wheel's underside up past the idler (front) or
+ * the sprocket (rear): its slab, its pitch, and its center relative to the road wheel's hub (chassis y, z).
+ */
+interface EndRun {
+  probe: BeltProbe
+  pitch: Quat
+  dy: number
+  dz: number
+  /** The run's underside normal, chassis space (up and away from the end). */
+  normal: Vec3
+}
 
 const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })
 const normalize = (a: Vec3): Vec3 => {
@@ -44,22 +65,97 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   private readonly touching: [number, number] = [0, 0]
   private readonly slipping: [boolean, boolean] = [false, false]
   private loadsReady = false
+  /** Flat stretch of belt under each road wheel, reaching halfway to its neighbors. */
+  private readonly flat: BeltProbe
+  /** Inclined runs up to the idler (front) and the sprocket (rear). */
+  private readonly front: EndRun
+  private readonly rear: EndRun
+  private readonly lastAxle: number
 
   constructor(world: World, rapier: WheelProbeApi, chassis: RigidBody, spec: TrackedSpec, tuning: VehicleTuning) {
     super(world, rapier, chassis, spec, tuning)
     this.drivetrain = new HydrostaticDrive(spec.hydrostatic, spec.gearbox, this.wheels.length)
     this.steering = new Steering(spec, this.wheels)
-    // The belt bridges the middle road wheels; only the ends meet faces head-on.
-    const last = spec.axles.length - 1
-    for (let i = 0; i < this.wheels.length; i++) this.guarded[i] = this.wheels[i]!.axle === 0 || this.wheels[i]!.axle === last
+    // The belt slabs find what lies under or ahead of the tracks: no wheel-shaped overlap checks.
+    this.guarded.fill(false)
+    this.lastAxle = spec.axles.length - 1
+    const zs = spec.axles.map((a) => a.z)
+    let gap = Infinity
+    for (let a = 1; a < zs.length; a++) gap = Math.min(gap, zs[a]! - zs[a - 1]!)
+    const halfWidth = spec.wheelWidth / 2
+    this.flat = new BeltProbe(world, rapier, halfWidth, SLAB_HALF_THICKNESS, gap / 2)
+    const bottom = spec.mountHeight - tuning.restLength - spec.wheelRadius
+    const endRun = (end: { y: number; z: number; radius: number }, z: number, dir: -1 | 1): EndRun => {
+      const run = Math.abs(end.z - z)
+      const angle = Math.atan2(end.y - end.radius - bottom, run)
+      // Past the drum's underside by its radius: up its face, as far as the belt wraps round it.
+      const length = Math.hypot(run, end.y - end.radius - bottom) + end.radius
+      const c = Math.cos(angle)
+      const s = Math.sin(angle)
+      // Underside line from the road wheel's bottom (dy = -r) along (dz = dir·c, dy = s); the slab sits
+      // its half thickness above it, along the underside's upward normal (dz = -dir·s, dy = c).
+      const h = SLAB_HALF_THICKNESS
+      return {
+        probe: new BeltProbe(world, rapier, halfWidth, h, length / 2),
+        pitch: { x: Math.sin((-dir * angle) / 2), y: 0, z: 0, w: Math.cos((-dir * angle) / 2) },
+        dy: -spec.wheelRadius + RUN_LIFT + (s * length) / 2 + c * h,
+        dz: (dir * c * length) / 2 - dir * s * h,
+        normal: { x: 0, y: c, z: -dir * s },
+      }
+    }
+    this.front = endRun(spec.idler, zs[0]!, -1)
+    this.rear = endRun(spec.sprocket, zs[this.lastAxle]!, 1)
+  }
+
+  /**
+   * The belt under road wheel `i`: the highest ground under its flat stretch, or for an end wheel the
+   * inclined run ahead (behind) if it lifts more. The road wheel then carries it on its spring; a log met
+   * by an inclined run pushes the track up and back along the run, which climbs it.
+   */
+  protected sense(i: number, mount: Vec3, up: Vec3, down: Vec3, longest: number): GroundContact | null {
+    const { chassis, spec } = this
+    const q = chassis.rotation()
+    const r = spec.wheelRadius
+    // The slabs start with the hub one radius above the mount, as a wheel's sweep would.
+    const hubStart = add(mount, scale(up, r))
+    const reach = longest + r
+    const flatStart = add(hubStart, scale(up, -(r - SLAB_HALF_THICKNESS)))
+    const flat = this.flat.cast(flatStart, q, down, reach, chassis)
+    let length = flat ? flat.distance - r : Infinity
+    let hit = flat
+    // Resting flat: along the ground's normal; on an obstacle under the belt: straight up the suspension.
+    let normal = flat?.normal ?? up
+    let onRun = false
+    const axle = this.wheels[i]!.axle
+    const end = axle === 0 ? this.front : axle === this.lastAxle ? this.rear : null
+    if (end) {
+      const offset = rotate(q, { x: 0, y: end.dy, z: end.dz })
+      const rot = mulQuat(q, end.pitch)
+      const ramp = end.probe.cast(add(hubStart, offset), rot, down, reach, chassis)
+      // Pitching nose down, the run would dip into the very ground the belt rests on: not an obstacle.
+      const above = ramp && flat?.normal ? dot(sub(ramp.point, add(mount, scale(down, length + r))), flat.normal) : Infinity
+      if (ramp && above > RUN_OBSTACLE && ramp.distance - r - RUN_LIFT < length) {
+        length = ramp.distance - r - RUN_LIFT
+        hit = ramp
+        normal = rotate(q, end.normal)
+        onRun = true
+      }
+    }
+    if (!hit) return null
+    length = Math.min(length, longest)
+    // On the flat the road wheel carries the belt straight under its hub; up a run, where it meets the obstacle.
+    const point = onRun ? hit.point : add(mount, scale(down, length + r))
+    return { length, point, normal, wall: null, body: hit.body }
   }
 
   protected massChanged(): void {
     // The drive is a speed servo: its caps do not depend on the mass it moves.
   }
 
-  protected drive(input: DriveInput, _tuning: VehicleTuning, dt: number): void {
+  protected drive(input: DriveInput, tuning: VehicleTuning, dt: number): void {
     this.drivetrain.update(input, dt)
+    // The cab's wheel follows the steering stick, though no wheel turns.
+    this.steering.lead = this.drivetrain.steer * tuning.maxSteer
     this.hold.update(this.forwardSpeed(), !this.drivetrain.holding || input.freeRolling === true, this.drivetrain.braked)
     this.sink = 0
     this.loadsReady = false
