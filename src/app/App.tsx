@@ -34,6 +34,7 @@ import { AimTip } from '@/ui/welcome/AimTip'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
 import { Crosshair, DragCursor } from '@/ui/quick/Crosshair'
 import { QuickMenu } from '@/ui/quick/QuickMenu'
+import { PauseMenu } from '@/ui/pause/PauseMenu'
 import '@/styles/global.css'
 
 /** The garage window and its showroom canvas: fetched on the first visit, mounted only while open. */
@@ -107,6 +108,7 @@ export const App = () => {
           <GarageWindow touch={isTouch} />
         </Suspense>
       )}
+      <PauseMenu touch={isTouch} button={isTouch && !inGarage && !welcome} />
       {welcome && <WelcomePopup touch={isTouch} onClose={closeWelcome} />}
       {!welcome && showAimTip && <AimTip onClose={closeAimTip} />}
     </div>
