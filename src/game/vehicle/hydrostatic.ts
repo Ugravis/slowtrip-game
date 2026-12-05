@@ -2,6 +2,7 @@ import { clamp } from '@/game/core/math'
 import type { DriveInput } from './driveLogic'
 import { DEFAULT_DRIVETRAIN, type DriveLimit, type DrivetrainState } from './drivetrain'
 import { REVERSE, type GearboxSpec } from './gearbox'
+import { turnDiffCap, type TrackDrive } from './trackDrive'
 
 /**
  * Dual-path hydrostatic drive of a tracked vehicle: the diesel turns two variable pumps, each feeding
@@ -100,11 +101,13 @@ interface HydrostaticEngine {
  * Per-step state of the hydrostatic drive: belt commands (ramped), force caps, engine speed and load.
  * The tracks' contacts read `belt` and `cap` (see `TrackedVehicle`) and report what they pushed.
  */
-export class HydrostaticDrive {
+export class HydrostaticDrive implements TrackDrive {
   /** Commanded belt speed per track (left, right), in m/s, ramped. */
   readonly belt: [number, number] = [0, 0]
   /** Force cap per track this step, in newtons. */
   readonly cap: [number, number] = [0, 0]
+  /** Nothing on top of the belt servo: the pumps set the speed. */
+  readonly push: readonly [number, number] = [0, 0]
   /** Belts held still (no command, parking brake or engine stopped). */
   holding = true
   /** Parking brake applied, or the engine stopped (spring-applied brakes). */
@@ -138,6 +141,7 @@ export class HydrostaticDrive {
     readonly spec: HydrostaticSpec,
     engine: GearboxSpec,
     wheelCount: number,
+    private readonly track = 2,
   ) {
     this.driven = Array.from({ length: wheelCount }, () => true)
     this.force = Array.from({ length: wheelCount }, () => 0)
@@ -162,7 +166,9 @@ export class HydrostaticDrive {
     mixTracks(this.braked ? 0 : input.throttle, steer, this.stroke)
     // The mean speed ramps like the vehicle's, the difference (the turn) on its own, quicker ramp.
     const mean = ((this.stroke[0] + this.stroke[1]) / 2) * top
-    const diff = ((this.stroke[0] - this.stroke[1]) / 2) * top
+    // Fast, the turn widens: the tracks would otherwise skid sideways (see `turnDiffCap`).
+    const reach = turnDiffCap(this.mean, this.track)
+    const diff = clamp(((this.stroke[0] - this.stroke[1]) / 2) * top, -reach, reach)
     const rate = Math.abs(mean) > Math.abs(this.mean) && mean * this.mean >= 0 ? COMMAND_ACCEL : COMMAND_DECEL
     this.mean += clamp(mean - this.mean, -rate * dt, rate * dt)
     const turn = Math.abs(diff) > Math.abs(this.diff) && diff * this.diff >= 0 ? TURN_IN : TURN_OUT

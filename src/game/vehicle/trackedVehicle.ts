@@ -4,6 +4,7 @@ import { dot, mulQuat, rotate, type Quat } from './attitude'
 import { BeltProbe } from './beltProbe'
 import type { DriveInput } from './driveLogic'
 import { HydrostaticDrive } from './hydrostatic'
+import { MechanicalTrackDrive, type TrackDrive } from './trackDrive'
 import { clamp } from '@/game/core/math'
 import { SprungVehicle, type GroundContact, type Support } from './sprungVehicle'
 import { springAccel } from './suspension'
@@ -72,6 +73,19 @@ interface EndRun {
 /** Fastest a bogie's pivot or a rigid track frame is taken to stroke (m/s, rad/s): a massless part would jump. */
 const MAX_PIVOT_SPEED = 2.5
 const MAX_FRAME_SPEED = 1.5
+/** Most an obstacle's flank leans the belt's support away from the body's up, in radians. */
+const MAX_LEAN = 0.6
+
+/** `surface` (unit), leaned at most `MAX_LEAN` away from `up` (unit). */
+const leanBack = (surface: Vec3, up: Vec3): Vec3 => {
+  const c = dot(surface, up)
+  if (c >= Math.cos(MAX_LEAN)) return surface
+  // Its part across `up`, rescaled to the largest lean.
+  const across = sub(surface, scale(up, c))
+  const l = Math.hypot(across.x, across.y, across.z)
+  if (l < 1e-6) return up
+  return add(scale(up, Math.cos(MAX_LEAN)), scale(across, Math.sin(MAX_LEAN) / l))
+}
 /** Torsion: what an arm without a damper still damps (its bushings' friction), relative to the tuning. */
 const ARM_FRICTION = 0.2
 /** Bisection steps balancing the equalizer bar: its angle to about 0.01 mrad. */
@@ -90,7 +104,7 @@ const normalize = (a: Vec3): Vec3 => {
  * the friction ellipse of `solveTrack` resists (the turning resistance of a tracked vehicle).
  */
 export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
-  readonly drivetrain: HydrostaticDrive
+  readonly drivetrain: TrackDrive
   /** Fixed: tracks steer by skidding. The cockpit's lead angle stays centered. */
   readonly steering: Steering
   readonly tirePressure = NOMINAL_PRESSURE
@@ -123,7 +137,9 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
 
   constructor(world: World, rapier: WheelProbeApi, chassis: RigidBody, spec: TrackedSpec, tuning: VehicleTuning) {
     super(world, rapier, chassis, spec, tuning)
-    this.drivetrain = new HydrostaticDrive(spec.hydrostatic, spec.gearbox, this.wheels.length)
+    const t = spec.transmission
+    this.drivetrain =
+      t.kind === 'hydrostatic' ? new HydrostaticDrive(t, spec.gearbox, this.wheels.length, spec.track) : new MechanicalTrackDrive(t, spec.gearbox, this.wheels.length, spec.track)
     this.steering = new Steering(spec, this.wheels)
     // The belt slabs find what lies under or ahead of the tracks: no wheel-shaped overlap checks.
     this.guarded.fill(false)
@@ -206,8 +222,9 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     let hit = flat
     // The belt's underside under the hub, `d` down from the mount.
     const underHub = (d: number): Vec3 => add(column, scale(down, d + r))
-    // Resting flat: along the ground's normal; on an obstacle under the belt: straight up the body.
-    let normal = flat?.normal ?? up
+    // Resting flat: along the ground's normal; on an obstacle under the belt: along its flank's, leaned
+    // back at most `MAX_LEAN` (climbing it costs the drive work, the way a run's slope does).
+    let normal = flat ? (flat.normal ?? leanBack(flat.surface, up)) : up
     let onRun = false
     const axle = this.wheels[i]!.axle
     const end = axle === 0 ? this.front : axle === this.lastAxle ? this.rear : null
@@ -341,7 +358,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   }
 
   protected drive(input: DriveInput, tuning: VehicleTuning, dt: number): void {
-    this.drivetrain.update(input, dt)
+    this.drivetrain.update(input, dt, this.forwardSpeed(), tuning)
     // The cab's wheel follows the steering stick, though no wheel turns.
     this.steering.lead = this.drivetrain.steer * tuning.maxSteer
     this.hold.update(this.forwardSpeed(), !this.drivetrain.holding || input.freeRolling === true, this.drivetrain.braked)
@@ -387,6 +404,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
       gLat: dot(GRAVITY, lat),
       belt: drivetrain.holding ? 0 : drivetrain.belt[side]!,
       cap: drivetrain.cap[side]! * share,
+      push: drivetrain.push[side]! * share,
       massShare,
       friction: tuning.frictionSlip,
       sideFriction: tuning.frictionSlip * SIDE_GRIP,

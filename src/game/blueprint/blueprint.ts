@@ -4,6 +4,7 @@ import {
   DIFF_DROP,
   buildDrivelineLayout,
   buildFrameLayout,
+  buildTrackDriveLayout,
   buildWheelSpecs,
   totalMass,
   type Box,
@@ -38,6 +39,7 @@ export const BLUEPRINT_LAYERS = [
   'differential',
   'transfer',
   'gearbox',
+  'hydraulic',
   'engine',
   'winch',
   'hitch',
@@ -200,7 +202,7 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
   const rod = (layer: 'axle' | 'suspension', from: Vec3, to: Vec3, radius: number): void => add({ layer, shape: 'rod', from, to, radius })
   for (const side of [-1, 1]) {
     const x = side * spec.springSpacing
-    if (susp.kind === 'torsion') {
+    if (susp.kind === 'torsion' && !spec.bogies) {
       const c = Math.cos(susp.armAngle)
       const sn = Math.sin(susp.armAngle)
       zs.forEach((z, a) => {
@@ -213,25 +215,31 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
       for (let a = 0; a + 1 < zs.length; a += 2) {
         rod('axle', { x, y: hubY[a]!, z: zs[a]! }, { x, y: hubY[a + 1]!, z: zs[a + 1]! }, ARM_RADIUS)
         const mid = { x, y: (hubY[a]! + hubY[a + 1]!) / 2, z: (zs[a]! + zs[a + 1]!) / 2 }
-        rod('suspension', { ...mid, y: spec.mountHeight }, mid, SPRING_RADIUS)
+        if (susp.kind === 'torsion') {
+          // The beam on a torsion arm's end.
+          const pivot = { x, y: mid.y + Math.sin(susp.armAngle) * susp.armLength, z: mid.z - Math.cos(susp.armAngle) * susp.armLength }
+          rod('axle', pivot, mid, ARM_RADIUS)
+          if (side < 0) rod('axle', pivot, { ...pivot, x: -x }, ARM_RADIUS)
+        } else rod('suspension', { ...mid, y: spec.mountHeight }, mid, SPRING_RADIUS)
       }
     if (susp.kind === 'rigid') rod('axle', { x, y: hubY[0]!, z: zs[0]! }, { x, y: hubY[0]!, z: susp.pivotZ }, ARM_RADIUS)
   }
   if (susp.kind === 'rigid') rod('axle', { x: -spec.springSpacing, y: hubY[0]!, z: zs[0]! }, { x: spec.springSpacing, y: hubY[0]!, z: zs[0]! }, ARM_RADIUS)
 }
 
-/** Tracks: the engine and the hitch; no gearbox, hoses only reach the track motors. */
-const hydrostaticParts = (spec: TrackedSpec, add: (p: BlueprintPart) => void): void => {
+/** Tracks: the engine, its drive to the sprockets (see `buildTrackDriveLayout`), the hitch. */
+const trackDriveParts = (spec: TrackedSpec, add: (p: BlueprintPart) => void): void => {
   const { center: e, size, bay } = spec.engine
   add(boxPart('bay', { center: { ...bay.center }, size: [bay.size.x, bay.size.y, bay.size.z] }))
   add(boxPart('engine', { center: { ...e }, size: [size.x, size.y, size.z] }))
+  for (const p of buildTrackDriveLayout(spec)) add(p)
   if (spec.hitch) add({ layer: 'hitch', shape: 'point', at: { ...spec.hitch.mount } })
 }
 
 /** Engine, gearbox, transfer case and shafts, as `Driveline` draws them; the hitch. */
 const drivelineParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart) => void): void => {
   if (spec.kind === 'tracked') {
-    hydrostaticParts(spec, add)
+    trackDriveParts(spec, add)
     return
   }
   const wheels = buildWheelSpecs(spec)
@@ -316,11 +324,11 @@ export const buildBlueprint = ({ spec, tuning }: Definition): Blueprint => {
 }
 
 /** Wheels' suspension, or the tracks' running gear: road wheels on coils or torsion bars, bogies, rigid frames. */
-export type Suspension = 'independent' | 'solidAxle' | 'tracksCoil' | 'tracksTorsion' | 'tracksBogie' | 'tracksRigid'
+export type Suspension = 'independent' | 'solidAxle' | 'tracksCoil' | 'tracksTorsion' | 'tracksBogie' | 'tracksBogieTorsion' | 'tracksRigid'
 
 const suspensionOf = (spec: VehicleSpec): Suspension => {
   if (spec.kind !== 'tracked') return spec.kind
-  if (spec.bogies) return 'tracksBogie'
+  if (spec.bogies) return spec.suspension.kind === 'torsion' ? 'tracksBogieTorsion' : 'tracksBogie'
   return spec.suspension.kind === 'torsion' ? 'tracksTorsion' : spec.suspension.kind === 'rigid' ? 'tracksRigid' : 'tracksCoil'
 }
 

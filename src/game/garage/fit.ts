@@ -52,6 +52,7 @@ export const HITCH_OPTIONS: Record<VehicleId, { rear: readonly (HitchKind | null
   carrier: { rear: [null, 'hook'], gooseneck: false },
   bogieCarrier: { rear: [null, 'hook'], gooseneck: false },
   fastTracked: { rear: [null, 'hook'], gooseneck: false },
+  fastBogie: { rear: [null, 'hook'], gooseneck: false },
   crawler: { rear: [null, 'hook'], gooseneck: false },
   tractor: { rear: [null, 'fifthLow', 'fifthHigh'], gooseneck: false },
   heavyTractor: { rear: [null, 'fifthLow', 'fifthHigh', 'fifthCombined'], gooseneck: false },

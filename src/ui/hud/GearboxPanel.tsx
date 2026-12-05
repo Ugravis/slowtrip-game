@@ -13,7 +13,10 @@ export const GearboxPanel = () => {
   const t = useT()
   const gearbox = useVehicleStore((s) => VEHICLES[s.active].spec.gearbox)
   // Hydrostatic drive: no gears, only the direction the belts run.
-  const hydro = useVehicleStore((s) => VEHICLES[s.active].spec.kind === 'tracked')
+  const hydro = useVehicleStore((s) => {
+    const spec = VEHICLES[s.active].spec
+    return spec.kind === 'tracked' && spec.transmission.kind === 'hydrostatic'
+  })
   const lowRange = useVehicleStore((s) => s.vehicles[s.active].lowRange)
   const setDrivetrain = useVehicleStore((s) => s.setDrivetrain)
   const rpmRef = useRef<HTMLSpanElement>(null)

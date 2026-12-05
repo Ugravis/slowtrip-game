@@ -16,7 +16,7 @@ beforeAll(async () => {
 const LOW: DriveInput['drivetrain'] = { ...DEFAULT_DRIVETRAIN, lowRange: true }
 const drive = (throttle: number, steer = 0, low = false): DriveInput => ({ throttle, steer, handbrake: false, drivetrain: low ? LOW : DEFAULT_DRIVETRAIN })
 const HOLD: DriveInput = { ...IDLE, handbrake: true }
-const TRACKED = ['carrier', 'bogieCarrier', 'fastTracked', 'crawler'] as const
+const TRACKED = ['carrier', 'bogieCarrier', 'fastTracked', 'fastBogie', 'crawler'] as const
 const specOf = (id: (typeof TRACKED)[number]): TrackedSpec => VEHICLES[id].spec as TrackedSpec
 
 /** A fixed box on the bench's flat ground (its top at y = 0). */
@@ -92,6 +92,25 @@ describe('bogies', () => {
     // other beams' wheels.
     expect(back.suspensionLength - front.suspensionLength).toBeCloseTo(0.08, 1)
     expect(back.suspensionLength).toBeGreaterThan(other.suspensionLength)
+  })
+})
+
+describe('bogies on torsion arms', () => {
+  const spec = specOf('fastBogie')
+  const T = VEHICLES.fastBogie.tuning
+
+  it('shares a beam evenly on a plank, its pivot stroking up and back along the arm', () => {
+    const world = createFlatWorld()
+    box(world, { x: -spec.track / 2, y: 0.04, z: spec.axles[0]!.z }, { x: 0.4, y: 0.04, z: 0.12 })
+    const sim = createTracked(world, 1.1, undefined, 'fastBogie')
+    run(world, sim, T, 3, HOLD)
+    const [front, back] = [0, 2].map((i) => sim.wheelStates[i]!) as [WheelState, WheelState]
+    expect(front.inContact && back.inContact).toBe(true)
+    expect(Math.abs(front.load - back.load) / front.load).toBeLessThan(0.05)
+    // The front left beam's pivot rose over the plank: shorter than the right one's, and its hubs went back.
+    expect(sim.pivotLength[0]!).toBeLessThan(sim.pivotLength[1]! - 0.02)
+    const hub = (i: number) => sim.hubLocal(i, { x: 0, y: 0, z: 0 })
+    expect(hub(0).z - hub(1).z).toBeGreaterThan(0.01)
   })
 })
 

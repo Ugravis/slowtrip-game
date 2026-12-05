@@ -18,6 +18,7 @@ import {
 import { beltLoop, beltPointCount, buildWheelSpecs, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { BayEdges, paintEngine } from './Driveline'
+import { TrackDriveParts } from './TrackDriveParts'
 import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createSpringGeometry } from './vehicleGeometry'
@@ -102,7 +103,8 @@ interface Props {
  * Simulated (opaque): road wheels at their hubs, rolling; the belts around them, the sprockets and the
  * idlers, running at the belts' speed (the tread scrolls); and each suspension's own parts: coil springs
  * under brackets; torsion arms, their bars across the hull and their dampers; bogie beams on their sprung
- * pivots; rigid track frames hinged at the rear, the equalizer bar across their noses, the idlers riding them.
+ * pivots (or torsion arms); rigid track frames hinged at the rear, the equalizer bar across their noses, the
+ * idlers riding them; the drive's components (see `TrackDriveParts`).
  * Reading aids (see-through): frame and center of mass (see `ChassisFrame`), coil trailing arms, the engine
  * compartment and the engine, lit by the ignition (see `paintEngine`). One draw call per part kind, no per-frame
  * allocation: the belts' vertices are rewritten in place.
@@ -238,7 +240,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         b.set(x, hub.y, hub.z)
         a.set(x, w.mount.y, w.mount.z - ARM_LEAD)
         place(arms, nArms++, ARM_RADIUS)
-      } else if (susp.kind === 'torsion') {
+      } else if (susp.kind === 'torsion' && !spec.bogies) {
         // The arm's pivot on the hull, ahead of and above the hub at rest; the arm swings the hub about it.
         const c = Math.cos(susp.armAngle)
         const sn = Math.sin(susp.armAngle)
@@ -271,11 +273,32 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         a.set(x, hubY[side]![front]!, hubZ[side]![front]!)
         b.set(x, hubY[side]![front + 1]!, hubZ[side]![front + 1]!)
         place(parts, nParts++, BEAM_RADIUS)
-        const top = spec.mountHeight
-        a.set(x, top, zMid)
-        b.set(x, top - s.pivotLength[k]!, zMid)
-        place(springs, nSprings++, 1)
-        bracket(side === 0 ? -1 : 1, top, zMid)
+        const pivotY = (hubY[side]![front]! + hubY[side]![front + 1]!) / 2
+        if (susp.kind === 'torsion') {
+          // The beam rocks on the end of a torsion arm, its bar across the hull.
+          const c = Math.cos(susp.armAngle)
+          const sn = Math.sin(susp.armAngle)
+          const rest = (spec.axles[front]!.z + spec.axles[front + 1]!.z) / 2
+          const py = restY + sn * susp.armLength
+          const pz = rest - c * susp.armLength
+          a.set(x, py, pz)
+          b.set(x, pivotY, zMid)
+          place(parts, nParts++, ARM_RADIUS)
+          b.set(-x * BAR_REACH, py, pz)
+          place(parts, nParts++, BAR_RADIUS)
+          if (susp.damped.includes(front)) {
+            a.set(x, py + (pivotY - py) * DAMPER_AT, pz + (zMid - pz) * DAMPER_AT)
+            b.set(x, restY + DAMPER_RISE, pz + (rest - pz) * DAMPER_AT)
+            place(parts, nParts++, DAMPER_RADIUS)
+            bracket(side === 0 ? -1 : 1, b.y, b.z)
+          }
+        } else {
+          const top = spec.mountHeight
+          a.set(x, top, zMid)
+          b.set(x, top - s.pivotLength[k]!, zMid)
+          place(springs, nSprings++, 1)
+          bracket(side === 0 ? -1 : 1, top, zMid)
+        }
       }
     }
     if (susp.kind === 'rigid') {
@@ -365,6 +388,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   return (
     <>
       <ChassisFrame spec={spec} anchors={NO_ANCHORS} />
+      <TrackDriveParts spec={spec} />
       <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
       <instancedMesh ref={bracketsRef} args={[assets.box, assets.bracketMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={wheelsRef} args={[assets.roadWheel, assets.wheelMat, wheels.length]} frustumCulled={false} />

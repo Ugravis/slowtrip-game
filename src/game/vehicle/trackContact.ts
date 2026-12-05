@@ -14,6 +14,8 @@ export interface TrackGripInput {
   belt: number
   /** Most force the motor puts through this patch, in N (its share of the track's relief and power cap). */
   cap: number
+  /** Engine force through this patch on top of the belt servo, in N (a mechanical drive's; 0 hydrostatic). */
+  push?: number
   /** Share of the vehicle mass carried by this patch: cancels sliding in one step. */
   massShare: number
   /** Grip along the belt (grousers in the ground) and across it (skidding), relative to the load. */
@@ -46,7 +48,7 @@ export const solveTrack = (i: TrackGripInput): TrackGripOutput => {
   const maxLong = i.load * i.friction * i.dt
   const maxLat = i.load * i.sideFriction * i.dt
   const capImpulse = Math.min(i.cap * i.dt, maxLong)
-  const want = -(i.vLong - i.belt + i.gLong * i.dt) * i.massShare
+  const want = -(i.vLong - i.belt + i.gLong * i.dt) * i.massShare + (i.push ?? 0) * i.dt
   const drive = clamp(want, -capImpulse, capImpulse)
   let long = drive
   // Slipping along: the grip, not the motor, bounded the push.

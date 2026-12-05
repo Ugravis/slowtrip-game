@@ -18,6 +18,8 @@ export interface BeltHit {
   point: Vec3
   /** The ground's normal when the slab rests on the ground under its center (flat); null on an obstacle. */
   normal: Vec3 | null
+  /** The ground's surface normal where the stretch met it (an obstacle's flank leans back against the belt). */
+  surface: Vec3
   /** The ground's body when it can move (a carrier's deck); null on the static world. */
   body: RigidBody | null
 }
@@ -94,6 +96,6 @@ export class BeltProbe {
         }
       }
     }
-    return { distance, point, normal, body: movingBody(hit.collider) }
+    return { distance, point, normal, surface: { ...hit.normal1 }, body: movingBody(hit.collider) }
   }
 }

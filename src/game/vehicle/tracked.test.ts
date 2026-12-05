@@ -17,7 +17,7 @@ beforeAll(async () => {
 const T = VEHICLES.carrier.tuning
 const SPEC = VEHICLES.carrier.spec
 if (SPEC.kind !== 'tracked') throw new Error('spec')
-const HYDRO = SPEC.hydrostatic
+const HYDRO = SPEC.transmission.kind === 'hydrostatic' ? SPEC.transmission : (null as never)
 const LOW: DriveInput['drivetrain'] = { ...DEFAULT_DRIVETRAIN, lowRange: true }
 /**
  * Ground tilted by `slope` (positive: rising ahead, toward -Z), 60 m across: Rapier's sweeps against
