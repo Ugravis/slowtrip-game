@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { BLUEPRINT_LAYERS, type BlueprintLayer } from '@/game/blueprint'
 import { dragOrbit, zoomOrbit } from '@/game/camera/garageCamera'
 import type { TrailerId } from '@/game/trailer'
@@ -14,7 +15,7 @@ import { BlueprintSlide, slideFrame, useDrawing } from './GarageBlueprint'
 
 /** Zoom per wheel pixel: exponential, the same feel at any distance. */
 const WHEEL_ZOOM = 0.0015
-/** Pixels a press may move and still be a click: below it, no stand-in cursor. */
+/** Pixels a press may move and still be a click: past it, a stand-in cursor even if the lock was refused. */
 const CLICK_SLOP = 4
 /** Horizontal swipe, in pixels, that turns a blueprint slide. */
 const SWIPE = 50
@@ -50,11 +51,19 @@ const ShowroomSlide = () => {
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse') {
       if (e.button !== 0) return
-      press.current = { x: e.clientX, y: e.clientY }
+      const at = { x: e.clientX, y: e.clientY }
+      press.current = at
       travel.current = 0
       // Captured too: if the browser refuses the lock, the drag still follows the mouse out of the frame.
       e.currentTarget.setPointerCapture(e.pointerId)
-      void Promise.resolve(e.currentTarget.requestPointerLock()).catch(() => {})
+      // As in the game: once held, the real cursor hides and the stand-in shows at once where it was.
+      void Promise.resolve(e.currentTarget.requestPointerLock()).then(
+        () => {
+          if (press.current === at) setHeld(at)
+          else if (document.pointerLockElement) document.exitPointerLock()
+        },
+        () => {},
+      )
       return
     }
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -115,7 +124,8 @@ const ShowroomSlide = () => {
     >
       <Showroom onReady={onReady} />
       {!ready && <span className="garage__spinner" role="status" aria-label={t('garage.loading')} />}
-      {held && <CursorArrow at={held} />}
+      {/* On the page's body: inside the sliding frame (a transform), a fixed position would be off. */}
+      {held && createPortal(<CursorArrow at={held} className="garage__cursor" />, document.body)}
     </div>
   )
 }

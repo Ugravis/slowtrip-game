@@ -693,3 +693,8 @@
 .garage__slide .bp-legend:not(.is-open) {
   width: auto;
 }
+
+/* The drag's stand-in cursor, over the garage window. */
+.drag-cursor.garage__cursor {
+  z-index: 5001;
+}

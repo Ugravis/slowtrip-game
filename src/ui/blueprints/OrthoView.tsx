@@ -5,8 +5,10 @@ import type { Vec3 } from '@/game/core/math'
 export type ViewId = 'side' | 'front' | 'top'
 export type GridMode = 'off' | 'm' | 'sub'
 
+type Axes = { u: ['x' | 'y' | 'z', 1 | -1]; v: ['x' | 'y' | 'z', 1 | -1]; depth: 'x' | 'y' | 'z' }
+
 /** Screen axes of each view, from ground space: u right, v down. Side: front to the left; top: right side up. */
-const AXES: Record<ViewId, { u: ['x' | 'y' | 'z', 1 | -1]; v: ['x' | 'y' | 'z', 1 | -1]; depth: 'x' | 'y' | 'z' }> = {
+const AXES: Record<ViewId, Axes> = {
   side: { u: ['z', 1], v: ['y', -1], depth: 'x' },
   front: { u: ['x', -1], v: ['y', -1], depth: 'z' },
   top: { u: ['z', 1], v: ['x', -1], depth: 'y' },
@@ -26,8 +28,20 @@ type Range = [number, number]
 
 const signed = (span: Range, sign: 1 | -1): Range => (sign > 0 ? span : [-span[1], -span[0]])
 
-const project = (view: ViewId, p: Vec3): [number, number] => {
-  const { u, v } = AXES[view]
+/**
+ * Axes of `view` with the front facing `facing`. Facing right: the side view shows the other side, the
+ * top view turns half a turn (still seen from above); the front view stays.
+ */
+const axesOf = (view: ViewId, facing: Facing): Axes => {
+  const a = AXES[view]
+  if (facing === 'left' || view === 'front') return a
+  return { ...a, u: [a.u[0], a.u[1] === 1 ? -1 : 1], v: view === 'top' ? [a.v[0], a.v[1] === 1 ? -1 : 1] : a.v }
+}
+
+export type Facing = 'left' | 'right'
+
+const project = (axes: Axes, p: Vec3): [number, number] => {
+  const { u, v } = axes
   return [p[u[0]] * u[1], p[v[0]] * v[1]]
 }
 
@@ -65,8 +79,8 @@ const springPath = (a: [number, number], b: [number, number], radius: number): s
   return `${d}L${b[0]} ${b[1]}`
 }
 
-const Part = ({ view, part }: { view: ViewId; part: BlueprintPart }) => {
-  const { u, v, depth } = AXES[view]
+const Part = ({ axes, part }: { axes: Axes; part: BlueprintPart }) => {
+  const { u, v, depth } = axes
   const rect = (): ReactNode => {
     const [u0, u1] = signed(partSpan(part, u[0]), u[1])
     const [v0, v1] = signed(partSpan(part, v[0]), v[1])
@@ -75,12 +89,12 @@ const Part = ({ view, part }: { view: ViewId; part: BlueprintPart }) => {
   switch (part.shape) {
     case 'box': {
       if (!part.tiltX) return rect()
-      const pts = hull(boxCorners(part.center, part.size, part.tiltX).map((c) => project(view, c)))
+      const pts = hull(boxCorners(part.center, part.size, part.tiltX).map((c) => project(axes, c)))
       return <polygon points={pts.map((q) => q.join(',')).join(' ')} />
     }
     case 'cylinder': {
       if (part.axis !== depth) return rect()
-      const [cx, cy] = project(view, part.center)
+      const [cx, cy] = project(axes, part.center)
       if (part.layer !== 'wheel') return <circle cx={cx} cy={cy} r={part.radius} />
       return (
         <g>
@@ -91,8 +105,8 @@ const Part = ({ view, part }: { view: ViewId; part: BlueprintPart }) => {
       )
     }
     case 'rod': {
-      const a = project(view, part.from)
-      const b = project(view, part.to)
+      const a = project(axes, part.from)
+      const b = project(axes, part.to)
       if (part.layer === 'suspension') {
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-3) return <circle cx={a[0]} cy={a[1]} r={part.radius} />
         return <path d={springPath(a, b, part.radius)} className="bp-spring" />
@@ -100,7 +114,7 @@ const Part = ({ view, part }: { view: ViewId; part: BlueprintPart }) => {
       return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeWidth={part.radius * 2} className="bp-rod" />
     }
     case 'point': {
-      const [x, y] = project(view, part.at)
+      const [x, y] = project(axes, part.at)
       // The center of mass: a yellow ball, as in the game.
       if (part.layer === 'centerOfMass') return <circle className="bp-dot" cx={x} cy={y} r={MARKER * 1.3} />
       return (
@@ -150,8 +164,8 @@ const Dim = ({ a, b, value, vertical }: { a: [number, number]; b: [number, numbe
 }
 
 /** The meters a view takes on screen: the drawing, its margins and its dimension lines. */
-export const viewBoxOf = (view: ViewId, blueprint: Blueprint): [Range, Range] => {
-  const { u, v } = AXES[view]
+export const viewBoxOf = (view: ViewId, blueprint: Blueprint, facing: Facing = 'left'): [Range, Range] => {
+  const { u, v } = axesOf(view, facing)
   const { min, max } = blueprint
   const us = signed([min[u[0]], max[u[0]]], u[1])
   const vs = signed([min[v[0]], max[v[0]]], v[1])
@@ -162,14 +176,13 @@ export const viewBoxOf = (view: ViewId, blueprint: Blueprint): [Range, Range] =>
   ]
 }
 
-/** `box` grown to `size` meters around its center (never shrunk). */
-const grow = (box: [Range, Range], size: { width: number; height: number }): [Range, Range] => {
-  const around = (r: Range, len: number): Range => {
+/** `box` grown to `size` meters (never shrunk), across centered on `midU` (the body), down on its own center. */
+const grow = (box: [Range, Range], size: { width: number; height: number }, midU: number): [Range, Range] => {
+  const around = (r: Range, len: number, mid: number): Range => {
     const half = Math.max(len, r[1] - r[0]) / 2
-    const mid = (r[0] + r[1]) / 2
     return [mid - half, mid + half]
   }
-  return [around(box[0], size.width), around(box[1], size.height)]
+  return [around(box[0], size.width, midU), around(box[1], size.height, (box[1][0] + box[1][1]) / 2)]
 }
 
 /**
@@ -184,6 +197,7 @@ export const OrthoView = memo(function OrthoView({
   grid,
   title,
   frame,
+  facing = 'left',
 }: {
   view: ViewId
   blueprint: Blueprint
@@ -194,13 +208,16 @@ export const OrthoView = memo(function OrthoView({
   title: string
   /** Meters to show around the drawing, centered on it: the grid fills them (a frame bigger than the view). */
   frame?: { width: number; height: number }
+  /** Where the front points, in the side and top views. */
+  facing?: Facing
 }) {
-  const { u, v } = AXES[view]
+  const axes = axesOf(view, facing)
+  const { u, v } = axes
   const { min, max } = blueprint
   const us = signed([min[u[0]], max[u[0]]], u[1])
   const vs = signed([min[v[0]], max[v[0]]], v[1])
-  const natural = viewBoxOf(view, blueprint)
-  const box = frame ? grow(natural, frame) : natural
+  const natural = viewBoxOf(view, blueprint, facing)
+  const box = frame ? grow(natural, frame, (us[0] + us[1]) / 2) : natural
   const width = box[0][1] - box[0][0]
   const height = box[1][1] - box[1][0]
   const byLayer = BLUEPRINT_LAYERS.map((layer) => ({ layer, parts: blueprint.parts.filter((p) => p.layer === layer) })).filter((l) => l.parts.length)
@@ -226,7 +243,7 @@ export const OrthoView = memo(function OrthoView({
         {byLayer.map(({ layer, parts }) => (
           <g key={layer} className={`bp-l bp-l-${layer}`}>
             {parts.map((p, i) => (
-              <Part key={i} view={view} part={p} />
+              <Part key={i} axes={axes} part={p} />
             ))}
           </g>
         ))}
@@ -234,7 +251,7 @@ export const OrthoView = memo(function OrthoView({
         {view === 'side' && <Dim a={[us[1] + 0.15, 0]} b={[us[1] + 0.15, vs[0]]} value={-vs[0]} vertical />}
         {view === 'front' && <Dim a={[us[0], below]} b={[us[1], below]} value={us[1] - us[0]} />}
         {view === 'top' && axleSpan[1] > axleSpan[0] && (
-          <Dim a={[axleSpan[0], vs[0] - DIM_ROOM * 0.6]} b={[axleSpan[1], vs[0] - DIM_ROOM * 0.6]} value={wheelBase} />
+          <Dim a={[signed(axleSpan, u[1])[0], vs[0] - DIM_ROOM * 0.6]} b={[signed(axleSpan, u[1])[1], vs[0] - DIM_ROOM * 0.6]} value={wheelBase} />
         )}
         <text className="bp-view-title" x={box[0][0] + 0.1} y={box[1][0] + 0.22}>
           {title}

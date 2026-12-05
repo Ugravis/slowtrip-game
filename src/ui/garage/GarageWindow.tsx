@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { sameFit, sameTrailerFit } from '@/game/garage'
-import { inputManager } from '@/game/input'
 import { translate, useLangStore, useT, vehicleName, type MessageKey } from '@/i18n'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, useFitStore } from '@/state/fitStore'
 import { closeGarage, focusGarage, resetGarage } from '@/state/garageActions'
@@ -37,9 +36,8 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
 
   const leave = (save: boolean) => {
     setConfirm(null)
+    // Back in the game with the mouse free (pointer mode): a click on the scene goes back to aiming.
     closeGarage(save)
-    // The click that closed it gives the mouse back to the scene (desktop).
-    if (!touch) inputManager.lockPointer?.()
   }
   const back = () => (dirty ? setConfirm('leave') : leave(false))
 

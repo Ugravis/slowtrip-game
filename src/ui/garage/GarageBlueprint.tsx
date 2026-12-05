@@ -51,20 +51,20 @@ export const slideFrame = (drawing: Drawing, size: { width: number; height: numb
     FILL *
     Math.min(
       ...VIEWS.map((view) => {
-        const [u, v] = viewBoxOf(view, drawing.blueprint)
+        const [u, v] = viewBoxOf(view, drawing.blueprint, 'right')
         return Math.min(w / (u[1] - u[0]), h / (v[1] - v[0]))
       }),
     )
   return { width: size.width / pxPerM, height: size.height / pxPerM }
 }
 
-/** One view of the blueprint at the body's slide scale, the grid every meter across the whole slide. */
+/** One view of the blueprint, front to the right as in the showroom, at the body's slide scale, the grid every meter across the whole slide. */
 export const BlueprintSlide = ({ view, drawing, frame }: { view: ViewId; drawing: Drawing; frame: { width: number; height: number } | undefined }) => {
   const t = useT()
   if (!frame) return <div className="garage__bp" />
   return (
     <div className="garage__bp">
-      <OrthoView view={view} blueprint={drawing.blueprint} wheelBase={drawing.wheelBase} axleSpan={drawing.axleSpan} grid="m" title={t(TITLES[view])} frame={frame} />
+      <OrthoView view={view} blueprint={drawing.blueprint} wheelBase={drawing.wheelBase} axleSpan={drawing.axleSpan} grid="m" title={t(TITLES[view])} frame={frame} facing="right" />
     </div>
   )
 }
