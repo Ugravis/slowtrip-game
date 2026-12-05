@@ -41,6 +41,8 @@ const WHEEL_RATE = 4
 const RPM_TAU = 0.25
 /** Governor droop: full load pulls the engine this share below its rated speed (`peakRpm`). */
 const DROOP = 0.08
+/** The pumps' power limiting follows the belts' ground speed over this time constant, in seconds. */
+const DISPLACEMENT_TAU = 0.3
 /** Power and limit diagnosis smoothing, in seconds. */
 const LOAD_TAU = 0.3
 /** Power-limited: the tracks push at their cap and the vehicle advances slower than this (m/s). */
@@ -125,6 +127,8 @@ export class HydrostaticDrive {
   /** Steering stick as the cab's wheel shows it, -1..1, ramped. */
   steer = 0
   private grip = 0
+  /** Ground speed per track, smoothed (see `DISPLACEMENT_TAU`), in m/s. */
+  private readonly actual: [number, number] = [0, 0]
   /** Push times ground speed per track, last step, in W (negative braking). */
   private readonly sidePowerUsed: [number, number] = [0, 0]
   private power = 0
@@ -168,7 +172,10 @@ export class HydrostaticDrive {
     for (let side = 0; side < 2; side++) {
       // Parked or stalled: the spring-applied brakes hold the belts as hard as the relief pressure would.
       const power = sidePower(this.spec.power, this.sidePowerUsed[1 - side]!)
-      this.cap[side] = this.braked ? trackForceCap(this.spec, this.lowRange, 0) : trackForceCap(this.spec, this.lowRange, this.belt[side]!, power)
+      // Power limiting: the pumps' displacement drops as the pressure rises, so the cap follows the
+      // belt's actual speed (a slow climb gets all the power as force), never below the command's own.
+      const speed = Math.min(Math.abs(this.belt[side]!), Math.abs(this.actual[side]!))
+      this.cap[side] = this.braked ? trackForceCap(this.spec, this.lowRange, 0) : trackForceCap(this.spec, this.lowRange, speed, power)
     }
     this.holding = this.braked || (Math.abs(this.belt[0]) < HOLD_COMMAND && Math.abs(this.belt[1]) < HOLD_COMMAND && Math.abs(this.stroke[0]) + Math.abs(this.stroke[1]) === 0)
     const stick = running && !this.braked ? Math.min(1, Math.max(Math.abs(input.throttle), Math.abs(input.steer))) : 0
@@ -187,6 +194,9 @@ export class HydrostaticDrive {
    * Diagnoses the engine load and what limits the drive.
    */
   report(pushed: readonly [number, number], ground: readonly [number, number], slipping: boolean, dt: number): void {
+    // The pumps' displacement control lags: smoothed, it does not chase every bump.
+    const follow = 1 - Math.exp(-dt / DISPLACEMENT_TAU)
+    for (let side = 0; side < 2; side++) this.actual[side]! += (ground[side]! - this.actual[side]!) * follow
     let power = 0
     let atCap = false
     for (let side = 0; side < 2; side++) {
@@ -206,6 +216,7 @@ export class HydrostaticDrive {
   reset(): void {
     this.belt[0] = this.belt[1] = 0
     this.mean = this.diff = this.steer = 0
+    this.actual[0] = this.actual[1] = 0
     this.sidePowerUsed[0] = this.sidePowerUsed[1] = 0
     this.load = 0
     this.grip = 0

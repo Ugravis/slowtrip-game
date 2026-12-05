@@ -78,6 +78,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     this.steering = new Steering(spec, this.wheels)
     // The belt slabs find what lies under or ahead of the tracks: no wheel-shaped overlap checks.
     this.guarded.fill(false)
+    this.bumpPushOut = 8
     this.lastAxle = spec.axles.length - 1
     const zs = spec.axles.map((a) => a.z)
     let gap = Infinity

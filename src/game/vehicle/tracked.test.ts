@@ -19,6 +19,18 @@ const SPEC = VEHICLES.carrier.spec
 if (SPEC.kind !== 'tracked') throw new Error('spec')
 const HYDRO = SPEC.hydrostatic
 const LOW: DriveInput['drivetrain'] = { ...DEFAULT_DRIVETRAIN, lowRange: true }
+/**
+ * Ground tilted by `slope` (positive: rising ahead, toward -Z), 60 m across: Rapier's sweeps against
+ * the bench's 400 m floor tilted are centimeters off, which the belt slabs read as bumps.
+ */
+const slopeWorld = (slope: number): RAPIER.World => {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = DT
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setRotation({ x: Math.sin(slope / 2), y: 0, z: 0, w: Math.cos(slope / 2) }))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(30, 0.5, 30).setTranslation(0, -0.5, 0).setCollisionGroups(STATIC_COLLIDER_GROUPS), ground)
+  return world
+}
+
 const drive = (throttle: number, steer = 0, low = false): DriveInput => ({ throttle, steer, handbrake: false, drivetrain: low ? LOW : DEFAULT_DRIVETRAIN })
 
 describe('mixTracks', () => {
@@ -144,7 +156,7 @@ describe('TrackedVehicle', () => {
   })
 
   it('works the engine as hard as the tracks load it', () => {
-    const world = createFlatWorld(0.3)
+    const world = slopeWorld(0.3)
     const sim = createTracked(world, 2)
     run(world, sim, T, 1)
     // High range up 17°: the climb takes about all of the power.
@@ -165,7 +177,7 @@ describe('TrackedVehicle', () => {
   })
 
   it('holds still on a 25° slope with the stick released', () => {
-    const world = createFlatWorld(0.44)
+    const world = slopeWorld(0.44)
     const sim = createTracked(world, 2)
     run(world, sim, T, 4)
     const z0 = sim.chassis.translation().z
@@ -173,9 +185,24 @@ describe('TrackedVehicle', () => {
     expect(Math.abs(sim.chassis.translation().z - z0)).toBeLessThan(0.02)
   })
 
+  it('climbs a 25° slope at a steady, power-limited pace', () => {
+    const world = slopeWorld(0.44)
+    const sim = createTracked(world, 2)
+    run(world, sim, T, 2)
+    let peak = 0
+    run(world, sim, T, 3, drive(1), () => {
+      peak = Math.max(peak, sim.forwardSpeed())
+    })
+    const v = sim.forwardSpeed()
+    // All of the power on the climb: m g (sin + rolling) v ≈ P.
+    expect(v).toBeGreaterThan(1.8)
+    expect(peak - v).toBeLessThan(0.2)
+    expect(sim.drivetrain.load).toBeGreaterThan(0.9)
+  })
+
   it('climbs a 25° slope in low range', () => {
     // A positive tilt raises the ground ahead (-Z).
-    const world = createFlatWorld(0.44)
+    const world = slopeWorld(0.44)
     const sim = createTracked(world, 2)
     run(world, sim, T, 2)
     const y0 = sim.chassis.translation().y
@@ -200,5 +227,21 @@ describe('TrackedVehicle', () => {
     run(world, sim, T, 12, drive(-1, 0, true))
     expect(sim.chassis.translation().z).toBeGreaterThan(-1)
     expect(sim.knockSpeed).toBeLessThan(1)
+  })
+
+  it('lifts the hull rather than letting a log sink into a bottomed road wheel', () => {
+    const world = logWorld(-6, 0.25)
+    const sim = createTracked(world)
+    run(world, sim, T, 1)
+    let deepest = 0
+    const spec = SPEC
+    run(world, sim, T, 10, drive(1, 0, true), () => {
+      for (let i = 0; i < sim.wheels.length; i++) {
+        // Belt underside under each hub against the log's top, wherever the hub is over the log.
+        const hub = sim.hubPosition(i, { x: 0, y: 0, z: 0 })
+        if (Math.abs(hub.z + 6) < 0.05) deepest = Math.max(deepest, 0.5 - (hub.y - spec.wheelRadius))
+      }
+    })
+    expect(deepest).toBeLessThan(0.05)
   })
 })

@@ -1370,7 +1370,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       compression: 2.2,
       relaxation: 2.8,
       restLength: 0.3,
-      maxTravel: 0.12,
+      maxTravel: 0.16,
       // Torsion bars per road wheel: nothing ties the sides.
       antiRoll: 0,
       rollCenter: 0.3,

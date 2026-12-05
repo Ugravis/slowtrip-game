@@ -17,18 +17,21 @@ import {
 } from 'three'
 import { beltLoop, beltPointCount, buildWheelSpecs, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { paintEngine } from './Driveline'
-import { ghost, metal } from './materials'
+import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
-import { createLinkGeometry } from './vehicleGeometry'
+import { createLinkGeometry, createSpringGeometry } from './vehicleGeometry'
 
 /** Belt thickness and grouser pitch, in meters. */
 const BELT_THICKNESS = 0.06
 const PITCH = 0.18
 /** Road wheels cover this share of the belt's width (a pair of tires each side of the guide horns). */
 const ROAD_WHEEL_WIDTH = 0.7
-/** Trailing arms: pivot this far ahead of the hub, on the spring mount's height. */
+/** Trailing arms, inboard of the road wheels: pivot on the hull this far ahead of the hub, above it. */
 const ARM_LEAD = 0.4
 const ARM_RADIUS = 0.04
+/** Springs and arms stand this far inboard of the road wheels' inner face, in meters. */
+const INBOARD = 0.12
+const SPINDLE_RADIUS = 0.035
 /** Tread texture: one grouser per `PITCH`, drawn on a few pixels. */
 const TREAD_PIXELS = 32
 
@@ -93,7 +96,11 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     const tread = createTread()
     const treads = [tread, tread.clone()]
     return {
-      roadWheel: new CylinderGeometry(spec.wheelRadius, spec.wheelRadius, spec.wheelWidth * ROAD_WHEEL_WIDTH, 10).rotateZ(Math.PI / 2),
+      // The road wheels ride on the belt: their tread is the belt's thickness above the ground contact.
+      roadWheel: new CylinderGeometry(spec.wheelRadius - BELT_THICKNESS, spec.wheelRadius - BELT_THICKNESS, spec.wheelWidth * ROAD_WHEEL_WIDTH, 10).rotateZ(Math.PI / 2),
+      spring: createSpringGeometry(5, 0.07, 0.014),
+      springMat: metal(SPRING_COLOR, 0.4),
+      spindleMat: metal('#55606c'),
       // Unit-radius drums, scaled per instance: sprockets and idlers.
       drum: new CylinderGeometry(1, 1, spec.wheelWidth * 0.5, 12).rotateZ(Math.PI / 2),
       link: createLinkGeometry(),
@@ -119,6 +126,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   const wheelsRef = useRef<InstancedMesh>(null)
   const drumsRef = useRef<InstancedMesh>(null)
   const armsRef = useRef<InstancedMesh>(null)
+  const springsRef = useRef<InstancedMesh>(null)
+  const spindlesRef = useRef<InstancedMesh>(null)
   const beltRefs = [useRef<Mesh>(null), useRef<Mesh>(null)]
   const tmp = useMemo(
     () => ({
@@ -142,12 +151,21 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     const roads = wheelsRef.current
     const drums = drumsRef.current
     const arms = armsRef.current
-    if (!s || !roads || !drums || !arms) return
+    const springs = springsRef.current
+    const spindles = spindlesRef.current
+    if (!s || !roads || !drums || !arms || !springs || !spindles) return
     // Parked and asleep: nothing moved since the last frame (drawn once first).
     if (s.chassis.isSleeping() && !tmp.first) return
     tmp.first = false
     const { dummy, a, b, loop, along, hubs } = tmp
     const half = spec.track / 2
+    // Spring and arm plane, inboard of the road wheels.
+    const inner = half - (spec.wheelWidth * ROAD_WHEEL_WIDTH) / 2 - INBOARD
+    const place = (mesh: InstancedMesh, i: number, radius: number): void => {
+      placeBetween(a, b, radius, dummy)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    }
     wheels.forEach((w, i) => {
       const state = s.wheelStates[i]!
       const hubY = w.mount.y - state.suspensionLength
@@ -156,12 +174,22 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       dummy.scale.set(1, 1, 1)
       dummy.updateMatrix()
       roads.setMatrixAt(i, dummy.matrix)
-      placeBetween(a.set(w.mount.x, w.mount.y, w.mount.z - ARM_LEAD), b.set(w.mount.x, hubY, w.mount.z), ARM_RADIUS, dummy)
-      dummy.updateMatrix()
-      arms.setMatrixAt(i, dummy.matrix)
+      const x = w.side * inner
+      // The simulated spring: from its mount on the hull straight down to the arm at hub height.
+      a.set(x, w.mount.y, w.mount.z)
+      b.set(x, hubY, w.mount.z)
+      place(springs, i, 1)
+      // Stub axle from the arm out to the road wheel's hub.
+      a.set(w.mount.x, hubY, w.mount.z)
+      place(spindles, i, SPINDLE_RADIUS)
+      // Trailing arm (reading aid): from its pivot on the hull, ahead, back to the hub.
+      a.set(x, w.mount.y, w.mount.z - ARM_LEAD)
+      place(arms, i, ARM_RADIUS)
     })
     roads.instanceMatrix.needsUpdate = true
     arms.instanceMatrix.needsUpdate = true
+    springs.instanceMatrix.needsUpdate = true
+    spindles.instanceMatrix.needsUpdate = true
 
     for (let side = 0; side < 2; side++) {
       const x = (side === 0 ? -1 : 1) * half
@@ -179,7 +207,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         drums.setMatrixAt(side * 2 + k, dummy.matrix)
       }
       for (let r = 0; r < roadZ.length; r++) hubs[r] = wheels[r * 2 + side]!.mount.y - s.wheelStates[r * 2 + side]!.suspensionLength
-      beltLoop(spec.idler, spec.sprocket, roadZ, hubs, spec.wheelRadius, BELT_THICKNESS / 2, loop, along)
+      // The belt's underside on the ground contact, under the road wheels resting on its inside.
+      beltLoop(spec.idler, spec.sprocket, roadZ, hubs, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along)
       const geometry = assets.belts[side]!
       const pos = geometry.getAttribute('position') as BufferAttribute
       const uv = geometry.getAttribute('uv') as BufferAttribute
@@ -223,6 +252,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       <instancedMesh ref={wheelsRef} args={[assets.roadWheel, assets.wheelMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={drumsRef} args={[assets.drum, assets.drumMat, 4]} frustumCulled={false} />
       <instancedMesh ref={armsRef} args={[assets.link, assets.armMat, wheels.length]} frustumCulled={false} renderOrder={1} />
+      <instancedMesh ref={springsRef} args={[assets.spring, assets.springMat, wheels.length]} frustumCulled={false} />
+      <instancedMesh ref={spindlesRef} args={[assets.link, assets.spindleMat, wheels.length]} frustumCulled={false} />
       {assets.belts.map((g, side) => (
         <mesh key={side} ref={beltRefs[side]} geometry={g} material={assets.beltMats[side]} frustumCulled={false} />
       ))}

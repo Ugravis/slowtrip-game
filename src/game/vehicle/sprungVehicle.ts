@@ -32,6 +32,8 @@ const MAX_HUB_SPEED = 2.5
  * progressively over it, without any spring back.
  */
 const BUMP_STOP_STROKE = 0.06
+/** Fastest ground left past full bump is pushed back out (see `bumpPushOut`), in m/s. */
+const MAX_BUMP_PUSH_OUT = 0.5
 
 /** Tire overlap with an obstacle the guard tolerates (m): the tread sits on edges, never in them. */
 const GUARD_SLACK = 0.03
@@ -88,6 +90,11 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
    * a subclass may spare wheels whose neighbors cover them.
    */
   protected readonly guarded: boolean[]
+  /**
+   * Rate (1/s) at which ground left past full bump is pushed back out of the wheel: 0 by default (a tire
+   * squashes over a rock). Belts cannot: a log under a bottomed road wheel lifts the hull.
+   */
+  protected bumpPushOut = 0
   bumpSpeed = 0
   /** A wheel stood on something that moves (a carrier's deck) in the last step: the vehicle must not sleep. */
   onMovingGround = false
@@ -270,7 +277,9 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
         // there launches the vehicle off every tall edge). Progressively over the bump stop's stroke:
         // stopped dead in one step, a hub landing at full bump jolts the body at 10 g.
         this.bumpSpeed = Math.max(this.bumpSpeed, -vn)
-        impulse += Math.max(0, -vn) * massShare * Math.min(1, (shortest - length) / BUMP_STOP_STROKE)
+        // Where the ground stays past the stop (a belt bottomed on a log), it is eased back out.
+        const out = Math.min(this.bumpPushOut * (shortest - length), MAX_BUMP_PUSH_OUT)
+        impulse += Math.max(0, out - vn) * massShare * Math.min(1, (shortest - length) / BUMP_STOP_STROKE)
       }
       let push = scale(normal, impulse)
       if (!hit.normal) {
