@@ -1,7 +1,8 @@
 import type { RigidBody } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import type { DriveInput } from './driveLogic'
-import type { Drivetrain } from './drivetrain'
+import type { DriveLimit, DrivetrainState } from './drivetrain'
+import type { GearboxSpec } from './gearbox'
 import type { HitchLoad } from './payload'
 import type { Steering } from './steering'
 import type { VehicleSpec, VehicleTuning, WheelSpec } from './vehicleConfig'
@@ -22,6 +23,26 @@ export interface WheelState {
   deflection: number
 }
 
+/**
+ * What the HUD, fuel, sound and driveline views read of a vehicle's drive, stepped gearbox
+ * (`Drivetrain`) or hydrostatic (`HydrostaticDrive`) alike.
+ */
+export interface PowertrainView {
+  readonly lowRange: boolean
+  /** Low range reduction in use (1 in high range). */
+  readonly rangeRatio: number
+  readonly diffLock: boolean
+  /** Per wheel: receives drive. */
+  readonly driven: readonly boolean[]
+  /** Per wheel drive force as of the last step, in newtons. */
+  readonly force: readonly number[]
+  /** Engine load, 0..1, smoothed. */
+  readonly load: number
+  readonly limit: DriveLimit
+  readonly effectiveState: Readonly<DrivetrainState>
+  readonly gearbox: { readonly spec: GearboxSpec; readonly rpm: number; readonly throttle: number; readonly gear: number }
+}
+
 /** Common surface of every vehicle simulation, whatever its suspension. */
 export interface VehicleSim {
   readonly spec: VehicleSpec
@@ -33,7 +54,7 @@ export interface VehicleSim {
   /** Left-minus-right wheel height angle per axle (front to back), in radians: positive left side up. */
   readonly articulation: number[]
   /** Driven wheels, gearbox range and diff lock as of the last step. */
-  readonly drivetrain: Drivetrain
+  readonly drivetrain: PowertrainView
   /** Per-wheel Ackermann angles and rear steering engagement as of the last step. */
   readonly steering: Steering
   /** Actual tire pressure, in bar: follows the driver's target at the inflation rate. */
