@@ -1,4 +1,5 @@
 /* Blueprint page: technical drawing sheets, dark navy or light paper (`data-theme`). Layer colors come from `layerCss`. */
+@import './drawing.css';
 :root {
   color-scheme: dark;
   --bp-bg: #0c1622;
@@ -145,22 +146,6 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.bp-pill {
-  border: 1px solid var(--bp-line);
-  border-radius: 999px;
-  background: transparent;
-  padding: 3px 10px;
-  min-height: 28px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.bp-pill:hover {
-  border-color: var(--bp-muted);
-}
-.bp-pill.is-on {
-  background: var(--bp-pill-on);
-  border-color: var(--bp-accent);
-}
 .bp-clear {
   border: none;
   background: transparent;
@@ -281,100 +266,6 @@ button {
   max-width: 100%;
 }
 
-.bp-view {
-  margin: 0;
-  max-width: 100%;
-}
-.bp-view svg {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border: 1px solid var(--bp-line);
-  border-radius: 3px;
-  overflow: visible;
-}
-.bp-grid path {
-  stroke: var(--bp-grid);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  fill: none;
-}
-.bp-grid .bp-grid-minor {
-  stroke: var(--bp-grid-minor);
-}
-.bp-ground {
-  stroke: var(--bp-ground);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.bp-axis {
-  stroke: var(--bp-ground);
-  stroke-width: 1;
-  stroke-dasharray: 8 3 2 3;
-  vector-effect: non-scaling-stroke;
-}
-.bp-view-title {
-  fill: var(--bp-muted);
-  font: 0.16px var(--bp-font);
-  letter-spacing: 0.02px;
-  text-transform: uppercase;
-}
-
-/* Parts: each layer sets --c (color) and --fo (fill strength); dashed layers get their dashes from `layerCss`. */
-.bp-l {
-  transition: opacity 0.15s;
-}
-.bp-l rect,
-.bp-l circle,
-.bp-l path,
-.bp-l polygon {
-  stroke: var(--c);
-  fill: var(--c);
-  fill-opacity: var(--fo);
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-}
-.bp-l .bp-rim {
-  fill: none;
-  stroke-opacity: 0.6;
-}
-.bp-l .bp-solid {
-  fill-opacity: 1;
-}
-.bp-l .bp-rod {
-  stroke: var(--c);
-  stroke-linecap: round;
-}
-.bp-l .bp-spring {
-  fill: none;
-  stroke-width: 1.4;
-}
-.bp-l .bp-point circle {
-  fill: var(--bp-sheet);
-  fill-opacity: 1;
-  stroke-width: 1.6;
-}
-.bp-l .bp-point path {
-  fill: none;
-}
-.bp-l circle.bp-dot {
-  fill: var(--c);
-  fill-opacity: 1;
-  stroke: var(--bp-dot-edge);
-  stroke-width: 1;
-}
-
-.bp-dim path {
-  stroke: var(--bp-muted);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  fill: none;
-}
-.bp-dim text {
-  fill: var(--bp-text);
-  font: 0.15px var(--bp-font);
-}
-
 .bp-specs {
   border-collapse: collapse;
   font-size: 12px;
@@ -390,94 +281,6 @@ button {
 .bp-specs th {
   color: var(--bp-muted);
   font-weight: normal;
-}
-
-/* Legend: fixed bottom-right, folds to its title bar. */
-.bp-legend {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  z-index: 3;
-  width: 270px;
-  max-height: calc(100vh - 90px);
-  display: flex;
-  flex-direction: column;
-  background: var(--bp-sheet);
-  border: 1px solid var(--bp-line);
-  border-radius: 6px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
-}
-.bp-legend__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border: none;
-  background: transparent;
-  padding: 8px 10px;
-  min-height: 36px;
-  cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.bp-legend__body {
-  /* A flex child shrinks below its content only with this: the body scrolls inside the capped legend. */
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--bp-line);
-  padding: 8px 10px;
-}
-.bp-legend__presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 6px;
-}
-.bp-legend__presets .bp-pill {
-  min-height: 24px;
-  padding: 1px 8px;
-  font-size: 12px;
-}
-.bp-legend__group {
-  border: none;
-  border-top: 1px dashed var(--bp-line);
-  margin: 4px 0 0;
-  padding: 4px 0 0;
-}
-.bp-legend__group legend {
-  padding: 0;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.bp-legend ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 14px;
-}
-.bp-legend label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  min-height: 24px;
-  cursor: pointer;
-}
-.bp-legend label.is-dim {
-  color: var(--bp-muted);
-}
-.bp-swatch {
-  flex: none;
-  width: 22px;
-  height: 12px;
-  overflow: visible;
-}
-/* Swatches stay readable when their layer is dimmed in the drawings. */
-.bp-legend .bp-swatch {
-  opacity: 1;
-}
-.bp-legend label.is-dim .bp-swatch {
-  opacity: 0.4;
 }
 
 @media (max-width: 640px) {

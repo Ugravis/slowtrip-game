@@ -149,6 +149,29 @@ const Dim = ({ a, b, value, vertical }: { a: [number, number]; b: [number, numbe
   )
 }
 
+/** The meters a view takes on screen: the drawing, its margins and its dimension lines. */
+export const viewBoxOf = (view: ViewId, blueprint: Blueprint): [Range, Range] => {
+  const { u, v } = AXES[view]
+  const { min, max } = blueprint
+  const us = signed([min[u[0]], max[u[0]]], u[1])
+  const vs = signed([min[v[0]], max[v[0]]], v[1])
+  return [
+    // Side and top share their horizontal range (stacked, aligned): both leave room for the height.
+    [us[0] - MARGIN, us[1] + MARGIN + (view === 'front' ? 0 : HEIGHT_ROOM)],
+    [vs[0] - MARGIN - (view === 'top' ? DIM_ROOM : 0), vs[1] + MARGIN + (view === 'top' ? 0 : DIM_ROOM)],
+  ]
+}
+
+/** `box` grown to `size` meters around its center (never shrunk). */
+const grow = (box: [Range, Range], size: { width: number; height: number }): [Range, Range] => {
+  const around = (r: Range, len: number): Range => {
+    const half = Math.max(len, r[1] - r[0]) / 2
+    const mid = (r[0] + r[1]) / 2
+    return [mid - half, mid + half]
+  }
+  return [around(box[0], size.width), around(box[1], size.height)]
+}
+
 /**
  * One orthographic view of a blueprint, in meters (viewBox), drawn at `PX_PER_M`. Each layer is a group
  * classed `bp-l-<layer>`: the page's stylesheet colors and dims them.
@@ -160,6 +183,7 @@ export const OrthoView = memo(function OrthoView({
   axleSpan,
   grid,
   title,
+  frame,
 }: {
   view: ViewId
   blueprint: Blueprint
@@ -168,16 +192,15 @@ export const OrthoView = memo(function OrthoView({
   axleSpan: Range
   grid: GridMode
   title: string
+  /** Meters to show around the drawing, centered on it: the grid fills them (a frame bigger than the view). */
+  frame?: { width: number; height: number }
 }) {
   const { u, v } = AXES[view]
   const { min, max } = blueprint
   const us = signed([min[u[0]], max[u[0]]], u[1])
   const vs = signed([min[v[0]], max[v[0]]], v[1])
-  const box: [Range, Range] = [
-    // Side and top share their horizontal range (stacked, aligned): both leave room for the height.
-    [us[0] - MARGIN, us[1] + MARGIN + (view === 'front' ? 0 : HEIGHT_ROOM)],
-    [vs[0] - MARGIN - (view === 'top' ? DIM_ROOM : 0), vs[1] + MARGIN + (view === 'top' ? 0 : DIM_ROOM)],
-  ]
+  const natural = viewBoxOf(view, blueprint)
+  const box = frame ? grow(natural, frame) : natural
   const width = box[0][1] - box[0][0]
   const height = box[1][1] - box[1][0]
   const byLayer = BLUEPRINT_LAYERS.map((layer) => ({ layer, parts: blueprint.parts.filter((p) => p.layer === layer) })).filter((l) => l.parts.length)
