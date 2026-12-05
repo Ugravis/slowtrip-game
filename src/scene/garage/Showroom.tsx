@@ -7,6 +7,7 @@ import { GRID_TILE, createGridTexture } from '@/scene/world/testLab/labTextures'
 import { useFitStore } from '@/state/fitStore'
 import { useGarageStore } from '@/state/garageStore'
 import { useVehicleStore } from '@/state/vehicleStore'
+import { HotspotProjector } from './HotspotProjector'
 import { ShowroomCamera } from './ShowroomCamera'
 import { ShowroomTrailer, ShowroomVehicle } from './ShowroomBody'
 
@@ -70,7 +71,7 @@ const RedrawOnChange = () => {
     const offs = [
       useFitStore.subscribe(() => invalidate()),
       useVehicleStore.subscribe(() => invalidate()),
-      useGarageStore.subscribe((s, prev) => s.lit !== prev.lit && invalidate()),
+      useGarageStore.subscribe((s, prev) => (s.lit !== prev.lit || s.lights !== prev.lights || s.focus !== prev.focus) && invalidate()),
     ]
     return () => offs.forEach((off) => off())
   }, [invalidate])
@@ -99,6 +100,7 @@ export const Showroom = ({ onReady }: { onReady: () => void }) => {
       <ContactShadows position={[0, 0.01, 0]} scale={16} opacity={0.45} blur={2.2} far={3} resolution={512} />
       {tab === 'trailer' && trailer ? <ShowroomTrailer id={trailer} vehicle={vehicle} /> : <ShowroomVehicle id={vehicle} />}
       <ShowroomCamera />
+      <HotspotProjector />
       <RedrawOnChange />
       <Ready onReady={onReady} />
     </Canvas>

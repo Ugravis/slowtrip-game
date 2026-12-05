@@ -1,12 +1,12 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, type RefObject } from 'react'
 import { BufferAttribute, BufferGeometry, PointsMaterial, Vector3, type Group } from 'three'
-import { wallPoint } from '@/game/interior'
+import { wallPoint, type InteriorSpec } from '@/game/interior'
 import { driverEye } from '@/game/player'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, type VehicleId } from '@/game/vehicle'
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { interactionSystem } from '@/state/interactStore'
-import { INTERIOR_HOSTS, interiorOf, type InteriorHost } from '@/state/interiorStore'
+import { INTERIOR_HOSTS, interiorOf } from '@/state/interiorStore'
 
 /** More than any map holds: zones, two doors a vehicle, the rooms' doorways, switches and helms. */
 const CAPACITY = 512
@@ -23,19 +23,24 @@ const VEHICLE_DOORS = Object.fromEntries(
 ) as Record<VehicleId, Vector3[]>
 
 /** Each room's interactions, chassis space: doorways (their middle, on the outer face), switches, helm. */
-const ROOM_POINTS = Object.fromEntries(
-  INTERIOR_HOSTS.map((id) => {
-    const spec = interiorOf(id)!
-    const out = { x: 0, z: 0 }
-    const points = spec.openings.map((o) => {
-      wallPoint(spec, o.wall, (o.from + o.to) / 2, 0, out)
-      return new Vector3(out.x, (o.bottom + o.top) / 2, out.z)
-    })
-    for (const s of spec.switches ?? []) points.push(new Vector3(s.at.x, spec.floor + HAND_HEIGHT, s.at.z))
-    if (spec.helm) points.push(new Vector3(spec.helm.x, spec.floor + HAND_HEIGHT, spec.helm.z))
-    return [id, points]
-  }),
-) as Record<InteriorHost, Vector3[]>
+const roomPoints = (spec: InteriorSpec): Vector3[] => {
+  const out = { x: 0, z: 0 }
+  const points = spec.openings.map((o) => {
+    wallPoint(spec, o.wall, (o.from + o.to) / 2, 0, out)
+    return new Vector3(out.x, (o.bottom + o.top) / 2, out.z)
+  })
+  for (const s of spec.switches ?? []) points.push(new Vector3(s.at.x, spec.floor + HAND_HEIGHT, s.at.z))
+  if (spec.helm) points.push(new Vector3(spec.helm.x, spec.floor + HAND_HEIGHT, spec.helm.z))
+  return points
+}
+
+/** Per room spec: a garage layout swaps the spec, its points follow. */
+const ROOM_POINTS = new WeakMap<InteriorSpec, Vector3[]>()
+const pointsOf = (spec: InteriorSpec): Vector3[] => {
+  let points = ROOM_POINTS.get(spec)
+  if (!points) ROOM_POINTS.set(spec, (points = roomPoints(spec)))
+  return points
+}
 
 /**
  * Dev view: a white dot, same size at any distance and seen through walls, on every interaction. One
@@ -77,7 +82,7 @@ export const InteractionMarkers = ({ chassisRefs }: { chassisRefs: Record<Vehicl
       const chassis = id in chassisRefs ? chassisRefs[id as VehicleId].current : trailerViews[id as keyof typeof trailerViews]
       if (!chassis) continue
       chassis.updateWorldMatrix(true, false)
-      for (const local of ROOM_POINTS[id]) push(p.copy(local).applyMatrix4(chassis.matrixWorld))
+      for (const local of pointsOf(interiorOf(id)!)) push(p.copy(local).applyMatrix4(chassis.matrixWorld))
     }
     geometry.setDrawRange(0, n)
     geometry.attributes.position!.needsUpdate = true

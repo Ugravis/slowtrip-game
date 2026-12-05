@@ -36,6 +36,9 @@ export interface OpeningSpec {
 
 export type FurnitureKind = 'wood' | 'fabric' | 'steel' | 'hob'
 
+/** A piece of fit-out: what it is drawn in, and `part`, the item of the layout it belongs to (a bed, the kitchen...). */
+export type FurnitureBox = InteriorBox & { kind: FurnitureKind; part?: string }
+
 /**
  * Something the action key turns on and off inside (a hob, a lamp): within `reach` of floor point `at`
  * (chassis XZ); `glow` lights up in `color` while on. `id` names it (`fixture.<id>`).
@@ -63,7 +66,7 @@ export interface InteriorSpec {
   outer: { left: number; right: number; rear: number }
   openings: OpeningSpec[]
   /** What is drawn, by material. */
-  furniture: (InteriorBox & { kind: FurnitureKind })[]
+  furniture: FurnitureBox[]
   /** What the walker cannot walk through: furniture standing on the floor. */
   obstacles: InteriorBox[]
   switches?: SwitchSpec[]

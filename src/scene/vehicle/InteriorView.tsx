@@ -1,10 +1,11 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { BoxGeometry, DoubleSide, EdgesGeometry, LineBasicMaterial, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type Group, type Mesh } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DOOR_COLLIDER_GROUPS, DOOR_SOLVER_GROUPS } from '@/game/physics/groups'
 import { LEAF_THICKNESS, floorPlates, leafBox, leafPose, type FurnitureKind, type InteriorBox, type InteriorSpec, type LeafPose } from '@/game/interior'
+import type { Doors } from '@/game/interior'
 import { interiorDoors, type InteriorHost } from '@/state/interiorStore'
 import { metal } from './materials'
 
@@ -29,29 +30,8 @@ export interface LeafLook {
 /** The see-through body shell's look (see `ShellBoxes`). */
 export const SHELL_LEAF: LeafLook = { color: '#9fc4dc', opacity: 0.1 }
 
-/**
- * A room in a vehicle or a trailer: its floor, its furniture (one merged mesh per material), and the
- * door leaves moved by their `Doors`, transforms set in place (no re-render). Each leaf is a collider
- * on `body` only the walker bumps into: it solves no contact (see `DOOR_COLLIDER_GROUPS`).
- */
-export const InteriorView = ({
-  id,
-  spec,
-  body,
-  leafLook = SHELL_LEAF,
-}: {
-  id: InteriorHost
-  spec: InteriorSpec
-  body: RefObject<RapierRigidBody | null>
-  leafLook?: LeafLook
-}) => {
-  const doors = interiorDoors[id]!
-  const { world, rapier } = useRapier()
-  const leafRefs = useRef<(Group | null)[]>([])
-  const colliders = useRef<ReturnType<typeof world.createCollider>[] | null>(null)
-  const shown = useRef<number[]>([])
-  const glowRefs = useRef<(Mesh | null)[]>([])
-
+/** The room's geometries and materials, built once per spec and leaf look, disposed with them. */
+const useInteriorResources = (spec: InteriorSpec, leafLook: LeafLook) => {
   const res = useMemo(() => {
     const materials: Record<FurnitureKind, MeshStandardMaterial> = {
       // Birch plywood.
@@ -110,6 +90,54 @@ export const InteriorView = ({
     },
     [res],
   )
+  return res
+}
+
+type Resources = ReturnType<typeof useInteriorResources>
+
+/** The room's meshes: floor, furniture, glows, door leaves. Their owner moves leaves and glows in place. */
+const InteriorMeshes = ({ res, leafRefs, glowRefs }: { res: Resources; leafRefs: RefObject<(Group | null)[]>; glowRefs: RefObject<(Mesh | null)[]> }) => (
+    <group>
+      <mesh geometry={res.floor} material={res.floorMat} />
+      {res.furniture.map((f, i) => (
+        <mesh key={i} geometry={f.geometry} material={f.material} />
+      ))}
+      {res.glows.map((g, i) => (
+        <mesh key={i} ref={(m) => void (glowRefs.current[i] = m)} geometry={g.geometry} material={g.material} visible={false} />
+      ))}
+      {res.leaves.map((l, i) => (
+        <group key={i} ref={(g) => void (leafRefs.current[i] = g)}>
+          {l.glass && <mesh geometry={l.glass} material={res.leafMats.glass} />}
+          <mesh geometry={l.panel} material={res.leafMats.fill} renderOrder={2} />
+          <lineSegments geometry={l.edges} material={res.leafMats.edge} renderOrder={3} />
+        </group>
+      ))}
+    </group>
+)
+
+/**
+ * A room in a vehicle or a trailer: its floor, its furniture (one merged mesh per material), and the
+ * door leaves moved by their `Doors`, transforms set in place (no re-render). Each leaf is a collider
+ * on `body` only the walker bumps into: it solves no contact (see `DOOR_COLLIDER_GROUPS`).
+ */
+export const InteriorView = ({
+  id,
+  spec,
+  body,
+  leafLook = SHELL_LEAF,
+}: {
+  id: InteriorHost
+  spec: InteriorSpec
+  body: RefObject<RapierRigidBody | null>
+  leafLook?: LeafLook
+}) => {
+  const doors = interiorDoors[id]!
+  const { world, rapier } = useRapier()
+  const leafRefs = useRef<(Group | null)[]>([])
+  const colliders = useRef<ReturnType<typeof world.createCollider>[] | null>(null)
+  const shown = useRef<number[]>([])
+  const glowRefs = useRef<(Mesh | null)[]>([])
+  const res = useInteriorResources(spec, leafLook)
   useEffect(
     () => () => {
       // Gone already when the body went first (its colliders with it).
@@ -158,22 +186,51 @@ export const InteriorView = ({
     })
   })
 
-  return (
-    <group>
-      <mesh geometry={res.floor} material={res.floorMat} />
-      {res.furniture.map((f, i) => (
-        <mesh key={i} geometry={f.geometry} material={f.material} />
-      ))}
-      {res.glows.map((g, i) => (
-        <mesh key={i} ref={(m) => void (glowRefs.current[i] = m)} geometry={g.geometry} material={g.material} visible={false} />
-      ))}
-      {res.leaves.map((l, i) => (
-        <group key={i} ref={(g) => void (leafRefs.current[i] = g)}>
-          {l.glass && <mesh geometry={l.glass} material={res.leafMats.glass} />}
-          <mesh geometry={l.panel} material={res.leafMats.fill} renderOrder={2} />
-          <lineSegments geometry={l.edges} material={res.leafMats.edge} renderOrder={3} />
-        </group>
-      ))}
-    </group>
+  return <InteriorMeshes res={res} leafRefs={leafRefs} glowRefs={glowRefs} />
+}
+
+/**
+ * The same room for the garage's showroom: no physics, its own `Doors` (the garage opens and closes
+ * them without touching the game's). Asks a frame while a door moves: the showroom renders on demand.
+ */
+export const InteriorModel = ({ spec, doors, leafLook = SHELL_LEAF }: { spec: InteriorSpec; doors: Doors; leafLook?: LeafLook }) => {
+  const invalidate = useThree((s) => s.invalidate)
+  const leafRefs = useRef<(Group | null)[]>([])
+  const glowRefs = useRef<(Mesh | null)[]>([])
+  const shown = useRef<number[]>([])
+  const res = useInteriorResources(spec, leafLook)
+  const pose = useMemo<LeafPose>(() => ({ x: 0, z: 0, rotY: 0, width: 0 }), [])
+  // Leaves and glows as the doors stand: each frame asked (a door moves, a switch flips), set in place.
+  const place = useMemo(
+    () => () => {
+      glowRefs.current.forEach((g, i) => {
+        if (g) g.visible = doors.on[i]!
+      })
+      res.leaves.forEach((l, i) => {
+        const p = doors.progress[l.opening]!
+        if (shown.current[i] === p) return
+        shown.current[i] = p
+        leafPose(spec, spec.openings[l.opening]!, l.leaf, p, pose)
+        const g = leafRefs.current[i]
+        if (g) {
+          g.position.set(pose.x, 0, pose.z)
+          g.rotation.y = pose.rotY
+        }
+      })
+    },
+    [res, spec, doors, pose],
   )
+  // New meshes, new leaves: placed at once, before the first frame.
+  useEffect(() => {
+    shown.current = []
+    place()
+    invalidate()
+  }, [place, invalidate])
+  useFrame((_, delta) => {
+    const moving = doors.progress.some((p, i) => p !== (doors.open[i] ? 1 : 0))
+    if (moving) doors.step(Math.min(delta, MAX_DT))
+    place()
+    if (moving) invalidate()
+  })
+  return <InteriorMeshes res={res} leafRefs={leafRefs} glowRefs={glowRefs} />
 }

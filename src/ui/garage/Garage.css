@@ -711,3 +711,159 @@
 .drag-cursor.garage__cursor {
   z-index: 5001;
 }
+
+/* Fit-out layouts: small cards, the plan of the room, the name, the weight; the contents unfold. */
+.garage__layouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.garage__layout {
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+  outline: 2px solid transparent;
+  transition:
+    background 120ms,
+    outline-color 120ms;
+}
+.garage__layout.is-on {
+  outline-color: var(--garage-accent);
+  background: rgb(42 111 219 / 0.14);
+}
+.garage__layout-pick {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  cursor: pointer;
+}
+.garage__layout-pick:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.garage__layout-pick:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.06);
+  border-radius: 8px 8px 0 0;
+}
+.garage__layout-name {
+  font-weight: 600;
+}
+.garage__layout-meta {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__layout-more {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border-top: 1px solid var(--garage-line);
+  opacity: 0.75;
+}
+.garage__layout-more:hover {
+  opacity: 1;
+}
+.garage__layout-more svg {
+  transition: transform 150ms;
+}
+.garage__layout-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.garage__layout-details {
+  padding: 2px 8px 8px;
+  font-size: 12px;
+}
+.garage__layout-details p {
+  margin: 0 0 6px;
+  opacity: 0.8;
+}
+.garage__layout-details ul {
+  margin: 0 0 6px;
+  padding-left: 16px;
+}
+.garage__layout-storage {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__plan {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+.garage__plan-room {
+  fill: rgb(255 255 255 / 0.04);
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 0.05;
+}
+.garage__plan-box {
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.012;
+}
+.garage__plan-box--wood {
+  fill: #c9a56a;
+}
+.garage__plan-box--fabric {
+  fill: #7f93a6;
+}
+.garage__plan-box--steel {
+  fill: #b4bbc3;
+}
+.garage__plan-box--hob {
+  fill: #2a2d31;
+}
+.garage__plan-box.is-raised {
+  fill-opacity: 0.3;
+  stroke-dasharray: 0.06;
+}
+.garage__plan-door {
+  stroke: var(--garage-bg);
+  stroke-width: 0.09;
+}
+
+/* Showroom hotspots: white dots over the body, placed by the scene (transform set from script). */
+.garage__hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.garage__hotspot {
+  all: unset;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.garage__hotspot::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.35),
+    0 0 8px rgb(255 255 255 / 0.8);
+  transition: transform 120ms;
+}
+.garage__hotspot:hover::after,
+.garage__hotspot:focus-visible::after {
+  transform: scale(1.5);
+}
+.garage.is-touch .garage__hotspot {
+  width: 40px;
+  height: 40px;
+}
+.garage.is-touch .garage__hotspot::after {
+  inset: 12px;
+}

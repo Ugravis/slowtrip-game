@@ -12,6 +12,7 @@ import type { Vec3 } from '@/game/core/math'
 import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
+import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
@@ -53,6 +54,8 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
   const lights = useVehicleStore((s) => s.vehicles[id].lights)
+  // A garage layout swaps `spec.interior`: redraw with it.
+  useFitStore((s) => s.vehicles[id].layout)
 
   useEffect(() => {
     const chassis = chassisBody.current

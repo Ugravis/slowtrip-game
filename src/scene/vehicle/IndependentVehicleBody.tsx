@@ -4,6 +4,7 @@ import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
+import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
@@ -35,6 +36,8 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
   const lights = useVehicleStore((s) => s.vehicles[id].lights)
+  // A garage layout swaps `spec.interior`: redraw with it.
+  useFitStore((s) => s.vehicles[id].layout)
 
   useEffect(() => {
     const body = bodyRef.current

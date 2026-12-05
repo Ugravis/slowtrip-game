@@ -3,6 +3,7 @@ import { buildBlueprint, vehicleTraits } from '@/game/blueprint'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type VehicleId } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
+import { useFitStore } from '@/state/fitStore'
 
 interface Kpi {
   label: MessageKey
@@ -16,6 +17,8 @@ const size = (min: { x: number; y: number; z: number }, max: { x: number; y: num
 /** The figures that matter at a glance, always shown under the showroom: the vehicle's, or the trailer's on its tab. */
 export const GarageKpis = ({ vehicle, trailer }: { vehicle: VehicleId; trailer: TrailerId | null }) => {
   const t = useT()
+  // A fit-out layout changes the weight and the payload.
+  const layout = useFitStore((s) => (trailer ? s.trailers[trailer].layout : s.vehicles[vehicle].layout))
   // Built once per body: a blueprint walks every part.
   const kpis = useMemo((): Kpi[] => {
     if (trailer) {
@@ -42,7 +45,7 @@ export const GarageKpis = ({ vehicle, trailer }: { vehicle: VehicleId; trailer: 
       { label: 'bp.spec.force', value: `${((def.tuning.engineForce * s.axles.length * 2) / 1000).toFixed(1)} kN` },
       { label: 'bp.spec.cargo', value: s.cargo ? tons(s.cargo.maxMass) : '—' },
     ]
-  }, [vehicle, trailer])
+  }, [vehicle, trailer, layout])
   return (
     <dl className="garage__kpis">
       {kpis.map((k) => (

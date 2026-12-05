@@ -1,17 +1,19 @@
 import { FIFTH_WHEEL_STEP, isFifthWheel, type HitchKind, type HitchSpec, type Hitches } from '@/game/trailer/hitch'
 import type { VehicleId } from '@/game/vehicle'
 
-/** What the garage changes on a vehicle: its rear hitch (null: none), the gooseneck ball, the lamp colors. */
+/** What the garage changes on a vehicle: its rear hitch (null: none), the gooseneck ball, the lamp colors, its fit-out layout (null: it has none). */
 export interface VehicleFit {
   hitch: HitchKind | null
   gooseneck: boolean
   headColor: string
   tailColor: string
+  layout: string | null
 }
 
-/** What the garage changes on a trailer: its tail lamp color. */
+/** What the garage changes on a trailer: its tail lamp color, its fit-out layout (null: it has none). */
 export interface TrailerFit {
   tailColor: string
+  layout: string | null
 }
 
 /** Factory lamp colors, lit. */
@@ -50,14 +52,15 @@ export interface FactoryHitches {
   gooseneck?: HitchSpec
 }
 
-export const factoryFit = (spec: FactoryHitches): VehicleFit => ({
+export const factoryFit = (spec: FactoryHitches, layout: string | null = null): VehicleFit => ({
   hitch: spec.hitch?.kind ?? null,
   gooseneck: spec.gooseneck !== undefined,
   headColor: FACTORY_HEAD,
   tailColor: FACTORY_TAIL,
+  layout,
 })
 
-export const factoryTrailerFit = (): TrailerFit => ({ tailColor: FACTORY_TAIL })
+export const factoryTrailerFit = (layout: string | null = null): TrailerFit => ({ tailColor: FACTORY_TAIL, layout })
 
 /** Saddle height of a fifth wheel of `kind` fitted on the factory one's frame: an adjustable one rides at its high level. */
 const saddleY = (factory: HitchSpec, kind: HitchKind): number => {
@@ -83,9 +86,9 @@ export const fitHitches = (spec: FactoryHitches, fit: VehicleFit): Hitches => {
 export const sameHitches = (a: VehicleFit, b: VehicleFit): boolean => a.hitch === b.hitch && a.gooseneck === b.gooseneck
 
 export const sameFit = (a: VehicleFit, b: VehicleFit): boolean =>
-  sameHitches(a, b) && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
+  sameHitches(a, b) && a.layout === b.layout && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
 
-export const sameTrailerFit = (a: TrailerFit, b: TrailerFit): boolean => a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
+export const sameTrailerFit = (a: TrailerFit, b: TrailerFit): boolean => a.layout === b.layout && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
 
 /** The garage's fuel hose, in liters per minute: a high-flow pump, as at the fuel station. */
 export const GARAGE_PUMP_RATE = 130

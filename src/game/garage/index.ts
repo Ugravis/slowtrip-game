@@ -16,4 +16,5 @@ export {
   type TrailerFit,
   type VehicleFit,
 } from './fit'
+export { hotspotsOf, type Hotspot, type HotspotKind } from './hotspots'
 export { groundUnder, showroomMapping, type Pose } from './showroom'
