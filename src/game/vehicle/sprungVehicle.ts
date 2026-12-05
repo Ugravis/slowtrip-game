@@ -111,7 +111,7 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
   /** Mass the anti-roll bars are rated for: the sprung body, its load and what rests on the hitch (see `setPayload`). */
   private rollMass: number
   /** Ground under the wheels at rest, chassis space (y). */
-  private readonly groundY: number
+  readonly groundY: number
   /** Height above the ground of what the bars carry (see `rollMass`): the roll assist's lever. */
   private rollHeight: number
   readonly bodies: readonly RigidBody[]

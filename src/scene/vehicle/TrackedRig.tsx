@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -31,6 +31,16 @@ const ROAD_WHEEL_WIDTH = 0.7
 const ARM_LEAD = 0.4
 const ARM_RADIUS = 0.04
 const SPINDLE_RADIUS = 0.035
+/** Torsion bars: radius, and how far across the hull each reaches (share of the arm plane's half width). */
+const BAR_RADIUS = 0.03
+const BAR_REACH = 0.85
+/** Torsion dampers: radius, share of the arm they grip, and their top's height above the hubs at rest. */
+const DAMPER_RADIUS = 0.045
+const DAMPER_AT = 0.6
+const DAMPER_RISE = 0.35
+/** Bogie beams and rigid track frames: radius; frames reach this far ahead of the front road wheel. */
+const BEAM_RADIUS = 0.06
+const FRAME_NOSE = 0.15
 /** Block from the frame's rail out over each spring: height, length, and overhang past the spring. */
 const BRACKET_HEIGHT = 0.08
 const BRACKET_LENGTH = 0.14
@@ -90,15 +100,17 @@ interface Props {
 
 /**
  * Simulated (opaque): road wheels at their hubs, rolling; the belts around them, the sprockets and the
- * idlers, running at the belts' speed (the tread scrolls); springs, under brackets on the frame.
- * Reading aids (see-through): frame and center of mass (see `ChassisFrame`), trailing arms, the engine
+ * idlers, running at the belts' speed (the tread scrolls); and each suspension's own parts: coil springs
+ * under brackets; torsion arms, their bars across the hull and their dampers; bogie beams on their sprung
+ * pivots; rigid track frames hinged at the rear, the equalizer bar across their noses, the idlers riding them.
+ * Reading aids (see-through): frame and center of mass (see `ChassisFrame`), coil trailing arms, the engine
  * compartment and the engine, lit by the ignition (see `paintEngine`). One draw call per part kind, no per-frame
  * allocation: the belts' vertices are rewritten in place.
  */
 export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   const wheels = useMemo(() => buildWheelSpecs(spec), [spec])
-  const roadZ = useMemo(() => spec.axles.map((a) => a.z), [spec])
-  const points = beltPointCount(roadZ.length)
+  const axleCount = spec.axles.length
+  const points = beltPointCount(axleCount)
   const assets = useMemo(() => {
     const tread = createTread()
     const treads = [tread, tread.clone()]
@@ -138,38 +150,28 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   const springsRef = useRef<InstancedMesh>(null)
   const spindlesRef = useRef<InstancedMesh>(null)
   const bracketsRef = useRef<InstancedMesh>(null)
+  const partsRef = useRef<InstancedMesh>(null)
   const beltRefs = [useRef<Mesh>(null), useRef<Mesh>(null)]
   const tmp = useMemo(
     () => ({
       dummy: new Object3D(),
       a: new Vector3(),
       b: new Vector3(),
+      hub: new Vector3(),
       loop: new Float32Array(points * 2),
       along: new Float32Array(points),
-      hubs: new Float32Array(roadZ.length),
+      /** Per side (0 left), per axle: the road wheels' hubs, chassis space. */
+      hubY: [new Float32Array(axleCount), new Float32Array(axleCount)],
+      hubZ: [new Array<number>(axleCount).fill(0), new Array<number>(axleCount).fill(0)],
+      /** Per side: the idler, moved with a rigid frame. */
+      idlers: [{ ...spec.idler }, { ...spec.idler }],
       /** Belt travel per side, in meters, and the drums' spin angles. */
       travel: [0, 0],
       engine: -1,
       first: true,
     }),
-    [points, roadZ.length],
+    [points, axleCount, spec],
   )
-
-  // Brackets: a block from the frame's rail out over each spring, fixed to the hull.
-  useLayoutEffect(() => {
-    const mesh = bracketsRef.current
-    if (!mesh) return
-    const dummy = new Object3D()
-    const inner = RAIL_X
-    const outer = spec.springSpacing + BRACKET_OVERHANG
-    wheels.forEach((w, i) => {
-      dummy.position.set((w.side * (inner + outer)) / 2, w.mount.y, w.mount.z)
-      dummy.scale.set(outer - inner, BRACKET_HEIGHT, BRACKET_LENGTH)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-  }, [spec, wheels])
 
   useFrame(({ clock }, delta) => {
     tmp.engine = paintEngine(assets.engineMat, ignition, damage, clock.elapsedTime, tmp.engine)
@@ -179,43 +181,131 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     const arms = armsRef.current
     const springs = springsRef.current
     const spindles = spindlesRef.current
-    if (!s || !roads || !drums || !arms || !springs || !spindles) return
+    const brackets = bracketsRef.current
+    const parts = partsRef.current
+    if (!s || !roads || !drums || !arms || !springs || !spindles || !brackets || !parts) return
     // Parked and asleep: nothing moved since the last frame (drawn once first).
     if (s.chassis.isSleeping() && !tmp.first) return
     tmp.first = false
-    const { dummy, a, b, loop, along, hubs } = tmp
+    const { dummy, a, b, hub, loop, along, hubY, hubZ, idlers } = tmp
     const half = spec.track / 2
     // Spring and arm plane, inboard of the road wheels.
     const inner = spec.springSpacing
+    const susp = spec.suspension
+    // Road wheels' hub height at rest, chassis space.
+    const restY = s.groundY + spec.wheelRadius
+    let nArms = 0
+    let nSprings = 0
+    let nBrackets = 0
+    let nParts = 0
     const place = (mesh: InstancedMesh, i: number, radius: number): void => {
       placeBetween(a, b, radius, dummy)
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)
     }
+    // A block from the frame's rail out over a spring or a damper, fixed to the hull.
+    const bracket = (side: number, y: number, z: number): void => {
+      const outer = inner + BRACKET_OVERHANG
+      dummy.position.set((side * (RAIL_X + outer)) / 2, y, z)
+      dummy.quaternion.identity()
+      dummy.scale.set(outer - RAIL_X, BRACKET_HEIGHT, BRACKET_LENGTH)
+      dummy.updateMatrix()
+      brackets.setMatrixAt(nBrackets++, dummy.matrix)
+    }
     wheels.forEach((w, i) => {
       const state = s.wheelStates[i]!
-      const hubY = w.mount.y - state.suspensionLength
-      dummy.position.set(w.mount.x, hubY, w.mount.z)
+      s.hubLocal(i, hub)
+      const k = w.side < 0 ? 0 : 1
+      hubY[k]![w.axle] = hub.y
+      hubZ[k]![w.axle] = hub.z
+      dummy.position.copy(hub)
       dummy.rotation.set(state.rotation, 0, 0)
       dummy.scale.set(1, 1, 1)
       dummy.updateMatrix()
       roads.setMatrixAt(i, dummy.matrix)
       const x = w.side * inner
-      // The simulated spring: from its mount on the hull straight down to the arm at hub height.
-      a.set(x, w.mount.y, w.mount.z)
-      b.set(x, hubY, w.mount.z)
-      place(springs, i, 1)
-      // Stub axle from the arm out to the road wheel's hub.
-      a.set(w.mount.x, hubY, w.mount.z)
+      // Stub axle from the arm (or beam, or frame) out to the road wheel's hub.
+      a.set(x, hub.y, hub.z)
+      b.copy(hub)
       place(spindles, i, SPINDLE_RADIUS)
-      // Trailing arm (reading aid): from its pivot on the hull, ahead, back to the hub.
-      a.set(x, w.mount.y, w.mount.z - ARM_LEAD)
-      place(arms, i, ARM_RADIUS)
+      if (susp.kind === 'coil' && !spec.bogies) {
+        // The simulated spring: from its mount on the hull straight down to the arm at hub height.
+        a.set(x, w.mount.y, w.mount.z)
+        b.set(x, hub.y, w.mount.z)
+        place(springs, nSprings++, 1)
+        bracket(w.side, w.mount.y, w.mount.z)
+        // Trailing arm (reading aid): from its pivot on the hull, ahead, back to the hub.
+        b.set(x, hub.y, hub.z)
+        a.set(x, w.mount.y, w.mount.z - ARM_LEAD)
+        place(arms, nArms++, ARM_RADIUS)
+      } else if (susp.kind === 'torsion') {
+        // The arm's pivot on the hull, ahead of and above the hub at rest; the arm swings the hub about it.
+        const c = Math.cos(susp.armAngle)
+        const sn = Math.sin(susp.armAngle)
+        const z = spec.axles[w.axle]!.z
+        const py = restY + sn * susp.armLength
+        const pz = z - c * susp.armLength
+        a.set(x, py, pz)
+        b.set(x, hub.y, hub.z)
+        place(parts, nParts++, ARM_RADIUS)
+        // The torsion bar, across the hull to its anchor on the far side (each side's bar beside the other's).
+        b.set(-x * BAR_REACH, py, pz)
+        place(parts, nParts++, BAR_RADIUS)
+        if (susp.damped.includes(w.axle)) {
+          // Damper: from a bracket on the hull down to the arm, part way to the hub.
+          a.set(x, py + (hub.y - py) * DAMPER_AT, pz + (hub.z - pz) * DAMPER_AT)
+          b.set(x, restY + DAMPER_RISE, pz + (z - pz) * DAMPER_AT)
+          place(parts, nParts++, DAMPER_RADIUS)
+          bracket(w.side, b.y, b.z)
+        }
+      }
     })
+    if (spec.bogies) {
+      // One beam per pair of road wheels and side, rocking on a pivot sprung under the hull.
+      for (let k = 0; k < axleCount; k++) {
+        const side = k % 2
+        const pair = (k - side) / 2
+        const x = (side === 0 ? -1 : 1) * inner
+        const front = pair * 2
+        const zMid = (hubZ[side]![front]! + hubZ[side]![front + 1]!) / 2
+        a.set(x, hubY[side]![front]!, hubZ[side]![front]!)
+        b.set(x, hubY[side]![front + 1]!, hubZ[side]![front + 1]!)
+        place(parts, nParts++, BEAM_RADIUS)
+        const top = spec.mountHeight
+        a.set(x, top, zMid)
+        b.set(x, top - s.pivotLength[k]!, zMid)
+        place(springs, nSprings++, 1)
+        bracket(side === 0 ? -1 : 1, top, zMid)
+      }
+    }
+    if (susp.kind === 'rigid') {
+      // Each side's track frame, hinged at the rear, its nose held by the equalizer bar across the front.
+      const zFront = spec.axles[0]!.z - FRAME_NOSE
+      const sin = Math.sin(s.frameAngle)
+      const lift = (side: number, z: number): number => -side * (susp.pivotZ - z) * sin
+      for (const side of [-1, 1]) {
+        const x = side * inner
+        a.set(x, restY + lift(side, zFront), zFront)
+        b.set(x, restY, susp.pivotZ)
+        place(parts, nParts++, BEAM_RADIUS)
+        const k = side < 0 ? 0 : 1
+        idlers[k]!.y = spec.idler.y + lift(side, spec.idler.z)
+      }
+      a.set(-inner, restY + lift(-1, zFront), zFront)
+      b.set(inner, restY + lift(1, zFront), zFront)
+      place(parts, nParts++, BEAM_RADIUS)
+    }
     roads.instanceMatrix.needsUpdate = true
-    arms.instanceMatrix.needsUpdate = true
-    springs.instanceMatrix.needsUpdate = true
     spindles.instanceMatrix.needsUpdate = true
+    for (const [mesh, count] of [
+      [arms, nArms],
+      [springs, nSprings],
+      [brackets, nBrackets],
+      [parts, nParts],
+    ] as const) {
+      mesh.count = count
+      mesh.instanceMatrix.needsUpdate = true
+    }
 
     for (let side = 0; side < 2; side++) {
       const x = (side === 0 ? -1 : 1) * half
@@ -226,15 +316,14 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         [0, spec.sprocket],
         [1, spec.idler],
       ] as const) {
-        dummy.position.set(x, drum.y, drum.z)
+        dummy.position.set(x, k === 1 ? idlers[side]!.y : drum.y, drum.z)
         dummy.rotation.set(-tmp.travel[side]! / drum.radius, 0, 0)
         dummy.scale.set(1, drum.radius, drum.radius)
         dummy.updateMatrix()
         drums.setMatrixAt(side * 2 + k, dummy.matrix)
       }
-      for (let r = 0; r < roadZ.length; r++) hubs[r] = wheels[r * 2 + side]!.mount.y - s.wheelStates[r * 2 + side]!.suspensionLength
       // The belt's underside on the ground contact, under the road wheels resting on its inside.
-      beltLoop(spec.idler, spec.sprocket, roadZ, hubs, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along)
+      beltLoop(idlers[side]!, spec.sprocket, hubZ[side]!, hubY[side]!, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along)
       const geometry = assets.belts[side]!
       const pos = geometry.getAttribute('position') as BufferAttribute
       const uv = geometry.getAttribute('uv') as BufferAttribute
@@ -282,6 +371,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       <instancedMesh ref={drumsRef} args={[assets.drum, assets.drumMat, 4]} frustumCulled={false} />
       <instancedMesh ref={armsRef} args={[assets.link, assets.armMat, wheels.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={springsRef} args={[assets.spring, assets.springMat, wheels.length]} frustumCulled={false} />
+      <instancedMesh ref={partsRef} args={[assets.link, assets.bracketMat, wheels.length * 3 + 4]} frustumCulled={false} />
       <instancedMesh ref={spindlesRef} args={[assets.link, assets.spindleMat, wheels.length]} frustumCulled={false} />
       {assets.belts.map((g, side) => (
         <mesh key={side} ref={beltRefs[side]} geometry={g} material={assets.beltMats[side]} frustumCulled={false} />
