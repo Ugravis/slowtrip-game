@@ -1210,7 +1210,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.62,
       mountHeight: -0.45,
       sprocket: { y: -0.35, z: 2.0, radius: 0.36 },
-      idler: { y: -0.4, z: -2.0, radius: 0.3 },
+      idler: { y: -0.29, z: -2.0, radius: 0.3 },
       suspension: { kind: 'coil' },
       bogies: { swing: 0.12 },
       fuel: {
@@ -1388,7 +1388,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.75,
       mountHeight: -0.35,
       sprocket: { y: -0.3, z: 2.4, radius: 0.34 },
-      idler: { y: -0.3, z: -2.4, radius: 0.3 },
+      idler: { y: -0.26, z: -2.4, radius: 0.3 },
       // 40 cm arms trailing 26° down, a bogie on each one's end; dampers on the front and rear bogies.
       suspension: { kind: 'torsion', armLength: 0.4, armAngle: 0.45, damped: [0, 1, 4, 5] },
       bogies: { swing: 0.12 },
@@ -1578,7 +1578,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.85,
       mountHeight: -0.35,
       sprocket: { y: -0.3, z: 2.55, radius: 0.36 },
-      idler: { y: -0.3, z: -2.55, radius: 0.33 },
+      idler: { y: -0.27, z: -2.55, radius: 0.33 },
       // 45 cm arms trailing 29° down; dampers on the first two stations and the last, like a tank's.
       suspension: { kind: 'torsion', armLength: 0.45, armAngle: 0.5, damped: [0, 1, 5] },
       fuel: {
@@ -1675,7 +1675,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mountHeight: -0.4,
       // Raised drums: the belt runs climb about 30° up to them, onto logs and steps up to about 0.5 m.
       sprocket: { y: -0.25, z: 2.35, radius: 0.42 },
-      idler: { y: -0.3, z: -2.35, radius: 0.36 },
+      idler: { y: -0.19, z: -2.35, radius: 0.36 },
       suspension: { kind: 'coil' },
       fuel: {
         capacity: 300,
@@ -1767,7 +1767,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       mountHeight: -0.55,
       // Sprockets at the back, under the counterweight; idlers ahead.
       sprocket: { y: -0.45, z: 1.95, radius: 0.38 },
-      idler: { y: -0.55, z: -1.95, radius: 0.35 },
+      idler: { y: -0.42, z: -1.95, radius: 0.35 },
       // Welded frames: no swing at all.
       suspension: { kind: 'rigid', pivotZ: 1.95, maxAngle: 0 },
       fuel: {
@@ -1850,7 +1850,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.62,
       mountHeight: -0.55,
       sprocket: { y: -0.45, z: 1.75, radius: 0.42 },
-      idler: { y: -0.55, z: -1.75, radius: 0.38 },
+      idler: { y: -0.41, z: -1.75, radius: 0.38 },
       // Frames hinged at the sprockets, ±2° on the equalizer bar: ±12 cm at the idlers, as on track loaders.
       suspension: { kind: 'rigid', pivotZ: 1.75, maxAngle: 0.035 },
       fuel: {
