@@ -97,8 +97,8 @@ export const LayoutCards = ({ host, value, onPick }: { host: InteriorHost; value
             blocked={blocked(l)}
             more={openId === l.id}
             onPick={() => {
-              // Already worn: nothing to do (the press must not move the cards under the pointer).
-              if (l.id === value) return
+              // Already worn: pressing it again folds or unfolds its contents.
+              if (l.id === value) return setOpenId(openId === l.id ? null : l.id)
               setOpenId(null)
               onPick(l.id)
             }}
