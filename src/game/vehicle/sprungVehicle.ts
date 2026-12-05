@@ -71,7 +71,8 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
   readonly wheelStates: WheelState[]
   readonly articulation: number[]
   private readonly probe: WheelProbe
-  private readonly hits: (GroundContact | null)[]
+  /** Per wheel, where it meets the ground this step (see `sense`, `linkContacts`). */
+  protected readonly hits: (GroundContact | null)[]
   private readonly prevLength: (number | null)[]
   private readonly supports: (Support | null)[]
   private readonly spin: number[]
@@ -95,6 +96,11 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
    * squashes over a rock). Belts cannot: a log under a bottomed road wheel lifts the hull.
    */
   protected bumpPushOut = 0
+  /**
+   * Per wheel, the direction its hub drops along as the spring extends, chassis space (unit): straight
+   * down by default. A trailing arm's wheel drops forward along its arc too (see `TrackedVehicle`).
+   */
+  protected readonly droop: Vec3[]
   bumpSpeed = 0
   /** A wheel stood on something that moves (a carrier's deck) in the last step: the vehicle must not sleep. */
   onMovingGround = false
@@ -110,7 +116,7 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
   private rollHeight: number
   readonly bodies: readonly RigidBody[]
   /** Spring rate of each axle relative to the tuning's (see `factorySpringScales`); the load re-levels it (see `levelSprings`). */
-  private readonly springScale: number[]
+  protected readonly springScale: number[]
 
   constructor(
     private readonly world: World,
@@ -138,6 +144,7 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
     this.spin = this.wheels.map(() => 0)
     this.hold = new StandstillHold(this.wheels.length)
     this.guarded = this.wheels.map(() => true)
+    this.droop = this.wheels.map(() => ({ x: 0, y: -1, z: 0 }))
     this.impacts = new ImpactAbsorber(chassis, true)
   }
 
@@ -200,6 +207,41 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
     return contact
   }
 
+  /**
+   * Once every wheel sensed the ground, before any spring pushes: wheels that move together (a bogie's
+   * pair, a rigid track frame) may set their `hits` and spring lengths here. Nothing by default.
+   */
+  protected linkContacts(_tuning: VehicleTuning, _dt: number): void {}
+
+  /**
+   * Load on wheel `i`'s spring, in newtons, at `length` stroking at `rate` (m/s, positive extending).
+   * By default its own coil-over, plus the anti-roll bar across its axle.
+   */
+  protected suspensionLoad(i: number, length: number, rate: number, tuning: VehicleTuning): number {
+    const { spec, wheelStates } = this
+    const other = wheelStates[i ^ 1]!.suspensionLength
+    // Anti-roll bar: shifts load toward the compressed side of the axle.
+    const bar = (tuning.antiRoll * Math.atan2(other - length, spec.track)) / spec.track
+    const shortest = tuning.restLength - tuning.maxTravel
+    return Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) * this.springScale[this.wheels[i]!.axle]! * spec.mass + bar * this.rollMass)
+  }
+
+  /** Wheel `i`'s droop direction in world space, the body turned by `cq`. */
+  protected droopOf(i: number, cq: { x: number; y: number; z: number; w: number }): Vec3 {
+    return rotate(cq, this.droop[i]!)
+  }
+
+  /** Wheel `i`'s hub, chassis space: down its droop direction from its mount by its spring length. */
+  hubLocal(i: number, out: Vec3): Vec3 {
+    const m = this.wheels[i]!.mount
+    const d = this.droop[i]!
+    const l = this.wheelStates[i]!.suspensionLength
+    out.x = m.x + d.x * l
+    out.y = m.y + d.y * l
+    out.z = m.z + d.z * l
+    return out
+  }
+
   /** After every wheel gripped; nothing by default. */
   protected afterGrip(_dt: number): void {}
 
@@ -220,7 +262,6 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
     const cp = chassis.translation()
     const cq = chassis.rotation()
     const up = rotate(cq, UP)
-    const down = scale(up, -1)
     const longest = tuning.restLength + tuning.maxTravel
     const shortest = tuning.restLength - tuning.maxTravel
     const r = spec.wheelRadius
@@ -228,10 +269,12 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
 
     // Sweep each wheel down its suspension axis; the hub stops where the tread first touches.
     for (let i = 0; i < wheels.length; i++) {
-      const contact = this.sense(i, toWorld(cp, cq, wheels[i]!.mount), up, down, longest)
+      const down = this.droopOf(i, cq)
+      const contact = this.sense(i, toWorld(cp, cq, wheels[i]!.mount), scale(down, -1), down, longest)
       hits[i] = contact
       wheelStates[i]!.suspensionLength = contact ? contact.length : longest
     }
+    this.linkContacts(tuning, dt)
 
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i]!
@@ -250,18 +293,18 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
       }
 
       const mount = toWorld(cp, cq, w.mount)
+      const down = this.droopOf(i, cq)
       // Stroke speed = the body's own motion + the ground pushing the hub. That second part is bounded:
       // a massless wheel would jump onto a log in one step and throw the body; a real hub cannot, so a
       // log met at speed squashes the tire for a few steps instead. The body settling is never held.
       const prev = this.prevLength[i]
-      const bodyRate = -dot(chassis.velocityAtPoint(mount as Vector), down)
+      // Only the body rising off the ground strokes the spring: a slanted stroke (a trailing arm's) stays
+      // put while the body moves along, its wheel rolling.
+      const bodyRate = dot(chassis.velocityAtPoint(mount as Vector), up) / -dot(up, down)
       const length = prev == null ? s.suspensionLength : Math.max(s.suspensionLength, prev + (bodyRate - MAX_HUB_SPEED) * dt)
       const rate = prev == null ? bodyRate : bodyRate + clamp((length - prev) / dt - bodyRate, -MAX_HUB_SPEED, MAX_HUB_SPEED)
       this.prevLength[i] = length
-      const other = wheelStates[i ^ 1]!.suspensionLength
-      // Anti-roll bar: shifts load toward the compressed side of the axle.
-      const bar = (tuning.antiRoll * Math.atan2(other - length, spec.track)) / spec.track
-      const springLoad = Math.max(0, springAccel(Math.max(length, shortest), rate, tuning, true) * this.springScale[w.axle]! * spec.mass + bar * this.rollMass)
+      const springLoad = this.suspensionLoad(i, length, rate, tuning)
 
       // The ground pushes along its normal; the arms carry what the spring does not. On a plane that
       // is the plane's normal: the chassis axis, tilted by any pitch, would push the body sideways.
@@ -269,7 +312,8 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
       const plane = wheelPlaneContact(hub, hit.point, wheelAxis(cq, s.steer), up)
       const point = plane.point
       const normal = hit.normal ?? plane.normal
-      const load = springLoad / Math.max(dot(normal, up), MIN_NORMAL_COS)
+      // The spring holds the hub along its stroke; the arms take the rest of the ground's push.
+      const load = springLoad / Math.max(-dot(normal, down), MIN_NORMAL_COS)
       let impulse = load * dt
       const vn = dot(chassis.velocityAtPoint(point as Vector), normal)
       if (length < shortest) {
@@ -317,13 +361,13 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
       const wall = hits[i]?.wall
       if (!wall) continue
       const mount = toWorld(cp, cq, wheels[i]!.mount)
-      const hub = add(mount, scale(down, hits[i]!.length))
+      const hub = add(mount, scale(this.droopOf(i, cq), hits[i]!.length))
       this.stopAtWall(wall, hub, wheelAxis(cq, wheelStates[i]!.steer), up, massShare, dt)
     }
     // Then any face the sweeps missed (beside the tire, or too tall for them): the tire stays out of it.
     for (let i = 0; i < wheels.length; i++) {
       if (!this.guarded[i]) continue
-      const hub = add(toWorld(cp, cq, wheels[i]!.mount), scale(down, wheelStates[i]!.suspensionLength))
+      const hub = add(toWorld(cp, cq, wheels[i]!.mount), scale(this.droopOf(i, cq), wheelStates[i]!.suspensionLength))
       const overlap = this.probe.overlap(hub, cq, wheelStates[i]!.steer, chassis)
       if (overlap) guardTire(chassis, overlap, hub, r, up, GUARD_SLACK, dt)
     }
@@ -335,14 +379,8 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
       this.articulation[a] = Math.atan2(right - left, spec.track)
     }
     if (tuning.rollAssist) assistRoll(chassis, tuning.rollAssist, dt, this.rollMass, this.rollHeight)
-    // The solid wheels where the suspension left the hubs (chassis space: straight down from the mounts).
-    for (let i = 0; i < wheels.length; i++) {
-      const m = wheels[i]!.mount
-      this.hubAt.x = m.x
-      this.hubAt.y = m.y - wheelStates[i]!.suspensionLength
-      this.hubAt.z = m.z
-      this.solidWheels.place(i, this.hubAt, wheelStates[i]!.steer)
-    }
+    // The solid wheels where the suspension left the hubs (chassis space: down the droop from the mounts).
+    for (let i = 0; i < wheels.length; i++) this.solidWheels.place(i, this.hubLocal(i, this.hubAt), wheelStates[i]!.steer)
     this.impacts.capture(this.world, dt)
   }
 
@@ -379,11 +417,7 @@ export abstract class SprungVehicle<S extends IndependentSpec | TrackedSpec = In
   }
 
   hubPosition(i: number, out: Vec3): Vec3 {
-    const m = this.wheels[i]!.mount
-    this.hubAt.x = m.x
-    this.hubAt.y = m.y - this.wheelStates[i]!.suspensionLength
-    this.hubAt.z = m.z
-    return Object.assign(out, toWorld(this.chassis.translation(), this.chassis.rotation(), this.hubAt))
+    return Object.assign(out, toWorld(this.chassis.translation(), this.chassis.rotation(), this.hubLocal(i, this.hubAt)))
   }
 
   dispose(): void {

@@ -10,6 +10,8 @@ export {
   type IndependentSpec,
   type TrackedSpec,
   type TrackWheel,
+  type TrackSuspension,
+  type BogieSpec,
   type SolidAxleSpec,
   type VehicleCategory,
   type VehicleDefinition,

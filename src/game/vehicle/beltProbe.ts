@@ -8,6 +8,8 @@ import type { WheelProbeApi } from './wheelProbe'
 const MAX_SKIPPED = 3
 /** Largest correction of a sweep's stopping distance (Rapier stops up to ~2 cm early). */
 const MAX_REFINE = 0.05
+/** A sweep stopped short of that is swept again from this far above where it stopped, in meters. */
+const RESWEEP = 0.02
 const DOWN = { x: 0, y: -1, z: 0 }
 
 export interface BeltHit {
@@ -67,6 +69,25 @@ export class BeltProbe {
       const floor = this.world.castRayAndGetNormal(this.ray, maxDistance + this.depth, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude, this.notSkipped)
       if (floor) {
         const t = floor.timeOfImpact - this.depth
+        // Rapier sometimes stops even further short: a second, short sweep from there tells that from
+        // ground standing under the stretch (which it meets again at once).
+        if (t - distance >= MAX_REFINE && this.skipped.length === 0) {
+          const from = distance - RESWEEP
+          const again = this.world.castShape(
+            { x: start.x + dir.x * from, y: start.y + dir.y * from, z: start.z + dir.z * from },
+            rot,
+            dir,
+            this.shape,
+            0,
+            t - from + RESWEEP,
+            true,
+            undefined,
+            WHEEL_QUERY_GROUPS,
+            undefined,
+            exclude,
+          )
+          if (again) distance = from + again.time_of_impact
+        }
         if (Math.abs(t - distance) < MAX_REFINE) {
           distance = t
           normal = { ...floor.normal }

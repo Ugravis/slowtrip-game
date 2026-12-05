@@ -4,7 +4,9 @@ import { dot, mulQuat, rotate, type Quat } from './attitude'
 import { BeltProbe } from './beltProbe'
 import type { DriveInput } from './driveLogic'
 import { HydrostaticDrive } from './hydrostatic'
+import { clamp } from '@/game/core/math'
 import { SprungVehicle, type GroundContact, type Support } from './sprungVehicle'
+import { springAccel } from './suspension'
 import { Steering } from './steering'
 import { add, scale, sub } from './tireContact'
 import { solveTrack } from './trackContact'
@@ -67,6 +69,14 @@ interface EndRun {
   normal: Vec3
 }
 
+/** Fastest a bogie's pivot or a rigid track frame is taken to stroke (m/s, rad/s): a massless part would jump. */
+const MAX_PIVOT_SPEED = 2.5
+const MAX_FRAME_SPEED = 1.5
+/** Torsion: what an arm without a damper still damps (its bushings' friction), relative to the tuning. */
+const ARM_FRICTION = 0.2
+/** Bisection steps balancing the equalizer bar: its angle to about 0.01 mrad. */
+const FRAME_ITERATIONS = 20
+
 const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })
 const normalize = (a: Vec3): Vec3 => {
   const l = Math.hypot(a.x, a.y, a.z)
@@ -98,6 +108,18 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   private readonly front: EndRun
   private readonly rear: EndRun
   private readonly lastAxle: number
+  /** Torsion: each axle's damper rate relative to the tuning's (0 where none). */
+  private readonly damping: number[]
+  /** Bogies, per beam (pair · 2 + side, 0 left): its pivot's spring length, its last one, its stroke speed. */
+  readonly pivotLength: number[] = []
+  private readonly prevPivot: (number | null)[] = []
+  private readonly pivotRate: number[] = []
+  /** Bogies, per wheel: its share of its beam's spring (1 with both wheels down, 2 alone). */
+  private readonly beamShare: number[]
+  /** Rigid frames: the equalizer bar's angle (rad), the left frame's nose up when positive, the right's down. */
+  frameAngle = 0
+  /** Rigid frames, per wheel: its distance ahead of the frame's hinge, in meters. */
+  private readonly lever: number[]
 
   constructor(world: World, rapier: WheelProbeApi, chassis: RigidBody, spec: TrackedSpec, tuning: VehicleTuning) {
     super(world, rapier, chassis, spec, tuning)
@@ -108,6 +130,31 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     this.bumpPushOut = 8
     this.lastAxle = spec.axles.length - 1
     const zs = spec.axles.map((a) => a.z)
+    const susp = spec.suspension
+    if (susp.kind === 'torsion') {
+      // The hub drops forward along its arc's tangent at rest; it rests where a coil-over's would.
+      const c = Math.cos(susp.armAngle)
+      const sn = Math.sin(susp.armAngle)
+      this.wheels.forEach((w, i) => {
+        this.droop[i] = { x: 0, y: -c, z: -sn }
+        w.mount.y = spec.mountHeight - tuning.restLength * (1 - c)
+        w.mount.z = zs[w.axle]! + sn * tuning.restLength
+      })
+    }
+    // Torsion: the dampers' work shared among the damped stations, the others' arms only rubbing.
+    const damped = susp.kind === 'torsion' ? susp.damped.length : zs.length
+    const shared = (zs.length - ARM_FRICTION * (zs.length - damped)) / damped
+    this.damping = zs.map((_, a) => (susp.kind !== 'torsion' ? 1 : susp.damped.includes(a) ? shared : ARM_FRICTION))
+    this.beamShare = this.wheels.map(() => 1)
+    if (spec.bogies) {
+      if (zs.length % 2 !== 0 || susp.kind === 'rigid') throw new Error(`${spec.name}: bogies pair an even number of sprung axles`)
+      for (let k = 0; k < zs.length; k++) {
+        this.pivotLength.push(tuning.restLength)
+        this.prevPivot.push(null)
+        this.pivotRate.push(0)
+      }
+    }
+    this.lever = this.wheels.map((w) => (susp.kind === 'rigid' ? susp.pivotZ - zs[w.axle]! : 0))
     const halfWidth = spec.wheelWidth / 2
     this.flat = new BeltProbe(world, rapier, beltArc(rapier, halfWidth, SLAB_HALF_THICKNESS), SLAB_HALF_THICKNESS)
     const bottom = spec.mountHeight - tuning.restLength - spec.wheelRadius
@@ -138,18 +185,28 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
    * inclined run ahead (behind) if it lifts more. The road wheel then carries it on its spring; a log met
    * by an inclined run pushes the track up and back along the run, which climbs it.
    */
-  protected sense(i: number, mount: Vec3, up: Vec3, down: Vec3, longest: number): GroundContact | null {
+  protected sense(i: number, mount: Vec3, _up: Vec3, _down: Vec3, longest: number): GroundContact | null {
     const { chassis, spec } = this
     const q = chassis.rotation()
     const r = spec.wheelRadius
+    // Swept straight down the body: Rapier sweeps slanted shapes centimeters off. A slanted stroke (a
+    // trailing arm's) is then read from the drop, the hub held where its stroke left it last step,
+    // along the body (it barely moves per step).
+    const droop = this.droop[i]!
+    const slant = -droop.y
+    const up = rotate(q, UP)
+    const down = scale(up, -1)
+    const column = add(mount, rotate(q, { x: 0, y: 0, z: droop.z * this.wheelStates[i]!.suspensionLength }))
     // The slabs start with the hub one radius above the mount, as a wheel's sweep would.
-    const hubStart = add(mount, scale(up, r))
-    const reach = longest + r
+    const hubStart = add(column, scale(up, r))
+    const reach = longest * slant + r
     const flatStart = add(hubStart, scale(up, -(r - SLAB_HALF_THICKNESS)))
     const flat = this.flat.cast(flatStart, q, down, reach, chassis)
-    let length = flat ? flat.distance - r : Infinity
+    let drop = flat ? flat.distance - r : Infinity
     let hit = flat
-    // Resting flat: along the ground's normal; on an obstacle under the belt: straight up the suspension.
+    // The belt's underside under the hub, `d` down from the mount.
+    const underHub = (d: number): Vec3 => add(column, scale(down, d + r))
+    // Resting flat: along the ground's normal; on an obstacle under the belt: straight up the body.
     let normal = flat?.normal ?? up
     let onRun = false
     const axle = this.wheels[i]!.axle
@@ -159,19 +216,124 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
       const rot = mulQuat(q, end.pitch)
       const ramp = end.probe.cast(add(hubStart, offset), rot, down, reach, chassis)
       // Pitching nose down, the run would dip into the very ground the belt rests on: not an obstacle.
-      const above = ramp && flat?.normal ? dot(sub(ramp.point, add(mount, scale(down, length + r))), flat.normal) : Infinity
-      if (ramp && above > RUN_OBSTACLE && ramp.distance - r - RUN_LIFT < length) {
-        length = ramp.distance - r - RUN_LIFT
+      const above = ramp && flat?.normal ? dot(sub(ramp.point, underHub(drop)), flat.normal) : Infinity
+      if (ramp && above > RUN_OBSTACLE && ramp.distance - r - RUN_LIFT < drop) {
+        drop = ramp.distance - r - RUN_LIFT
         hit = ramp
         normal = rotate(q, end.normal)
         onRun = true
       }
     }
     if (!hit) return null
-    length = Math.min(length, longest)
+    const length = Math.min(drop / slant, longest)
     // On the flat the road wheel carries the belt straight under its hub; up a run, where it meets the obstacle.
-    const point = onRun ? hit.point : add(mount, scale(down, length + r))
+    const point = onRun ? hit.point : underHub(length * slant)
     return { length, point, normal, wall: null, body: hit.body }
+  }
+
+  /** A rigid frame lifts wheel `i` this far at the equalizer's angle `angle` (left noses up when positive). */
+  private rise(i: number, angle: number): number {
+    return -this.wheels[i]!.side * this.lever[i]! * Math.sin(angle)
+  }
+
+  protected linkContacts(tuning: VehicleTuning, dt: number): void {
+    if (this.spec.bogies) this.linkBogies(this.spec.bogies.swing, tuning, dt)
+    else if (this.spec.suspension.kind === 'rigid') this.linkFrames(this.spec.suspension.maxAngle, tuning, dt)
+  }
+
+  /**
+   * Each beam rests on both its wheels while their grounds lie within twice its swing of each other,
+   * its pivot halfway; else on the higher one alone, the other hanging at the beam's stop.
+   */
+  private linkBogies(swing: number, tuning: VehicleTuning, dt: number): void {
+    const { hits, wheelStates } = this
+    const longest = tuning.restLength + tuning.maxTravel
+    for (let k = 0; k < this.pivotLength.length; k++) {
+      const pair = k >> 1
+      const i = pair * 4 + (k & 1)
+      const j = i + 2
+      const li = hits[i]?.length ?? Infinity
+      const lj = hits[j]?.length ?? Infinity
+      if (li === Infinity && lj === Infinity) {
+        this.prevPivot[k] = null
+        continue
+      }
+      let pivot: number
+      this.beamShare[i] = this.beamShare[j] = 1
+      if (Math.abs(lj - li) <= 2 * swing) pivot = (li + lj) / 2
+      else {
+        // The beam at its stop: the lower ground's wheel hangs above it.
+        const [down, up] = li < lj ? [i, j] : [j, i]
+        pivot = Math.min(li, lj) + swing
+        hits[up] = null
+        wheelStates[up]!.suspensionLength = Math.min(pivot + swing, longest)
+        this.beamShare[down] = 2
+      }
+      const prev = this.prevPivot[k]
+      this.pivotRate[k] = prev == null ? 0 : clamp((pivot - prev) / dt, -MAX_PIVOT_SPEED, MAX_PIVOT_SPEED)
+      this.prevPivot[k] = pivot
+      this.pivotLength[k] = pivot
+    }
+  }
+
+  /**
+   * The equalizer bar is free: it settles where both frames press the ground with the same moment
+   * about their hinges (the bar's ends push alike). Wheels whose ground lies below their frame hang.
+   */
+  private linkFrames(maxAngle: number, tuning: VehicleTuning, dt: number): void {
+    const { hits, wheels, wheelStates } = this
+    const rest = tuning.restLength
+    // Left moment minus right, about the hinges: falls as the angle grows (left noses lift off).
+    const imbalance = (angle: number): number => {
+      let m = 0
+      for (let i = 0; i < wheels.length; i++) {
+        const h = hits[i]
+        if (!h) continue
+        const press = rest - this.rise(i, angle) - h.length
+        if (press > 0) m -= wheels[i]!.side * this.lever[i]! * press
+      }
+      return m
+    }
+    let target: number
+    if (imbalance(-maxAngle) <= 0) target = -maxAngle
+    else if (imbalance(maxAngle) >= 0) target = maxAngle
+    else {
+      let lo = -maxAngle
+      let hi = maxAngle
+      for (let n = 0; n < FRAME_ITERATIONS; n++) {
+        const mid = (lo + hi) / 2
+        if (imbalance(mid) > 0) lo = mid
+        else hi = mid
+      }
+      target = (lo + hi) / 2
+    }
+    this.frameAngle += clamp(target - this.frameAngle, -MAX_FRAME_SPEED * dt, MAX_FRAME_SPEED * dt)
+    for (let i = 0; i < wheels.length; i++) {
+      const frame = rest - this.rise(i, this.frameAngle)
+      if (hits[i] && hits[i]!.length <= frame) continue
+      hits[i] = null
+      wheelStates[i]!.suspensionLength = frame
+    }
+  }
+
+  protected suspensionLoad(i: number, length: number, rate: number, tuning: VehicleTuning): number {
+    const { spec } = this
+    const axle = this.wheels[i]!.axle
+    const scale = this.springScale[axle]! * spec.mass
+    const shortest = tuning.restLength - tuning.maxTravel
+    if (spec.bogies) {
+      const k = (axle >> 1) * 2 + (this.wheels[i]!.side < 0 ? 0 : 1)
+      return Math.max(0, springAccel(Math.max(this.pivotLength[k]!, shortest), this.pivotRate[k]!, tuning, true) * scale * this.beamShare[i]!)
+    }
+    switch (spec.suspension.kind) {
+      case 'torsion':
+        return Math.max(0, springAccel(Math.max(length, shortest), rate * this.damping[axle]!, tuning, true, rate) * scale)
+      case 'rigid':
+        // The pads squash between the ground and where the frame holds the wheel.
+        return Math.max(0, springAccel(length + this.rise(i, this.frameAngle), rate, tuning, true) * scale)
+      case 'coil':
+        return super.suspensionLoad(i, length, rate, tuning)
+    }
   }
 
   protected massChanged(): void {
@@ -259,6 +421,8 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
 
   protected resetDrive(): void {
     this.drivetrain.reset()
+    this.prevPivot.fill(null)
+    this.frameAngle = 0
     this.trackSpeed[0] = this.trackSpeed[1] = 0
   }
 }

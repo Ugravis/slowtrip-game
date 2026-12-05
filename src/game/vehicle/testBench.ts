@@ -6,7 +6,7 @@ import { IndependentVehicle } from './independentVehicle'
 import { TrackedVehicle } from './trackedVehicle'
 import { SolidAxleVehicle } from './solidAxleVehicle'
 import type { VehicleSim } from './types'
-import { VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleTuning } from './vehicleConfig'
+import { VEHICLES, axleRestOffset, type SolidAxleSpec, type TrackedSpec, type VehicleId, type VehicleTuning } from './vehicleConfig'
 
 /**
  * Headless Rapier test bench for the vehicle sims (tests only): worlds, vehicle
@@ -154,11 +154,11 @@ export const createIndependent = (
   return new IndependentVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
 }
 
-/** The tracked carrier: one chassis body, road wheels sprung from it. */
-export const createTracked = (world: World, y = 1.1, tuning?: VehicleTuning, id: VehicleId = 'carrier'): TrackedVehicle => {
-  const { spec } = VEHICLES[id]
-  if (spec.kind !== 'tracked') throw new Error('spec')
-  return new TrackedVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
+/** A tracked vehicle (the carrier by default): one chassis body, road wheels sprung from it; `spec` overrides its own. */
+export const createTracked = (world: World, y = 1.1, tuning?: VehicleTuning, id: VehicleId = 'carrier', spec?: TrackedSpec): TrackedVehicle => {
+  const own = VEHICLES[id].spec
+  if (own.kind !== 'tracked') throw new Error('spec')
+  return new TrackedVehicle(world, RAPIER, createChassis(world, y, id), spec ?? own, tuning ?? VEHICLES[id].tuning)
 }
 
 /** Same bodies, colliders and collision groups as the scene. */

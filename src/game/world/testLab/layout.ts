@@ -30,9 +30,9 @@ export interface LabVehicleSize {
  */
 export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   // Between the spawn row and the skid pad, east of the fleet.
-  const fuel = fuelStation(40, 25)
+  const fuel = fuelStation(50, 25)
   // East of the fuel station, same row.
-  const repair = repairShop(65, 25)
+  const repair = repairShop(75, 25)
   // South of the repair shop, clear of the skid pad (west) and the depot (north-east).
   const hangar = garage(68, 66)
   // East of the repair shop, same row; the refuge it supplies just beyond, past one bend.
