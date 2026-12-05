@@ -1994,7 +1994,13 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
 }
 
-export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[]
+const isTracked = (id: VehicleId): boolean => VEHICLES[id].spec.kind === 'tracked'
+
+/** Wheeled vehicles first, then the tracked ones: the order Tab cycles through and the spawn parks in. */
+export const VEHICLE_IDS = [
+  ...(Object.keys(VEHICLES) as VehicleId[]).filter((id) => !isTracked(id)),
+  ...(Object.keys(VEHICLES) as VehicleId[]).filter(isTracked),
+]
 
 /** Order: axle by axle from the front, left wheel then right. */
 export const buildWheelSpecs = (spec: VehicleSpec): WheelSpec[] => {
