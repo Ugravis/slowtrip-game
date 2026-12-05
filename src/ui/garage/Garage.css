@@ -85,17 +85,21 @@
   gap: 12px;
   min-height: 0;
 }
+/* One card for the figures, laid out as before: a hairline between them, the card's edge clips the outer ones. */
 .garage__kpis {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   margin: 0;
+  border-radius: 10px;
+  background: var(--garage-card);
+  overflow: hidden;
 }
 .garage__kpi {
   flex: 1 1 120px;
   padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--garage-card);
+  box-shadow:
+    -1px 0 0 var(--garage-line),
+    0 -1px 0 var(--garage-line);
 }
 .garage__kpi dt {
   font-size: 11px;
@@ -658,9 +662,6 @@
   .garage__top {
     flex-wrap: wrap;
     padding: 12px;
-  }
-  .garage__kpis {
-    gap: 6px;
   }
   .garage__kpi {
     flex: 1 1 30%;

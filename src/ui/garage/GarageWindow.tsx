@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sameFit, sameTrailerFit } from '@/game/garage'
+import { inputManager } from '@/game/input'
 import { translate, useLangStore, useT, vehicleName, type MessageKey } from '@/i18n'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, useFitStore } from '@/state/fitStore'
 import { closeGarage, focusGarage, resetGarage } from '@/state/garageActions'
@@ -36,8 +37,10 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
 
   const leave = (save: boolean) => {
     setConfirm(null)
-    // Back in the game with the mouse free (pointer mode): a click on the scene goes back to aiming.
     closeGarage(save)
+    // Straight back to aiming (desktop): the click that closed it lets the scene take the mouse; after
+    // Escape (no click) the game's soft lock stands in until the browser allows it.
+    if (!touch) inputManager.lockPointer?.()
   }
   const back = () => (dirty ? setConfirm('leave') : leave(false))
 
