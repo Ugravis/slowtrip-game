@@ -465,6 +465,10 @@
 .garage__fold.is-open .garage__fold-inner {
   padding-bottom: 14px;
 }
+/* Room above the first control: its outline and focus ring are not clipped by the fold. */
+.garage__fold-inner > :first-child {
+  padding-top: 4px;
+}
 .garage__category h4 {
   margin: 0 0 6px;
   font-size: 11px;

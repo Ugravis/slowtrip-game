@@ -123,30 +123,40 @@ const nearestFree = (spec: InteriorSpec, doors: Doors, x: number, z: number): nu
   return d
 }
 
-/** Pushes (best.x, best.z) out of the obstacles, the walker's radius clear of them. */
-const pushOutOfObstacles = (spec: InteriorSpec): void => {
+/** Pushes (best.x, best.z) out of the box at (`bx`, `bz`) of half sizes (`hx`, `hz`), the walker's radius clear of it. */
+const pushOutOfBox = (bx: number, bz: number, hx: number, hz: number): void => {
   const r = CABIN_RADIUS
-  for (const b of spec.obstacles) {
-    const hx = b.size.x / 2
-    const hz = b.size.z / 2
-    const cx = Math.max(b.center.x - hx, Math.min(best.x, b.center.x + hx))
-    const cz = Math.max(b.center.z - hz, Math.min(best.z, b.center.z + hz))
-    const dx = best.x - cx
-    const dz = best.z - cz
-    const d2 = dx * dx + dz * dz
-    if (d2 >= r * r) continue
-    if (d2 > 1e-12) {
-      const d = Math.sqrt(d2)
-      best.x = cx + (dx / d) * r
-      best.z = cz + (dz / d) * r
-      continue
-    }
-    // Center inside the box: out through the nearest face.
-    const px = hx + r - Math.abs(best.x - b.center.x)
-    const pz = hz + r - Math.abs(best.z - b.center.z)
-    if (px < pz) best.x = b.center.x + Math.sign(best.x - b.center.x || 1) * (hx + r)
-    else best.z = b.center.z + Math.sign(best.z - b.center.z || 1) * (hz + r)
+  const cx = Math.max(bx - hx, Math.min(best.x, bx + hx))
+  const cz = Math.max(bz - hz, Math.min(best.z, bz + hz))
+  const dx = best.x - cx
+  const dz = best.z - cz
+  const d2 = dx * dx + dz * dz
+  if (d2 >= r * r) return
+  if (d2 > 1e-12) {
+    const d = Math.sqrt(d2)
+    best.x = cx + (dx / d) * r
+    best.z = cz + (dz / d) * r
+    return
   }
+  // Center inside the box: out through the nearest face.
+  const px = hx + r - Math.abs(best.x - bx)
+  const pz = hz + r - Math.abs(best.z - bz)
+  if (px < pz) best.x = bx + Math.sign(best.x - bx || 1) * (hx + r)
+  else best.z = bz + Math.sign(best.z - bz || 1) * (hz + r)
+}
+
+/** Thickness of a closed fixture door as the walker meets it. */
+const FIXTURE_DOOR_HALF = 0.03
+/** A fixture door opened this far lets the walker through. */
+const FIXTURE_PASS = 0.8
+
+/** Pushes (best.x, best.z) out of the obstacles and the fixture doors still shut. */
+const pushOutOfObstacles = (spec: InteriorSpec, doors: Doors): void => {
+  for (const b of spec.obstacles) pushOutOfBox(b.center.x, b.center.z, b.size.x / 2, b.size.z / 2)
+  spec.fixtures?.forEach((f, i) => {
+    if (doors.fixtureProgress[i]! >= FIXTURE_PASS) return
+    pushOutOfBox((f.pivot.x + f.end.x) / 2, (f.pivot.z + f.end.z) / 2, Math.max(Math.abs(f.end.x - f.pivot.x) / 2, FIXTURE_DOOR_HALF), Math.max(Math.abs(f.end.z - f.pivot.z) / 2, FIXTURE_DOOR_HALF))
+  })
 }
 
 /** Feet height at (x, z): the floor in the room, on the step's curve in a doorway. */
@@ -179,7 +189,7 @@ export const moveCabin = (s: CabinState, desired: Vec3, spec: InteriorSpec, door
       return true
     }
   }
-  pushOutOfObstacles(spec)
+  pushOutOfObstacles(spec, doors)
   // A push may have moved the walker out of the free space: back in (obstacles stand in the room).
   nearestFree(spec, doors, best.x, best.z)
   if (Math.abs(best.x - p.x) < Math.abs(desired.x) - 1e-6) s.velocity.x = 0

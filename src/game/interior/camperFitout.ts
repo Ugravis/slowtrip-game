@@ -44,14 +44,17 @@ const part = (name: string, boxes: Omit<FurnitureBox, 'part'>[]): FurnitureBox[]
 
 /** Shower cabin behind the driver's seat, against the left wall: tray, panels, a glazed door onto the aisle. */
 const SHOWER_Z = { from: -0.4, to: 0.3 }
+// The panels stand on the tray (no faces shared with it: no z-fighting), the tray off the floor.
+const TRAY_TOP = FLOOR + 0.065
 const SHOWER: FurnitureBox[] = part('shower', [
-  { kind: 'steel', center: { x: -0.57, y: FLOOR + 0.035, z: -0.05 }, size: { x: 0.62, y: 0.06, z: 0.7 } },
-  { kind: 'wood', center: { x: -0.57, y: 0.9, z: SHOWER_Z.from + 0.015 }, size: { x: 0.62, y: 1.8, z: 0.03 } },
-  { kind: 'wood', center: { x: -0.57, y: 0.9, z: SHOWER_Z.to - 0.015 }, size: { x: 0.62, y: 1.8, z: 0.03 } },
+  { kind: 'steel', center: { x: -0.57, y: FLOOR + 0.035, z: -0.05 }, size: { x: 0.6, y: 0.06, z: 0.68 } },
+  { kind: 'wood', center: { x: -0.57, y: (TRAY_TOP + 1.8) / 2, z: SHOWER_Z.from + 0.015 }, size: { x: 0.62, y: 1.8 - TRAY_TOP, z: 0.03 } },
+  { kind: 'wood', center: { x: -0.57, y: (TRAY_TOP + 1.8) / 2, z: SHOWER_Z.to - 0.015 }, size: { x: 0.62, y: 1.8 - TRAY_TOP, z: 0.03 } },
   { kind: 'steel', center: { x: -0.84, y: 1.55, z: -0.05 }, size: { x: 0.06, y: 0.04, z: 0.2 } },
 ])
 const SHOWER_DOOR: FixtureDoor = { id: 'shower', pivot: { x: -0.27, z: 0.25 }, end: { x: -0.27, z: -0.35 }, bottom: -0.02, top: 1.78, swing: -Math.PI / 2 }
-const SHOWER_OBSTACLE: InteriorBox = { center: { x: -0.57, y: 0.85, z: -0.05 }, size: { x: 0.62, y: 1.8, z: 0.7 } }
+/** Its two panels: the door, closed, is the third side. */
+const SHOWER_OBSTACLES: InteriorBox[] = [SHOWER_Z.from + 0.015, SHOWER_Z.to - 0.015].map((z) => ({ center: { x: -0.57, y: 0.9, z }, size: { x: 0.62, y: 1.8, z: 0.03 } }))
 
 /** Kitchen run on the left, after the shower: base units, worktop, hob, sink and tap, wall cupboard. */
 const KITCHEN: FurnitureBox[] = part('kitchen', [
@@ -88,7 +91,7 @@ const HELM = { x: -0.5, z: -0.85, reach: 0.9 }
 /** What every layout shares: the shell, the doors, the shower, the kitchen, the hob. */
 const COMMON = { ...SHELL, openings: OPENINGS, switches: [HOB], fixtures: [SHOWER_DOOR], helm: HELM }
 const COMMON_FURNITURE: FurnitureBox[] = [...SHOWER, ...KITCHEN]
-const COMMON_OBSTACLES: InteriorBox[] = [SHOWER_OBSTACLE, KITCHEN_OBSTACLE, DRIVER]
+const COMMON_OBSTACLES: InteriorBox[] = [...SHOWER_OBSTACLES, KITCHEN_OBSTACLE, DRIVER]
 
 /**
  * Camper fit-out of the panel van's high-roof body (inner faces ±0.88 m, floor to roof 1.88 m), open
@@ -175,6 +178,8 @@ export const CAMPER_LAYOUTS: readonly FitoutLayout[] = [
         WARDROBE_BOX,
         { center: { x: -0.7, y: 0.2, z: DINETTE_MID }, size: { x: 0.38, y: 0.9, z: DINETTE_LEN } },
         { center: { x: 0.7, y: 0.2, z: DINETTE_MID }, size: { x: 0.38, y: 0.9, z: DINETTE_LEN } },
+        // The table by day, the mattress by night: nobody walks between the benches.
+        { center: { x: 0, y: 0.4, z: DINETTE_MID }, size: { x: 0.6, y: 0.9, z: DINETTE_LEN } },
       ],
       convert: { at: { x: 0, y: 0.8, z: DINETTE_MID } },
     },

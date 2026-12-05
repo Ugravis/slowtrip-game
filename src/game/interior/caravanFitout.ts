@@ -68,23 +68,28 @@ const lightAt = (z: number): { furniture: FurnitureBox; switch: SwitchSpec } => 
 })
 
 /** Shower stalls, 0.9 m square in a right-hand corner: tray, a wall toward the room, a glazed door on the aisle side. */
-const tray = (z: number): Omit<FurnitureBox, 'part'> => ({ kind: 'steel', center: { x: 0.75, y: FLOOR + 0.035, z }, size: { x: 0.9, y: 0.06, z: 0.9 } })
+// Walls stand on the tray, which sits off the floor: no face shared, no z-fighting.
+const TRAY_TOP = FLOOR + 0.065
+const WALL_TOP = 2.05
+const tray = (z: number): Omit<FurnitureBox, 'part'> => ({ kind: 'steel', center: { x: 0.75, y: FLOOR + 0.035, z }, size: { x: 0.88, y: 0.06, z: 0.88 } })
+const wall = (z: number): Omit<FurnitureBox, 'part'> => ({ kind: 'wood', center: { x: 0.75, y: (TRAY_TOP + WALL_TOP) / 2, z }, size: { x: 0.9, y: WALL_TOP - TRAY_TOP, z: 0.03 } })
+const wallBox = (z: number): InteriorBox => ({ center: { x: 0.75, y: 1, z }, size: { x: 0.9, y: 2.3, z: 0.03 } })
 /** Front right: the room's front edge at its back, the wall toward the lounge. */
 const SHOWER_FRONT = tag('shower', [
   tray(-0.05),
-  { kind: 'wood', center: { x: 0.75, y: 0.95, z: 0.385 }, size: { x: 0.9, y: 2.2, z: 0.03 } },
+  wall(0.385),
   { kind: 'steel', center: { x: 1.1, y: 1.9, z: -0.05 }, size: { x: 0.04, y: 0.04, z: 0.2 } },
 ])
 const SHOWER_FRONT_DOOR: FixtureDoor = { id: 'shower', pivot: { x: 0.3, z: -0.45 }, end: { x: 0.3, z: 0.35 }, bottom: -0.15, top: 2.15, swing: -Math.PI / 2 }
-const SHOWER_FRONT_OBSTACLE: InteriorBox = { center: { x: 0.75, y: 1, z: -0.05 }, size: { x: 0.9, y: 2.3, z: 0.9 } }
+const SHOWER_FRONT_OBSTACLE = wallBox(0.385)
 /** Rear right. */
 const SHOWER_REAR = tag('shower', [
   tray(4.2),
-  { kind: 'wood', center: { x: 0.75, y: 0.95, z: 3.765 }, size: { x: 0.9, y: 2.2, z: 0.03 } },
+  wall(3.765),
   { kind: 'steel', center: { x: 1.1, y: 1.9, z: 4.2 }, size: { x: 0.04, y: 0.04, z: 0.2 } },
 ])
 const SHOWER_REAR_DOOR: FixtureDoor = { id: 'shower', pivot: { x: 0.3, z: 4.6 }, end: { x: 0.3, z: 3.8 }, bottom: -0.15, top: 2.15, swing: Math.PI / 2 }
-const SHOWER_REAR_OBSTACLE: InteriorBox = { center: { x: 0.75, y: 1, z: 4.2 }, size: { x: 0.9, y: 2.3, z: 0.9 } }
+const SHOWER_REAR_OBSTACLE = wallBox(3.765)
 
 const COMMON = { ...SHELL, openings: OPENINGS }
 const COMMON_FURNITURE: FurnitureBox[] = [...BED, ...KITCHEN, ...WARDROBE, ...FRIDGE]
