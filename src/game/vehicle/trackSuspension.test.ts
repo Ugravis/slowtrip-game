@@ -158,7 +158,7 @@ describe('track hulls', () => {
     run(world, sim, VEHICLES.crawler.tuning, 1)
     const hub = { x: 0, y: 0, z: 0 }
     let sink = 0
-    run(world, sim, VEHICLES.crawler.tuning, 12, drive(0.5, 0, true), () => {
+    run(world, sim, VEHICLES.crawler.tuning, 30, drive(0.5, 0, true), () => {
       for (let i = 0; i < sim.wheelStates.length; i++) {
         sim.hubPosition(i, hub)
         if (hub.z < -6 && hub.z > -12) sink = Math.max(sink, 0.6 - (hub.y - r))
@@ -166,6 +166,30 @@ describe('track hulls', () => {
     })
     expect(sink).toBeLessThan(0.05)
     expect(sim.chassis.translation().z).toBeGreaterThan(-6)
+  })
+})
+
+describe('track hulls in a dip', () => {
+  // A tilted slab whose top face runs from (z0, y0) ahead (-z), `deg` up (negative: down), `length` long.
+  const slab = (world: RAPIER.World, z0: number, y0: number, deg: number, length: number): void => {
+    const a = (deg * Math.PI) / 180
+    const center = { x: 0, y: y0 + (length / 2) * Math.sin(a) - 0.25 * Math.cos(a), z: z0 - (length / 2) * Math.cos(a) - 0.25 * Math.sin(a) }
+    const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z).setRotation({ x: Math.sin(a / 2), y: 0, z: 0, w: Math.cos(a / 2) }))
+    world.createCollider(RAPIER.ColliderDesc.cuboid(4, 0.25, length / 2).setCollisionGroups(STATIC_COLLIDER_GROUPS), b)
+  }
+  it.each(['fastBogie', 'fastTracked'] as const)('%s drives through a 25° dip up a 35° side: the drums do not stop it', (id) => {
+    const world = createFlatWorld()
+    const H = 5
+    box(world, { x: 0, y: H - 0.25, z: 0 }, { x: 4, y: 0.25, z: 6 })
+    const d = (25 * Math.PI) / 180
+    const down = 3 / Math.sin(d)
+    slab(world, -6, H, -25, down)
+    const bottom = -6 - down * Math.cos(d)
+    slab(world, bottom, H - 3, 35, 12)
+    const sim = createTracked(world, H + 1.1, undefined, id)
+    run(world, sim, VEHICLES[id].tuning, 1)
+    run(world, sim, VEHICLES[id].tuning, 14, drive(1))
+    expect(sim.chassis.translation().z).toBeLessThan(bottom - 6)
   })
 })
 

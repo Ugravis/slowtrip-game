@@ -57,31 +57,33 @@ const beltArc = (rapier: WheelProbeApi, halfWidth: number, depth: number): Conve
 }
 /** Facets of a full turn of the idler's and the sprocket's outlines in a track's solid hull. */
 const HULL_FACETS = 12
+/**
+ * The hull covers the drums from this angle above their axles (rad) over their tops: below, the belt
+ * round their faces is driven and climbs what it meets (the end runs' sweeps); a solid hull there would
+ * stop the tracks dead in a dip's rising side.
+ */
+const HULL_FROM = Math.PI / 4
 /** The belt's thickness round the idler and the sprocket. */
 const BELT_THICKNESS = 0.05
 
 /**
- * A track's solid hull, chassis space: its side outline (over the idler and the sprocket, along the top
- * run) across the belt's width, its underside level with the road wheels' bottoms at full bump. It
- * stops what the belt sweeps cannot see (a wall or a step's face met side on, a log as high as the drums);
- * under it, the sweeps alone carry the tracks, so it never fights the suspension.
+ * A track's solid hull, chassis space: its side outline over the idler's and the sprocket's tops (see
+ * `HULL_FROM`) and along the top run, across the belt's width, never below the road wheels' bottoms at
+ * full bump. It stops what the belt sweeps cannot see: a wall or a step's face met side on, a log or a
+ * step as high as the drums' tops. Lower, the sweeps alone carry the tracks.
  */
 const trackHull = (rapier: WheelProbeApi, spec: TrackedSpec, side: -1 | 1) => {
   const x = (side * spec.track) / 2
   const hw = spec.wheelWidth / 2
   const floor = spec.mountHeight - spec.wheelRadius
   const v: number[] = []
-  const point = (y: number, z: number) => v.push(x - hw, y, z, x + hw, y, z)
-  // The drums' upper halves; from their fronts (backs) down to the end road wheels, the hull's underside
-  // parallels the inclined runs, above them: an obstacle ahead meets the runs' sweeps first, then a ramp.
+  const point = (y: number, z: number) => v.push(x - hw, Math.max(y, floor), z, x + hw, Math.max(y, floor), z)
   for (const drum of [spec.idler, spec.sprocket])
-    for (let k = 0; k <= HULL_FACETS / 2; k++) {
-      const a = (k / (HULL_FACETS / 2)) * Math.PI
+    for (let k = 0; k <= HULL_FACETS / 4; k++) {
+      const a = HULL_FROM + (k / (HULL_FACETS / 4)) * (Math.PI - 2 * HULL_FROM)
       const r = drum.radius + BELT_THICKNESS
       point(drum.y + r * Math.sin(a), drum.z + r * Math.cos(a))
     }
-  point(floor, spec.axles[0]!.z)
-  point(floor, spec.axles[spec.axles.length - 1]!.z)
   return rapier.ColliderDesc.convexHull(new Float32Array(v))
 }
 
