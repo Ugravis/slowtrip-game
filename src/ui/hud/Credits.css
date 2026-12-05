@@ -1,0 +1,22 @@
+.credits {
+  /* Bottom of the debug column, under the controls when they are shown. */
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.45);
+  color: rgb(255 255 255 / 0.8);
+  font: 11px/1.4 system-ui, sans-serif;
+}
+.controls-hint + .credits {
+  margin-top: 0;
+}
+/* Plain links: text color, always underlined, no hover change. */
+.credits a,
+.credits a:hover,
+.credits a:visited {
+  color: inherit;
+  text-decoration: underline;
+}

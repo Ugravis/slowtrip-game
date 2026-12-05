@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import './HudPanel.css'
 
 /** HUD refresh rate: readable numbers, no React render per frame. */
@@ -38,7 +38,19 @@ export const HudPanel = ({ title, badge, startCollapsed = false, className = '',
   )
 }
 
-/** Left column holding the vehicle panels: bottom-left on desktop, top-left on touch (joystick corner). */
-export const HudStack = ({ touch, children }: { touch: boolean; children: ReactNode }) => (
-  <div className={`hud-stack ${touch ? 'is-touch' : ''}`}>{children}</div>
-)
+/**
+ * Left column holding the vehicle panels: bottom-left on desktop, top-left on touch (joystick corner).
+ * Scrolls when taller than the screen, scrolled to the bottom when shown.
+ */
+export const HudStack = ({ touch, children }: { touch: boolean; children: ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [])
+  return (
+    <div ref={ref} className={`hud-stack ${touch ? 'is-touch' : ''}`}>
+      {children}
+    </div>
+  )
+}

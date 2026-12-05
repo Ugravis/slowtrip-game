@@ -6,14 +6,19 @@ export {
   buildWheelSpecs,
   totalMass,
   type AxleLayout,
+  type BodyVolume,
   type IndependentSpec,
   type SolidAxleSpec,
+  type VehicleCategory,
+  type VehicleDefinition,
   type VehicleId,
   type VehicleSpec,
   type VehicleTuning,
   type WheelSpec,
 } from './vehicleConfig'
+export { DIFF_DROP, RAIL_X, armPivotY, buildDrivelineLayout, buildFrameLayout, frameRails, type Box, type DrivelineLayout, type FrameLayout } from './drivelineLayout'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
+export { factorySpringScales } from './suspension'
 export {
   DEFAULT_DRIVETRAIN,
   Drivetrain,
@@ -24,15 +29,34 @@ export {
   type DrivetrainState,
 } from './drivetrain'
 export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
+export { BOTTOM_OUT, BREAKING_HIT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_DAMAGE, KNOCK, MAX_HIT, VehicleDamage } from './damage'
+export { Ignition, crankDisplay, crankGlow, crankTimeFor } from './ignition'
 export { Parking } from './parking'
 export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
+export {
+  BODY,
+  EYE_FROM_NECK,
+  cockpitEye,
+  cockpitWindowX,
+  createDriverPose,
+  neckPivot,
+  rimPoint,
+  seatBoxes,
+  steeringWheelAngle,
+  updateDriverPose,
+  type CockpitSpec,
+  type DriverPose,
+  type SeatBox,
+  type SteeringWheelSpec,
+} from './cockpit'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
 export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'
 export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelemetry, type WheelTelemetry } from './telemetry'
 export type { VehicleSim, WheelState } from './types'
+export { FUEL_TIME_SCALE, FuelTank, MAX_FILL_TIME, optionFactor, REFUEL_TIME_SCALE, burnFuel, fuelFlow, type FuelLoad, type FuelSpec, type TankVolume } from './fuel'
 export type { WheelProbeApi } from './wheelProbe'
-export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, type SpawnLayout, type SpawnSlot } from './spawnLayout'
+export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, trailerSlot, type SpawnLayout, type SpawnSlot, type TrailerSlot } from './spawnLayout'
 export {
   MAX_PRESSURE,
   MIN_PRESSURE,
@@ -44,3 +68,4 @@ export {
   type PressurePreset,
   type TireEffect,
 } from './tirePressure'
+export { LEVELING, NO_HITCH_LOAD, applyChassisMass, chassisMass, levelSprings, withPointLoad, type HitchLoad, type MassProperties } from './payload'

@@ -1,18 +1,27 @@
-/* Top-right column: the debug panel at leva's own width, then whatever stacks under it (controls hint). */
+/*
+ * Right column, full height: the debug panel at leva's own width on top, whatever stacks under it
+ * (controls hint) pushed to the bottom; all at one width. Only its panels take the mouse.
+ */
 .debug-column {
   position: absolute;
   top: 10px;
   right: 10px;
+  bottom: 10px;
   width: 280px;
-  max-height: calc(100% - 20px);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  pointer-events: none;
+}
+.debug-column > * {
+  pointer-events: auto;
 }
 /* The panel scrolls inside the column; what follows it stays in view. */
 .debug-column__panel {
   min-height: 0;
   overflow-y: auto;
+  /* Unfolding a folder must not scroll the panel to follow what was in view. */
+  overflow-anchor: none;
   border-radius: 10px;
 }
 .debug-column > :not(.debug-column__panel) {
@@ -20,4 +29,57 @@
 }
 .debug-column__title {
   color: #fff;
+}
+/* Map, camera and blueprints link, above the panel: leva's dark theme and row height. */
+.quick-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #181c20;
+  color: #8c92a4;
+  font: 11px/1.2 ui-monospace, SFMono-Regular, Menlo, 'Roboto Mono', monospace;
+}
+.quick-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick-panel__label {
+  flex: 0 0 52px;
+}
+.quick-panel__options {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+.quick-panel__options button,
+.quick-panel__link {
+  flex: 1 1 auto;
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  color: #8c92a4;
+  background: #373c4b;
+}
+.quick-panel__options button.is-on {
+  color: #fefefe;
+  background: #007bff;
+}
+.quick-panel__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  color: #fefefe;
+  text-decoration: none;
+}
+.quick-panel__link:hover {
+  background: #535760;
 }

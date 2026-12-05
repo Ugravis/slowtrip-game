@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { InstancedMesh, Object3D, Vector3 } from 'three'
-import { buildWheelSpecs, totalMass, type IndependentSpec, type VehicleSim, type WheelSpec } from '@/game/vehicle'
-import { ChassisFrame, RAIL_X, RAIL_Y } from './ChassisFrame'
+import { armPivotY, buildWheelSpecs, totalMass, type IndependentSpec, type VehicleSim, type WheelSpec } from '@/game/vehicle'
+import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createRimGeometry, createSpringGeometry, createTireGeometry } from './vehicleGeometry'
@@ -13,7 +13,8 @@ const UPRIGHT_X = 0.645
 const UPRIGHT_UP = 0.15
 const UPRIGHT_DOWN = 0.13
 /** Lower arm frame pivots hang below the rails. */
-const LOWER_PIVOT_Y = -0.3
+/** Lower arm pivots below the rail's center line. */
+const LOWER_PIVOT_DROP = 0.24
 const ARM_SPREAD = 0.2
 const SPINDLE_RADIUS = 0.03
 const ARM_RADIUS = 0.025
@@ -36,6 +37,7 @@ interface Props {
 export const IndependentRig = ({ spec, sim }: Props) => {
   const wheels = useMemo(() => buildWheelSpecs(spec), [spec])
   const tops = useMemo(() => wheels.map((w) => springTop(spec, w)), [spec, wheels])
+  const railY = useMemo(() => armPivotY(spec), [spec])
   const assets = useMemo(
     () => ({
       link: createLinkGeometry(),
@@ -86,6 +88,7 @@ export const IndependentRig = ({ spec, sim }: Props) => {
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)
     }
+    const lowerY = railY - LOWER_PIVOT_DROP
     let arm = 0
     wheels.forEach((w, i) => {
       const state = s.wheelStates[i]!
@@ -99,11 +102,11 @@ export const IndependentRig = ({ spec, sim }: Props) => {
       bottom.set(w.side * UPRIGHT_X, hubY - UPRIGHT_DOWN, w.mount.z)
       set(arms, arm++, bottom, top, ARM_RADIUS)
       for (const dz of [-ARM_SPREAD, ARM_SPREAD]) {
-        set(arms, arm++, pivot.set(w.side * RAIL_X, RAIL_Y, w.mount.z + dz), top, ARM_RADIUS)
-        set(arms, arm++, pivot.set(w.side * RAIL_X, LOWER_PIVOT_Y, w.mount.z + dz), bottom, ARM_RADIUS)
+        set(arms, arm++, pivot.set(w.side * RAIL_X, railY, w.mount.z + dz), top, ARM_RADIUS)
+        set(arms, arm++, pivot.set(w.side * RAIL_X, lowerY, w.mount.z + dz), bottom, ARM_RADIUS)
       }
       // Drop bracket from the rail to the lower arm pivots.
-      set(arms, arm++, top.set(w.side * RAIL_X, RAIL_Y, w.mount.z), pivot.set(w.side * RAIL_X, LOWER_PIVOT_Y, w.mount.z), 0.04)
+      set(arms, arm++, top.set(w.side * RAIL_X, railY, w.mount.z), pivot.set(w.side * RAIL_X, lowerY, w.mount.z), 0.04)
 
       handles[i]!.pivot?.position.copy(hub)
       updateWheel(handles[i]!, state, staticLoad)

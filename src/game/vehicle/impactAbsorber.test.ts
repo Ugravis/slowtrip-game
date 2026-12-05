@@ -90,3 +90,25 @@ describe('impact absorber', () => {
     world.free()
   })
 })
+
+describe('impact absorber crash energy', () => {
+  it('reports nothing for a slow push, more the harder the hit', () => {
+    const energy = (speed: number): number => {
+      const { world, body } = crashScene(speed)
+      const absorber = new ImpactAbsorber(body, true)
+      let sum = 0
+      for (let i = 0; i < 60; i++) {
+        absorber.capture(world, DT)
+        world.step()
+        absorber.apply(world)
+        sum += absorber.crashEnergy
+      }
+      world.free()
+      return sum
+    }
+    expect(energy(1)).toBe(0)
+    const medium = energy(6)
+    expect(medium).toBeGreaterThan(0)
+    expect(energy(12)).toBeGreaterThan(medium * 2)
+  })
+})

@@ -1,15 +1,77 @@
 import { useAfterPhysicsStep, useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import type { Vec3 } from '@/game/core/math'
+import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import { Parking, headingOf, spawnSlot, writeTelemetry, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import type { Interactor } from '@/game/interact'
+import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
+import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
-import { isDriving } from '@/state/playerStore'
-import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
+import { publishCargo, vehicleCargo } from '@/state/cargoStore'
+import { interactionSystem, publishOffer } from '@/state/interactStore'
+import {
+  carrierOf,
+  publishStrapped,
+  type LiveTrailer,
+  publishTrailers,
+  resetCoupled,
+  towBrakes,
+  trailerCargo,
+  trailerOf,
+  trailers,
+  uncoupleFrom,
+  unstrapVehicle,
+  vehicleSims,
+} from '@/state/trailerStore'
+import { isDriving, usePlayerStore } from '@/state/playerStore'
+import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
+import {
+  detachTowsOn,
+  isDriven,
+  tightestCable,
+  publishWinch,
+  towLinked,
+  vehicleChassis,
+  vehicleTowPoints,
+  vehicleWinches,
+} from '@/state/winchStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
 const THROTTLE_DEADZONE = 0.05
+
+/**
+ * What `trailer` rests on `hitch`, written into `out`: its coupler's static load, the whole mass
+ * towed (goods and strapped vehicles included). A fifth wheel's air suspension takes back all the sag.
+ */
+const towLoad = (trailer: LiveTrailer, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
+  const { spec } = trailer
+  out.load = trailer.staticLoad
+  hitchPoint(hitch, spec.coupler.kind, out.point)
+  out.towed = spec.mass + trailer.payloadMass
+  out.leveling = isFifthWheel(hitch.kind) ? 1 : 0
+  return out
+}
+
+/** The driven vehicle as an interactor, refreshed each step without allocating. */
+const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: { q: Quat; p: Vec3 } } => {
+  const pose = { q: { x: 0, y: 0, z: 0, w: 1 }, p: { x: 0, y: 0, z: 0 } }
+  return {
+    vehicle: id,
+    spec: sim.spec,
+    speed: 0,
+    fuel: vehicleFuel[id],
+    damage: vehicleDamage[id],
+    pose,
+    toWorld: (local, out) => {
+      rotateByQuat(pose.q, local, out)
+      out.x += pose.p.x
+      out.y += pose.p.y
+      out.z += pose.p.z
+      return out
+    },
+  }
+}
 
 /**
  * Shared per-vehicle plumbing: live tuning, respawn / upright requests, and the
@@ -31,6 +93,12 @@ export const useVehicleLoop = (
   const handledTeleport = useRef(teleport.token)
   const { chassis } = spawnSlot(id)
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
+  const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
+  /** Load last given to the simulation: re-applied when the hold or the leveling changes, or the simulation is rebuilt. */
+  const payload = useRef<{ sim: VehicleSim | null; version: number; leveling: number; trailer: string }>({ sim: null, version: -1, leveling: -1, trailer: '' })
+  const hitchLoad = useRef<HitchLoad>({ load: 0, point: { x: 0, y: 0, z: 0 }, towed: 0, leveling: 0 })
+  const towDriver = useRef(createTowDriver())
+  const pull = useRef<TowPull>({ slack: 0, direction: { x: 0, y: 0, z: 0 }, mount: { x: 0, y: 0, z: 0 } })
 
   const spawnPosition = useCallback((): Vec3 => {
     const x = spawn.x + chassis.x
@@ -38,17 +106,31 @@ export const useVehicleLoop = (
     return { x, y: groundAt(x, z) + DROP_HEIGHT, z }
   }, [spawn.x, spawn.z, chassis.x, chassis.z, groundAt])
 
+  // Every teleport unhooks the winches, and the cables hooked to the vehicle: they would span the map.
   useEffect(() => {
+    for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
+    uncoupleFrom(id)
+    unstrapVehicle(id)
     sim.current?.resetPose(spawnPosition(), 0)
-  }, [sim, spawnPosition, respawnToken])
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
+  }, [id, sim, spawnPosition, respawnToken])
 
   useEffect(() => {
     const s = sim.current
     if (!s || uprightToken === handledUpright.current) return
     handledUpright.current = uprightToken
     if (useVehicleStore.getState().active !== id) return
+    for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
+    unstrapVehicle(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
+    // Its trailer comes back upright too, still coupled.
+    resetCoupled(id)
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
   }, [id, sim, uprightToken, groundAt])
 
   useEffect(() => {
@@ -56,7 +138,13 @@ export const useVehicleLoop = (
     if (!s || teleport.token === handledTeleport.current) return
     handledTeleport.current = teleport.token
     if (useVehicleStore.getState().active !== id) return
+    for (const w of vehicleWinches[id]) w.detach()
+    detachTowsOn(id)
+    uncoupleFrom(id)
+    unstrapVehicle(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
+    // The drop onto the wheels is no crash.
+    vehicleDamage[id].settle()
   }, [id, sim, teleport, groundAt])
 
   useEffect(
@@ -70,28 +158,161 @@ export const useVehicleLoop = (
     [id, sim],
   )
 
+  // Gone from the scene: nothing left for a cable to pull.
+  useEffect(
+    () => () => {
+      vehicleChassis[id] = null
+      vehicleSims[id] = null
+      detachTowsOn(id)
+      uncoupleFrom(id)
+      unstrapVehicle(id)
+    },
+    [id],
+  )
+
   useBeforePhysicsStep((world) => {
     const s = sim.current
     if (!s) return
     const { active, vehicles } = useVehicleStore.getState()
     const isActive = active === id
+    // Tow points follow the chassis, asleep or not: other winches pick and pull them.
+    vehicleChassis[id] = s.chassis
+    vehicleSims[id] = s
+    for (const t of vehicleTowPoints[id]) placeTowAnchor(t, s.chassis)
+    // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.
+    const carrier = carrierOf(id)
+    if (carrier) {
+      if (isActive) publishStrapped(carrier)
+      return
+    }
     if (parking.current?.sim !== s) parking.current = { sim: s, parking: new Parking(s.bodies) }
-    if (!parking.current.parking.update(!isActive && vehicles[id].handbrake, world.timestep)) return
+    // Loading changes the body's mass and balance only when the hold changes: nothing per step otherwise.
+    const hold = vehicleCargo[id]
+    const { leveling } = useDebugStore.getState()
+    // So does a trailer: coupled, uncoupled, loaded.
+    const coupled = trailerOf(id)
+    const towed = coupled ? trailers[coupled] : null
+    const trailerKey = towed ? `${coupled}:${towed.loadVersion}` : ''
+    if (
+      payload.current.sim !== s ||
+      payload.current.version !== hold.version ||
+      payload.current.leveling !== leveling ||
+      payload.current.trailer !== trailerKey
+    ) {
+      s.setPayload(hold.mass, hold.center, leveling, towed ? towLoad(towed, hitchFor(s.spec, towed.spec.coupler.kind)!, hitchLoad.current) : NO_HITCH_LOAD)
+      payload.current.sim = s
+      payload.current.version = hold.version
+      payload.current.leveling = leveling
+      payload.current.trailer = trailerKey
+    }
+    // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
+    // Standing on a carrier's deck, it never sleeps either: no contact would wake it when the deck moves off.
+    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id) && !s.onMovingGround
+    // Its trailer's parking brake follows its own, asleep or not.
+    towBrakes[id].handbrake = vehicles[id].handbrake
+    if (!parking.current.parking.update(canPark, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
-    const axes = isActive && isDriving() ? inputManager.readAxes() : NEUTRAL_AXES
+    const driving = isActive && isDriving()
+    const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
+    // Nobody at the wheel of a vehicle on a cable: a driver steers it along the cable and brakes gently when it slackens.
+    let { forward: throttle, strafe: steer } = axes
+    if (!isActive && tightestCable(id, pull.current)) {
+      const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[id].maxSteer, s.forwardSpeed())
+      throttle = d.throttle
+      steer = d.steer
+    }
     const toggles = vehicles[id]
     const { handbrake } = toggles
+    const fuel = vehicleFuel[id]
+    // The driver turns the key from the seat (I held starts, pressed stops); a dry tank or a broken engine stalls it.
+    const ignition = vehicleIgnition[id]
+    const damage = vehicleDamage[id]
+    const canRun = !fuel.empty && !damage.broken
+    ignition.update(axes.ignition, canRun, world.timestep)
+    if (ignition.on && !canRun) ignition.stop()
+    // The engine turns while its driver sits in it (any camera): leaving stops it (see `park`).
+    let running = ignition.on && isActive && usePlayerStore.getState().mode === 'driving'
+    // A badly damaged engine stalls now and then: the key starts it again.
+    if (damage.stalls(running, world.timestep, Math.random())) {
+      ignition.stop()
+      running = false
+    }
+    const { vehicle, fuelScale } = useDebugStore.getState()
+    // Its trailer's static load, handed over before either simulation steps (see `Trailer.preload`).
+    if (coupled) trailers[coupled]?.preload(world.timestep)
+    // Overrun brakes: the trailer brakes with the pedal pressed against the motion.
+    towBrakes[id].brake = trailerBrake(throttle, s.forwardSpeed())
+    towBrakes[id].rolling = Math.abs(throttle) > THROTTLE_DEADZONE || !canUncouple(s.forwardSpeed())
     s.step(
-      { throttle: axes.forward, steer: axes.strafe, handbrake, drivetrain: toggles, tirePressure: toggles.tirePressure, rearSteer: toggles.rearSteer },
-      useDebugStore.getState().vehicle[id],
+      {
+        // A failing engine gives less power: the same pedal asks less of it.
+        throttle: throttle * damage.power,
+        steer,
+        handbrake,
+        drivetrain: toggles,
+        tirePressure: toggles.tirePressure,
+        rearSteer: toggles.rearSteer,
+        engineOn: running,
+      },
+      vehicle[id],
       world.timestep,
     )
-    if (isActive) writeTelemetry(vehicleTelemetry, id, s, handbrake && Math.abs(axes.forward) > THROTTLE_DEADZONE)
+    // Y / H drive the winches selected in the menu, this vehicle's or, hooked to the driven one, remote;
+    // the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
+    const winches = vehicleWinches[id]
+    const remoteInput = !isActive && isDriving()
+    for (let i = 0; i < winches.length; i++) {
+      const winch = winches[i]!
+      if (!isActive && !winch.attached) continue
+      const drive = (driving || remoteInput) && isDriven(winch) ? (driving ? axes : inputManager.readAxes()).winch : 0
+      // Hooked to another vehicle's tow point: its chassis takes the pull back.
+      const carrier = winch.anchor?.carrier?.vehicle as VehicleId | undefined
+      const towed = carrier ? vehicleChassis[carrier] : null
+      if (carrier && !towed) winch.detach()
+      stepVehicleWinch(winch, s.chassis, drive, world.timestep, groundAt, towed)
+    }
+    if (running) burnFuel(fuel, s, running, world.timestep, fuelScale)
+    // Engine off: nothing burned, the readout drops to 0 at its next refresh.
+    else fuel.consume(0, world.timestep)
+    if (!isActive) return
+    const pedal = Math.abs(axes.forward) > THROTTLE_DEADZONE
+    writeTelemetry(vehicleTelemetry, id, s, handbrake && pedal, fuel, running)
+    vehicleTelemetry.crank = ignition.progress
+    vehicleTelemetry.crankFailed = ignition.failed
+    vehicleTelemetry.damage = damage.level
+    vehicleTelemetry.damageCapacity = damage.capacity
+    vehicleTelemetry.damageHits = damage.hits
+    vehicleTelemetry.lastDamage = damage.lastHit
+    vehicleTelemetry.blockedByEngine = !running && pedal
+    // Zones work from the driver's seat only.
+    let actor: Interactor | null = null
+    if (driving) {
+      if (interactor.current?.spec !== s.spec || interactor.current.vehicle !== id) interactor.current = createInteractor(id, s)
+      actor = interactor.current
+      const q = s.chassis.rotation()
+      const p = s.chassis.translation()
+      Object.assign(interactor.current.pose.q, q)
+      Object.assign(interactor.current.pose.p, p)
+      interactor.current.speed = s.forwardSpeed()
+      const trailer = trailerOf(id)
+      interactor.current.trailerBay = trailer !== null && trailerCargo[trailer].bay !== undefined
+    }
+    interactionSystem.update(actor, axes.use, world.timestep)
+    publishOffer()
+    publishTrailers(id, s, driving)
+    publishCargo()
+    publishWinch()
   })
 
-  useAfterPhysicsStep(() => {
+  useAfterPhysicsStep((world) => {
     const s = sim.current
-    if (s && !s.chassis.isSleeping()) s.afterStep()
+    const damage = vehicleDamage[id]
+    damage.tick(world.timestep)
+    if (!s || s.chassis.isSleeping() || carrierOf(id)) return
+    // Hard hits on the body or the axle housings wear the vehicle, and so does slamming the bump stops.
+    damage.hit(s.afterStep())
+    damage.knock(s.knockSpeed)
+    damage.bottomOut(s.bumpSpeed, s.spec.kind)
   })
 
   return spawnPosition

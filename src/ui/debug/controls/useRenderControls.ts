@@ -1,7 +1,5 @@
 import { folder, useControls } from 'leva'
-import { useEffect } from 'react'
-import { useDebugStore, type BiomeView, type CameraMode } from '@/state/debugStore'
-import { segmented } from '../plugins/segmented'
+import { useDebugStore, type BiomeView } from '@/state/debugStore'
 import { onEdit } from './levaUtils'
 
 const BIOME_VIEWS: BiomeView[] = ['off', 'gradient', 'solid']
@@ -9,12 +7,7 @@ const BIOME_VIEWS: BiomeView[] = ['off', 'gradient', 'solid']
 export const useRenderControls = (): void => {
   const s = useDebugStore.getState()
 
-  const [, set] = useControls('Render', () => ({
-    camera: segmented({
-      selected: s.cameraMode,
-      options: ['player', 'fly', 'map'] satisfies CameraMode[],
-      onChange: onEdit<CameraMode>((mode) => s.setCameraMode(mode)),
-    }),
+  useControls('Render', () => ({
     'biome view': {
       value: s.biomeView,
       options: BIOME_VIEWS,
@@ -33,6 +26,16 @@ export const useRenderControls = (): void => {
     },
     wireframe: { value: s.wireframe, onChange: onEdit<boolean>((v) => s.setFlags({ wireframe: v })) },
     colliders: { value: s.showColliders, onChange: onEdit<boolean>((v) => s.setFlags({ showColliders: v })) },
+    'anchor candidates': {
+      value: s.showAnchorCandidates,
+      hint: 'Winch anchor candidates. Green: kept. Orange: dropped, bigger prop nearby. Red: too small.',
+      onChange: onEdit<boolean>((v) => s.setFlags({ showAnchorCandidates: v })),
+    },
+    'interaction points': {
+      value: s.showInteractionPoints,
+      hint: 'A white dot on every interaction: doors, switches, helms, vehicle doors, fuel, repair and cargo zones.',
+      onChange: onEdit<boolean>((v) => s.setFlags({ showInteractionPoints: v })),
+    },
     stats: { value: s.showStats, onChange: onEdit<boolean>((v) => s.setFlags({ showStats: v })) },
     Fog: folder(
       {
@@ -50,13 +53,4 @@ export const useRenderControls = (): void => {
       { collapsed: true },
     ),
   }))
-
-  // F switches the camera outside the panel: keep the segment in step.
-  useEffect(
-    () =>
-      useDebugStore.subscribe((state, prev) => {
-        if (state.cameraMode !== prev.cameraMode) set({ camera: state.cameraMode })
-      }),
-    [set],
-  )
 }

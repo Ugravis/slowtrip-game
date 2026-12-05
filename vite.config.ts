@@ -12,5 +12,11 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { port: 5173, strictPort: true },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    // Headless Rapier simulations run seconds of physics per test, and CI runners are about twice
+    // as slow as a dev machine: the 5 s default fails them intermittently.
+    testTimeout: 30_000,
+  },
 })

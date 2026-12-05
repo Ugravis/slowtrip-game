@@ -14,6 +14,10 @@ export interface DriveInput {
   tirePressure?: number
   /** Rear axles counter-steer, on vehicles that have it (locks above `REAR_STEER_LOCK_SPEED`). */
   rearSteer?: boolean
+  /** Engine turning; false (no driver, dry tank) leaves the brakes and steering only. Defaults to true. */
+  engineOn?: boolean
+  /** No standstill hold off the brakes: a coupled trailer rolls wherever it is pulled. */
+  freeRolling?: boolean
 }
 
 /** Per-axle commands; the controller dispatches them to the wheels. */
@@ -56,6 +60,8 @@ export const computeDrive = (
   const movingAgainst = wantsForward ? forwardSpeed < -DIRECTION_SWITCH_SPEED : forwardSpeed > DIRECTION_SWITCH_SPEED
   if (movingAgainst) return { engineForce: 0, brake: tuning.brake * Math.abs(t), steer }
 
+  // Dead engine: the accelerator does nothing, the vehicle coasts.
+  if (input.engineOn === false) return { engineForce: 0, brake: tuning.coastBrake, steer }
   return { engineForce: tuning.engineForce * wheelCount * traction * t, brake: 0, steer }
 }
 

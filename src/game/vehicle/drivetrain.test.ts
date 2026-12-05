@@ -86,13 +86,16 @@ describe('Drivetrain low range', () => {
 describe('Drivetrain load and limit', () => {
   const DT = 1 / 60
   const MASS = 2000
-  /** Full throttle for 1 s; `mu` sets the grip. Held: the vehicle stays put; free: the push alone moves it. */
-  const push = (mu: number, free = false) => {
+  /**
+   * Full throttle for `seconds`; `mu` sets the grip. Held: the vehicle stays put; free: the push alone
+   * moves it. Held still, the launch builds the push over a few seconds.
+   */
+  const push = (mu: number, free = false, seconds = 1) => {
     const dt = new Drivetrain(pickup, 2, VEHICLES.independent.spec.gearbox, MASS)
     const state = { ...DEFAULT_DRIVETRAIN, allWheelDrive: true }
     const loads = [5000, 5000, 5000, 5000].map((load) => ({ load }))
     let v = 0
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < seconds / DT; i++) {
       dt.update(state, 1, v, T, DT)
       const total = T.engineForce * 4 * dt.gearbox.traction
       dt.split(total, loads, { ...T, frictionSlip: mu }, DT)
@@ -102,7 +105,7 @@ describe('Drivetrain load and limit', () => {
   }
 
   it('held still with good grip: full load, power-limited', () => {
-    const dt = push(2)
+    const dt = push(2, false, 3)
     expect(dt.load).toBeGreaterThan(0.9)
     expect(dt.limit).toBe('power')
   })
@@ -131,5 +134,48 @@ describe('Drivetrain hardware', () => {
     // A lifted front wheel leaves the open axle with nothing.
     for (let i = 0; i < 60; i++) dt.split(4000, [0, 5000, 5000, 5000].map((load) => ({ load })), { frictionSlip: 1, lowRangeRatio: 2.6, engineForce: 1000 }, 1 / 60)
     expect(dt.force.every((f) => f === 0)).toBe(true)
+  })
+})
+
+describe('Drivetrain launch', () => {
+  const DT = 1 / 60
+  const MASS = 2000
+  /** Total wheel force each step at full throttle for `seconds`, the vehicle held at `speed`. */
+  const launch = (lowRange: boolean, seconds: number, speed = 0, grade = 0) => {
+    const dt = new Drivetrain(pickup, 2, VEHICLES.solidAxle.spec.gearbox, MASS)
+    const state = { ...DEFAULT_DRIVETRAIN, allWheelDrive: true, lowRange }
+    const loads = [8000, 8000, 8000, 8000].map((load) => ({ load }))
+    const forces: number[] = []
+    for (let i = 0; i < seconds / DT; i++) {
+      dt.update(state, 1, speed, T, DT)
+      dt.split(T.engineForce * 4 * dt.gearbox.traction, loads, { ...T, frictionSlip: 2 }, DT, grade)
+      forces.push(dt.force.reduce((a, f) => a + f, 0))
+    }
+    return { forces, full: T.engineForce * 4 * dt.gearbox.traction }
+  }
+
+  // A full pedal from a standstill put the whole converter-multiplied force down within 0.1 s.
+  it('builds the push progressively from a standstill', () => {
+    const { forces, full } = launch(false, 0.5)
+    expect(forces[5]! / MASS).toBeLessThan(0.5)
+    expect(forces.at(-1)! / MASS).toBeLessThan(3)
+    expect(forces.at(-1)!).toBeLessThan(full * 0.4)
+  })
+
+  it('builds it just as gently in low range', () => {
+    const high = launch(false, 0.5).forces
+    const low = launch(true, 0.5).forces
+    low.forEach((f, i) => expect(f).toBeCloseTo(high[i]!, 0))
+  })
+
+  it('holds the vehicle on a slope at once', () => {
+    const grade = Math.sin((20 * Math.PI) / 180)
+    const { forces } = launch(true, 0.3, 0, grade)
+    expect(forces.at(-1)!).toBeGreaterThan(0.9 * MASS * 9.81 * grade)
+  })
+
+  it('leaves the push alone once rolling', () => {
+    const { forces, full } = launch(false, 0.5, 5)
+    expect(forces.at(-1)!).toBeGreaterThan(full * 0.95)
   })
 })

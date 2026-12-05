@@ -1,39 +1,58 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef, type RefObject } from 'react'
 import { Euler, Quaternion, Vector3, type Group } from 'three'
-import { createCockpitLook, updateCockpitLook } from '@/game/camera/cockpitCamera'
+import { cockpitEyeAt, createCockpitLook, updateCockpitLook, type CockpitHead } from '@/game/camera/cockpitCamera'
 import { inputManager } from '@/game/input'
-import { driverEye } from '@/game/player'
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { EYE_FROM_NECK, VEHICLES, VEHICLE_IDS, cockpitWindowX, neckPivot, type VehicleId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 
 const MAX_DT = 0.1
-const EYES = Object.fromEntries(VEHICLE_IDS.map((id) => [id, driverEye(VEHICLES[id].spec)])) as Record<VehicleId, ReturnType<typeof driverEye>>
+/** The seated mannequin's head in each vehicle: the eyes swing about its neck (see `cockpitEyeAt`). */
+const HEADS = Object.fromEntries(
+  VEHICLE_IDS.map((id) => {
+    const { cockpit, body } = VEHICLES[id].spec
+    return [id, { neck: neckPivot(cockpit, { x: 0, y: 0, z: 0 }), eye: { ...EYE_FROM_NECK }, windowX: cockpitWindowX(cockpit, body) }]
+  }),
+) as Record<VehicleId, CockpitHead>
+/** Near plane in the cab: chest, arms and wheel stay whole up close. The other cameras keep theirs. */
+const COCKPIT_NEAR = 0.05
 
 /** Driver's-seat camera: rides with the chassis (pitch and roll included); mouse / touch drag turns the head. */
 export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
   const camera = useThree((s) => s.camera)
   const look = useRef(createCockpitLook())
-  const tmp = useMemo(() => ({ eye: new Vector3(), chassisQuat: new Quaternion(), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false }), [])
+  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleId | null }), [])
 
   useFrame((_, delta) => {
     const { mode, vehicleView } = usePlayerStore.getState()
     const active = useDebugStore.getState().cameraMode === 'player' && mode === 'driving' && vehicleView === 'cockpit'
     // Eyes on the road each time the view is taken.
-    if (active && !tmp.active) look.current = createCockpitLook()
+    if (active !== tmp.active) {
+      if (active) {
+        look.current = createCockpitLook()
+        tmp.near = camera.near
+        camera.near = COCKPIT_NEAR
+      } else camera.near = tmp.near
+      camera.updateProjectionMatrix()
+    }
     tmp.active = active
     if (!active) return
     const id = useVehicleStore.getState().active
+    // Another vehicle: eyes on the road.
+    if (id !== tmp.vehicle) {
+      look.current = createCockpitLook()
+      tmp.vehicle = id
+    }
     const chassis = chassisRefs[id].current
     if (!chassis) return
     const frame = inputManager.consumeFrame()
     const l = look.current
-    updateCockpitLook(l, { yaw: frame.lookYaw, pitch: frame.lookPitch }, vehicleTelemetry.speed, Math.min(delta, MAX_DT))
+    updateCockpitLook(l, { yaw: frame.lookYaw, pitch: frame.lookPitch, held: frame.lookHeld }, vehicleTelemetry.speed, Math.min(delta, MAX_DT))
     // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
     chassis.updateWorldMatrix(true, false)
-    const e = EYES[id]
+    const e = cockpitEyeAt(HEADS[id], l, tmp.local)
     camera.position.copy(tmp.eye.set(e.x, e.y, e.z).applyMatrix4(chassis.matrixWorld))
     chassis.getWorldQuaternion(tmp.chassisQuat)
     tmp.head.setFromEuler(tmp.euler.set(l.pitch, l.yaw, 0, 'YXZ'))

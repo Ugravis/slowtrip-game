@@ -1,7 +1,21 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { isDriving } from './playerStore'
-import { DEFAULT_DRIVETRAIN, NOMINAL_PRESSURE, VEHICLE_IDS, createTelemetry, type DrivetrainState, type VehicleId, type VehicleTelemetry } from '@/game/vehicle'
+import {
+  DEFAULT_DRIVETRAIN,
+  FuelTank,
+  Ignition,
+  VehicleDamage,
+  NOMINAL_PRESSURE,
+  VEHICLES,
+  VEHICLE_IDS,
+  createTelemetry,
+  crankTimeFor,
+  totalMass,
+  type DrivetrainState,
+  type VehicleId,
+  type VehicleTelemetry,
+} from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
 export interface VehicleToggles extends DrivetrainState {
@@ -33,14 +47,22 @@ interface VehicleState {
   setDrivetrain: (patch: Partial<DrivetrainState>) => void
   setTirePressure: (bar: number) => void
   setRearSteer: (on: boolean) => void
-  /** Next vehicle (Tab), or previous one (Shift+Tab, `step` -1); the one left behind gets its parking brake. */
+  /** Next vehicle (Tab), or previous one (Shift+Tab, `step` -1); the one left behind gets its parking brake and its engine stops. */
   switchVehicle: (step?: 1 | -1) => void
-  /** Take the wheel of `id` (E); the one left behind gets its parking brake. */
+  /** Take the wheel of `id` (E); the one left behind gets its parking brake and its engine stops. */
   setActive: (id: VehicleId) => void
-  /** Leaving the driver's seat (E): parking brake on. */
+  /** Leaving the driver's seat (E): parking brake on, engine off. */
   park: () => void
+  /** Parking brake of any vehicle, driven or not: the remote control of a vehicle tied to the active one by a cable. */
+  setHandbrake: (id: VehicleId, on: boolean) => void
   requestUpright: () => void
   requestTeleport: (x: number, z: number, yaw: number) => void
+}
+
+/** The vehicle the driver leaves: parking brake on, engine off. */
+const leave = (s: VehicleState) => {
+  vehicleIgnition[s.active].stop()
+  return patchActive(s, () => ({ handbrake: true }))
 }
 
 const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<VehicleToggles>) => ({
@@ -76,10 +98,11 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
     set((s) => {
       const n = VEHICLE_IDS.length
       const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + step + n) % n]!
-      return { ...patchActive(s, () => ({ handbrake: true })), active: next }
+      return { ...leave(s), active: next }
     }),
-  setActive: (id) => set((s) => ({ ...patchActive(s, () => ({ handbrake: true })), active: id })),
-  park: () => set((s) => patchActive(s, () => ({ handbrake: true }))),
+  setActive: (id) => set((s) => ({ ...leave(s), active: id })),
+  park: () => set(leave),
+  setHandbrake: (id, on) => set((s) => ({ vehicles: { ...s.vehicles, [id]: { ...s.vehicles[id], handbrake: on } } })),
   requestUpright: () => set((s) => ({ uprightToken: s.uprightToken + 1 })),
   requestTeleport: (x, z, yaw) => set((s) => ({ teleport: { token: s.teleport.token + 1, x, z, yaw } })),
 }))
@@ -90,6 +113,30 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
  */
 export const vehicleTelemetry: VehicleTelemetry = import.meta.hot?.data.telemetry ?? createTelemetry()
 if (import.meta.hot) import.meta.hot.data.telemetry = vehicleTelemetry
+
+/**
+ * Each vehicle's fuel, full at start. Mutated every physics step, so kept out of React state;
+ * the HUD polls it through the telemetry. Kept across hot updates like the telemetry.
+ */
+export const vehicleFuel: Record<VehicleId, FuelTank> =
+  import.meta.hot?.data.fuel ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new FuelTank(VEHICLES[id].spec.fuel)])) as Record<VehicleId, FuelTank>)
+if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
+
+/**
+ * Each vehicle's engine switch, off at start: the driver starts it (I held), longer for heavier vehicles. Stepped with the
+ * physics, so kept out of React state like the fuel; the HUD polls it.
+ */
+export const vehicleIgnition: Record<VehicleId, Ignition> =
+  import.meta.hot?.data.ignition ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new Ignition(crankTimeFor(totalMass(VEHICLES[id].spec)))])) as Record<VehicleId, Ignition>)
+if (import.meta.hot) import.meta.hot.data.ignition = vehicleIgnition
+
+/**
+ * Each vehicle's damage, intact at start. Raised by crashes every physics step, so kept out of React
+ * state like the fuel; the HUD polls it through the telemetry. Kept across hot updates.
+ */
+export const vehicleDamage: Record<VehicleId, VehicleDamage> =
+  import.meta.hot?.data.damage ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new VehicleDamage(VEHICLES[id].spec.damageCapacity)])) as Record<VehicleId, VehicleDamage>)
+if (import.meta.hot) import.meta.hot.data.damage = vehicleDamage
 
 const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.

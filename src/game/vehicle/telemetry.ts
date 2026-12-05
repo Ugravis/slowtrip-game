@@ -1,6 +1,7 @@
 import { lerp, type Vec3 } from '@/game/core/math'
 import { attitudeOf } from './attitude'
 import type { DriveLimit } from './drivetrain'
+import type { FuelTank } from './fuel'
 import { NOMINAL_PRESSURE } from './tirePressure'
 import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
@@ -50,6 +51,26 @@ export interface VehicleTelemetry {
   driveLimit: DriveLimit
   /** Actual tire pressure, in bar (may still be moving toward the driver's target). */
   tirePressure: number
+  /** Engine turning: started by the driver, still seated, fuel left. */
+  engineRunning: boolean
+  /** Ignition cranking progress, 0 to 1 (0 when the key is not held). */
+  crank: number
+  /** Pedal pressed while the engine is off. */
+  blockedByEngine: boolean
+  /** Fuel left and tank capacity, in liters. */
+  fuelLevel: number
+  fuelCapacity: number
+  /** Current fuel draw, in game liters per minute. */
+  fuelFlow: number
+  /** The last crank failed to start the engine (dry tank, broken engine), key still held. */
+  crankFailed: boolean
+  /** Damage, 0 (intact) to 1 (engine broken). */
+  damage: number
+  /** Damage capacity of the active vehicle, in points (`damage` is a share of it). */
+  damageCapacity: number
+  /** Hits taken by the active vehicle so far, and what the last one cost, in points. */
+  damageHits: number
+  lastDamage: number
 }
 
 export const createTelemetry = (): VehicleTelemetry => ({
@@ -69,6 +90,17 @@ export const createTelemetry = (): VehicleTelemetry => ({
   engineLoad: 0,
   driveLimit: null,
   tirePressure: NOMINAL_PRESSURE,
+  engineRunning: false,
+  crank: 0,
+  blockedByEngine: false,
+  fuelLevel: 0,
+  fuelCapacity: 1,
+  fuelFlow: 0,
+  crankFailed: false,
+  damage: 0,
+  damageCapacity: 1,
+  damageHits: 0,
+  lastDamage: 0,
 })
 
 export const writeTelemetry = (
@@ -76,6 +108,8 @@ export const writeTelemetry = (
   id: VehicleId,
   sim: VehicleSim,
   blockedByHandbrake: boolean,
+  fuel: FuelTank,
+  engineRunning: boolean,
 ): void => {
   const staticLoad = (totalMass(sim.spec) * G) / sim.wheels.length
   const att = attitudeOf(sim.chassis.rotation())
@@ -97,6 +131,10 @@ export const writeTelemetry = (
   t.engineLoad = sim.drivetrain.load
   t.driveLimit = sim.drivetrain.limit
   t.tirePressure = sim.tirePressure
+  t.engineRunning = engineRunning
+  t.fuelLevel = fuel.level
+  t.fuelCapacity = fuel.spec.capacity
+  t.fuelFlow = fuel.shownFlow
   sim.wheelStates.forEach((s, i) => {
     const w = t.wheels[i]
     if (!w) return

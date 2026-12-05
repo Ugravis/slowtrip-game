@@ -36,7 +36,7 @@ const outline = (x0: number, z0: number, x1: number, z1: number, width: number):
   strip(x1, z0, x1, z1, width),
 ]
 
-/** Ground paint of the spawn: the zone's outline and one parking slot per vehicle. */
+/** Ground paint of the spawn: the zone's outline, one parking slot per vehicle and one per trailer. */
 export const SpawnMarker = ({ center, layout }: { center: Vec3; layout: SpawnLayout }) => {
   const geometry = useMemo(() => {
     const { zone, slots, slotWidth, slotLength } = layout
@@ -56,6 +56,18 @@ export const SpawnMarker = ({ center, layout }: { center: Vec3; layout: SpawnLay
     for (let i = 0; i <= slots.length; i++) {
       const x = left + i * slotWidth
       slotParts.push(strip(x, front, x, back, SLOT_LINE))
+    }
+    // Trailer slots, one outline each: they stand apart, behind the vehicles that tow them.
+    for (const t of layout.trailerSlots) {
+      slotParts.push(
+        ...outline(
+          t.center.x - slotWidth / 2,
+          t.center.z - layout.trailerSlotLength / 2,
+          t.center.x + slotWidth / 2,
+          t.center.z + layout.trailerSlotLength / 2,
+          SLOT_LINE,
+        ),
+      )
     }
     return { zone: merge(zoneParts), slots: merge(slotParts) }
   }, [layout])

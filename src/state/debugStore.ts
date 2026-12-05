@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { DEFAULT_MAP, type MapId } from './mapStorage'
+import { loadMap, saveMap, type MapId } from './mapStorage'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
-import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
+import { LEVELING, VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
 import { DEFAULT_TERRAIN_CONFIG, type TerrainConfig } from '@/game/world/terrain'
 
 export interface FogSettings {
@@ -17,7 +17,7 @@ export interface ContourSettings {
   step: number
 }
 
-type DebugFlag = 'wireframe' | 'showColliders' | 'showStats'
+type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates' | 'showInteractionPoints'
 
 /** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
 export type CameraMode = 'player' | 'fly' | 'map'
@@ -34,12 +34,22 @@ interface DebugState {
   wireframe: boolean
   showColliders: boolean
   showStats: boolean
+  /** Every prop considered as a winch anchor, colored by kept, dropped from a cluster, or too small. */
+  showAnchorCandidates: boolean
+  /** A white dot on every interaction: doors, switches, helms, vehicle doors, zones (fuel, repair, cargo). */
+  showInteractionPoints: boolean
   cameraMode: CameraMode
   biomeView: BiomeView
   fog: FogSettings
   contours: ContourSettings
   /** Incremented to request a camera and vehicle reset at the spawn point. */
   respawnToken: number
+  /** Fuel use multiplier on top of `FUEL_TIME_SCALE` (0 = endless fuel). */
+  fuelScale: number
+  setFuelScale: (scale: number) => void
+  /** Share of a load's extra sag the springs take back (see `levelSprings`). */
+  leveling: number
+  setLeveling: (leveling: number) => void
   setMap: (map: MapId) => void
   setTerrain: (patch: Partial<TerrainConfig>) => void
   setFly: (patch: Partial<FlySettings>) => void
@@ -53,18 +63,24 @@ interface DebugState {
 }
 
 export const useDebugStore = create<DebugState>()((set) => ({
-  map: DEFAULT_MAP,
+  map: loadMap(),
   terrain: { ...DEFAULT_TERRAIN_CONFIG, seed: loadSeed() },
   fly: DEFAULT_FLY_SETTINGS,
   vehicle: Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].tuning])) as Record<VehicleId, VehicleTuning>,
   wireframe: false,
   showColliders: false,
   showStats: true,
+  showAnchorCandidates: false,
+  showInteractionPoints: false,
   cameraMode: 'player',
   biomeView: 'off',
   fog: { enabled: true, density: 0.005 },
   contours: { enabled: false, step: 5 },
   respawnToken: 0,
+  fuelScale: 1,
+  setFuelScale: (fuelScale) => set({ fuelScale }),
+  leveling: LEVELING,
+  setLeveling: (leveling) => set({ leveling }),
   setMap: (map) => set({ map }),
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),
@@ -79,4 +95,5 @@ export const useDebugStore = create<DebugState>()((set) => ({
 
 useDebugStore.subscribe((state, prev) => {
   if (state.terrain.seed !== prev.terrain.seed) saveSeed(state.terrain.seed)
+  if (state.map !== prev.map) saveMap(state.map)
 })

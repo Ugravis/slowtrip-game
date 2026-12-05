@@ -1,7 +1,8 @@
-import type { RefObject } from 'react'
+import { useMemo, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import type { VehicleId } from '@/game/vehicle'
+import { VEHICLES, VEHICLE_IDS, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
+import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
@@ -10,17 +11,33 @@ interface Props {
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  /** Only the active vehicle, its footprint centered on `spawn` instead of parked in its slot. */
+  solo?: boolean
 }
 
-/** Every drivable vehicle; the active one is chosen in the vehicle store (Tab). */
-export const VehicleFleet = ({ spawn, groundAt, chassisRefs }: Props) => (
-  <>
-    <IndependentVehicleBody id="gt3" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.gt3} />
-    <IndependentVehicleBody id="sedan" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.sedan} />
-    <IndependentVehicleBody id="independent" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.independent} />
-    <SolidAxleVehicleBody id="solidAxle" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.solidAxle} />
-    <SolidAxleVehicleBody id="truck" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.truck} />
-    <SolidAxleVehicleBody id="military" spawn={spawn} groundAt={groundAt} chassisRef={chassisRefs.military} />
-    <HeadlightBeams chassisRefs={chassisRefs} />
-  </>
-)
+/**
+ * Spawn point that puts a vehicle's footprint center on `spawn`: the vehicles add
+ * their parking slot offset to the spawn they get, so take it back off.
+ */
+const centeredSpawn = (id: VehicleId, spawn: Vec3): Vec3 => {
+  const { chassis } = spawnSlot(id)
+  const print = footprint(VEHICLES[id].spec)
+  return { x: spawn.x - chassis.x, y: spawn.y, z: spawn.z - chassis.z - (print.minZ + print.maxZ) / 2 }
+}
+
+/** Every drivable vehicle, or only the active one (`solo`); the active one is chosen in the vehicle store (Tab). */
+export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Props) => {
+  const active = useVehicleStore((s) => s.active)
+  const only = solo ? active : null
+  const at = useMemo(() => (only ? centeredSpawn(only, spawn) : spawn), [only, spawn])
+  const show = (id: VehicleId) => only === null || only === id
+  return (
+    <>
+      {VEHICLE_IDS.filter(show).map((id) => {
+        const Body = VEHICLES[id].spec.kind === 'independent' ? IndependentVehicleBody : SolidAxleVehicleBody
+        return <Body key={id} id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
+      })}
+      <HeadlightBeams chassisRefs={chassisRefs} />
+    </>
+  )
+}

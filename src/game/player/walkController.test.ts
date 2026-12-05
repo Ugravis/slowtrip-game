@@ -7,8 +7,13 @@ const input = (patch: Partial<InputFrame> = {}): InputFrame => ({
   strafe: 0,
   vertical: 0,
   boost: false,
+  use: false,
+  winch: 0,
+  ignition: false,
   lookYaw: 0,
   lookPitch: 0,
+  zoom: 0,
+  lookHeld: false,
   ...patch,
 })
 
@@ -57,6 +62,20 @@ describe('walkController', () => {
     expect(peak).toBeCloseTo((v * v) / (2 * DEFAULT_WALK_SETTINGS.gravity), 1)
     expect(s.position.y).toBe(0)
     expect(s.grounded).toBe(true)
+  })
+
+  it('falls faster than it rises: down from 30 m in about 1.6 s', () => {
+    const s = createWalkState({ x: 0, y: 30, z: 0 })
+    const dt = 1 / 60
+    let t = 0
+    while (s.position.y > 0 && t < 5) {
+      const desired = walkIntent(s, input(), DEFAULT_WALK_SETTINGS, dt)
+      const allowed = { ...desired, y: Math.max(desired.y, -s.position.y) }
+      applyWalkMove(s, desired, allowed, s.position.y + allowed.y <= 0, dt)
+      t += dt
+    }
+    const g = DEFAULT_WALK_SETTINGS.gravity * DEFAULT_WALK_SETTINGS.fallGravity
+    expect(t).toBeCloseTo(Math.sqrt((2 * 30) / g), 1)
   })
 
   it('stops pushing into a wall', () => {

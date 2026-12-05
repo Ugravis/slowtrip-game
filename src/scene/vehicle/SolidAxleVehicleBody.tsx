@@ -9,13 +9,21 @@ import {
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleSim } from '@/game/vehicle'
+import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
+import { CockpitView } from './CockpitView'
+import { CargoBayView } from './CargoBayView'
+import { InteriorView } from './InteriorView'
+import { vehicleCargo } from '@/state/cargoStore'
+import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
+import { TowPointView } from './TowPointView'
+import { VehicleHitch } from './HitchView'
+import { WinchView } from './WinchView'
 import { ChassisFrame } from './ChassisFrame'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from './SolidAxleRig'
 import { useVehicleLoop } from './useVehicleLoop'
@@ -25,7 +33,7 @@ const CHASSIS_GROUPS = interactionGroups([1])
 const AXLE_GROUPS = interactionGroups([AXLE_GROUP], [0, AXLE_GROUP])
 
 interface Props {
-  id: 'solidAxle' | 'truck' | 'military'
+  id: VehicleId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   chassisRef: RefObject<Group | null>
@@ -74,7 +82,14 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
           <BodyShell spec={spec} />
           <ChassisFrame spec={spec} anchors={springTops} />
           <Headlights spec={spec} on={lights} />
-          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
+          <FuelTankView id={id} spec={spec} />
+          <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+          {spec.interior && <InteriorView id={id} spec={spec.interior} body={chassisBody} />}
+          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
+        <VehicleHitch id={id} />
+          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
         </group>
       </RigidBody>
       {spec.axles.map((_, axle) => {

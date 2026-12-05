@@ -13,3 +13,13 @@ body,
   width: 100%;
   height: 100%;
 }
+
+/* A parking brake holding the vehicle back (the vehicle bar's P, the winch menu's): its background blinks. */
+@keyframes brake-blink {
+  from {
+    background: #c83c2c;
+  }
+  to {
+    background: #ff8a3d;
+  }
+}

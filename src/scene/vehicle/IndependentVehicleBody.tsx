@@ -2,17 +2,25 @@ import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@rea
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleSim } from '@/game/vehicle'
+import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
+import { CargoBayView } from './CargoBayView'
+import { InteriorView } from './InteriorView'
+import { vehicleCargo } from '@/state/cargoStore'
+import { FuelTankView } from './FuelTankView'
 import { Headlights } from './Headlights'
+import { TowPointView } from './TowPointView'
+import { VehicleHitch } from './HitchView'
+import { WinchView } from './WinchView'
 import { IndependentRig } from './IndependentRig'
+import { CockpitView } from './CockpitView'
 
 interface Props {
-  id: 'independent' | 'sedan' | 'gt3'
+  id: VehicleId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   /** Visual root following the interpolated chassis transform; read by the chase camera. */
@@ -50,8 +58,15 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
       <group ref={chassisRef}>
         <BodyShell spec={spec} />
         <Headlights spec={spec} on={lights} />
+        <FuelTankView id={id} spec={spec} />
+        <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+        {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} />}
+        {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
+        <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
+        <VehicleHitch id={id} />
         <IndependentRig spec={spec} sim={sim} />
-        <Driveline spec={spec} sim={sim} chassisRef={chassisRef} />
+        <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+        <Driveline spec={spec} sim={sim} chassisRef={chassisRef} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
       </group>
     </RigidBody>
   )

@@ -36,12 +36,48 @@
 .vehicle-hud__tag {
   width: 22px;
   height: 22px;
+  padding: 0;
   border-radius: 4px;
   display: grid;
   place-items: center;
+  font: inherit;
   font-weight: 700;
   border: 1px solid rgb(255 255 255 / 0.35);
+  background: none;
   color: rgb(255 255 255 / 0.4);
+  /* The panel lets clicks through; its toggles take them. */
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.vehicle-hud__tag:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 0.8);
+}
+.vehicle-hud__tag:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Key to press, just above the panel. */
+.vehicle-hud__hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  white-space: nowrap;
+}
+.vehicle-hud__hint kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 5px;
+  margin-right: 2px;
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: 3px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
 }
 .vehicle-hud__brake.is-on {
   background: #c83c2c;
@@ -53,26 +89,18 @@
   border-color: #e8c040;
   color: #222;
 }
-/* Drivetrain tags: the driveline's driven color. */
-.vehicle-hud__tag--wide {
-  width: 34px;
-}
-.vehicle-hud__drive {
-  font-size: 10px;
-}
-.vehicle-hud__drive.is-on {
+.vehicle-hud__engine.is-on {
   background: #2a6fdb;
   border-color: #2a6fdb;
   color: #fff;
 }
+/* Pedal pressed with the engine off. */
+.vehicle-hud__engine.is-blocked {
+  animation: brake-blink 0.6s steps(2, jump-none) infinite;
+}
 /* Throttle pressed against the parking brake. */
 .vehicle-hud.is-blocked .vehicle-hud__brake {
-  animation: vehicle-hud-blink 0.5s steps(2) infinite;
-}
-@keyframes vehicle-hud-blink {
-  50% {
-    opacity: 0.3;
-  }
+  animation: brake-blink 0.6s steps(2, jump-none) infinite;
 }
 /* Touch, portrait: no room between the joystick and the button grid (4 rows of 56px): sit above them. */
 @media (max-width: 640px) {

@@ -67,6 +67,38 @@ describe('test lab layout', () => {
         expect(Math.hypot(samples[i]!.x - samples[j]!.x, samples[i]!.z - samples[j]!.z)).toBeGreaterThan(10.5)
   })
 
+  it('lays the winch park lanes clear of every other station, their bollards on the ground', () => {
+    const park = layout.stations.filter((st) => st.id.startsWith('winch-'))
+    expect(park).toHaveLength(6)
+    for (const st of park) {
+      const b = st.bounds
+      for (const other of layout.stations) {
+        if (other === st) continue
+        const o = other.bounds
+        const overlaps = b.minX < o.maxX && b.maxX > o.minX && b.minZ < o.maxZ && b.maxZ > o.minZ
+        expect(overlaps, `${st.id} / ${other.id}`).toBe(false)
+      }
+    }
+    for (const bl of layout.bollards) expect(bl.base.y).toBeCloseTo(labHeightAt(layout, bl.base.x, bl.base.z), 1)
+  })
+
+  it('anchors big boulders, stumps and trees, with unique ids', () => {
+    const kinds = new Set(layout.anchors.map((a) => a.kind))
+    expect([...kinds].sort()).toEqual(['bollard', 'rock', 'stump', 'tree'])
+    expect(new Set(layout.anchors.map((a) => a.id)).size).toBe(layout.anchors.length)
+  })
+
+  it('keeps boulder and stump anchors apart: one per cluster', () => {
+    const props = layout.anchors.filter((a) => a.kind !== 'bollard')
+    for (let i = 0; i < props.length; i++)
+      for (let j = i + 1; j < props.length; j++) {
+        if (props[i]!.kind === 'tree' && props[j]!.kind === 'tree') continue
+        const a = props[i]!.position
+        const b = props[j]!.position
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(4)
+      }
+  })
+
   it('builds a trimesh-safe mesh', () => {
     const mesh = buildBlockMesh(layout.blocks)
     const n = mesh.positions.length / 3

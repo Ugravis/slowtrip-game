@@ -54,6 +54,8 @@ export const curvatureFor = (leadAngle: number, center: number, leadZ: number): 
 export class Steering {
   /** Wheel angles for this step, in radians, positive right (follows `wheels`). */
   readonly angles: number[]
+  /** Lead axle's angle as of the last step, in radians, positive right: the steering wheel follows it. */
+  lead = 0
   /** Rear steering engagement, 0 centered to 1 fully engaged (HUD). */
   engagement = 0
   readonly hasRearSteer: boolean
@@ -81,6 +83,7 @@ export class Steering {
 
   /** Sets `angles` for the lead angle `lead` (the drive command's steer). */
   update(lead: number, rearSteer: boolean, forwardSpeed: number, dt: number): void {
+    this.lead = lead
     const want = this.hasRearSteer && rearSteer && Math.abs(forwardSpeed) < REAR_STEER_LOCK_SPEED ? 1 : 0
     this.engagement += (want - this.engagement) * (1 - Math.exp(-dt / REAR_STEER_TAU))
     if (this.engagement < 1e-3) this.engagement = 0
@@ -102,6 +105,7 @@ export class Steering {
 
   reset(): void {
     this.engagement = 0
+    this.lead = 0
     this.angles.fill(0)
   }
 }

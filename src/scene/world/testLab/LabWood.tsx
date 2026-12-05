@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh } from 'three'
 import { woodRotation, type LabWood as Wood } from '@/game/world/testLab'
 import { useDebugStore } from '@/state/debugStore'
+import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 
 const BARK = ['#5a4330', '#6b5038', '#4a3a2c', '#776048'].map((c) => new Color(c))
 const STUMP = new Color('#8a6a48')
@@ -49,7 +50,7 @@ export const LabWood = ({ wood }: { wood: Wood[] }) => {
       <instancedMesh ref={mesh} args={[undefined, material, wood.length]}>
         <cylinderGeometry args={[1, 1, 1, 8]} />
       </instancedMesh>
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} collisionGroups={STATIC_COLLIDER_GROUPS}>
         {wood.map((w, i) => (
           <CylinderCollider key={i} args={[w.length / 2, w.radius]} position={poses[i]!.position} quaternion={poses[i]!.quaternion} />
         ))}

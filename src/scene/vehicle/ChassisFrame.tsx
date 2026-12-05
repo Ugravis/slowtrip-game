@@ -1,18 +1,16 @@
 import { useEffect, useMemo } from 'react'
 import type { Vector3 } from 'three'
-import { bodyBounds, type VehicleSpec } from '@/game/vehicle'
+import { RAIL_X, buildFrameLayout, frameRails, type VehicleSpec } from '@/game/vehicle'
 import { ANCHOR_COLOR, ghost, metal } from './materials'
 
-/** Ladder frame rails, in chassis space. */
-export const RAIL_X = 0.45
-export const RAIL_Y = -0.06
-const RAIL_H = 0.12
+export { RAIL_X }
 
 /**
  * See-through ladder frame (the chassis body is one rigid body: the frame is a
  * reading aid), opaque spring brackets at the simulated top anchors, and the
- * center of mass the simulation uses. Road cars (`roadLayout`) are unibodies: only
- * a subframe across each axle, the spring anchors sitting in the body's towers.
+ * center of mass the simulation uses. Road cars (`roadLayout`) are unibodies: low
+ * floor rails cut around the wheels (see `buildFrameLayout`), the spring anchors
+ * sitting in the body's towers.
  */
 export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Vector3[] }) => {
   const materials = useMemo(() => ({ frame: ghost(), bracket: metal('#4b5560'), com: metal('#f0c419', 0.4), anchor: metal(ANCHOR_COLOR) }), [])
@@ -22,24 +20,15 @@ export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Ve
     },
     [materials],
   )
-  const { min, max } = bodyBounds(spec)
-  const length = max.z - min.z - 0.2
   const unibody = spec.roadLayout !== undefined
-  const axleZ = spec.axles.map((a) => a.z)
-  const crossZ = unibody ? axleZ : [min.z + 0.15, ...axleZ, max.z - 0.15]
-  const railBottom = RAIL_Y - RAIL_H / 2
+  const frame = useMemo(() => buildFrameLayout(spec), [spec])
+  const railBottom = frameRails(spec).bottom
 
   return (
     <group>
-      {!unibody &&
-        [-1, 1].map((side) => (
-          <mesh key={side} material={materials.frame} position={[side * RAIL_X, RAIL_Y, (min.z + max.z) / 2]} renderOrder={1}>
-            <boxGeometry args={[0.1, RAIL_H, length]} />
-          </mesh>
-        ))}
-      {crossZ.map((z) => (
-        <mesh key={z} material={materials.frame} position={[0, RAIL_Y, z]} renderOrder={1}>
-          <boxGeometry args={[RAIL_X * 2, 0.08, 0.08]} />
+      {[...frame.rails, ...frame.crossmembers].map((b, i) => (
+        <mesh key={i} material={materials.frame} position={[b.center.x, b.center.y, b.center.z]} renderOrder={1}>
+          <boxGeometry args={b.size} />
         </mesh>
       ))}
       {/* Brackets from the rail out to each spring anchor, which they hold from above. */}
@@ -53,8 +42,9 @@ export const ChassisFrame = ({ spec, anchors }: { spec: VehicleSpec; anchors: Ve
         const side = Math.sign(a.x)
         const inner = RAIL_X
         const outer = Math.abs(a.x) + 0.09
-        const bottom = railBottom
-        const top = a.y + 0.03
+        // Up from the rail to the anchor, or down to it when the anchor hangs below the rail (lift brackets).
+        const bottom = Math.min(railBottom, a.y - 0.03)
+        const top = Math.max(railBottom, a.y + 0.03)
         return (
           <group key={i}>
             <mesh

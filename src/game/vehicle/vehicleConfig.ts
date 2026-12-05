@@ -1,6 +1,13 @@
 import type { Vec3 } from '@/game/core/math'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
+import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
+import type { TowPointSpec, WinchSpec } from '@/game/winch'
+import type { CargoBaySpec } from '@/game/cargo'
+import { CAMPER_FITOUT, CAMPER_GARAGE } from '@/game/interior/camperFitout'
+import type { InteriorSpec } from '@/game/interior/interiorSpec'
+import type { HitchSpec } from '@/game/trailer/hitch'
+import type { CockpitSpec } from './cockpit'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -14,6 +21,11 @@ interface VehicleSpecBase {
   centerOfMass: Vec3
   /** Body boxes in chassis space: the chassis colliders, also drawn as the see-through body. */
   body: BodyVolume[]
+  /**
+   * Driver's seat, pedals and steering wheel, rendering and first-person view only: the eyes sit in
+   * the seated mannequin's head (see `cockpitEye`). Every vehicle has one (`VehicleDefinition`); trailers none.
+   */
+  cockpit?: CockpitSpec
   /** Distance between the front axle and the rear axle (or rear bogie center), in meters. */
   wheelBase: number
   /** Axles from front to back: position along the chassis and role. */
@@ -39,8 +51,72 @@ interface VehicleSpecBase {
    * Absent: ladder frame, engine up front and a transfer case. Rendering only.
    */
   roadLayout?: 'transverse' | 'mid'
+  /**
+   * Engine and its compartment, rendering only (see `buildDrivelineLayout`). The engine stands level,
+   * as low as the axles under it allow: its sump clears their top by at least 5 cm at rest.
+   */
+  engine: EngineSpec
+  /**
+   * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
+   * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails, low along
+   * the sills and cut around each axle (see `buildFrameLayout`).
+   */
+  frame?: { bottom: number; top: number; front?: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
+  /**
+   * Tail lamps on a bar across the frame end (trucks with no rear body): their spread from the center
+   * line and height, chassis space. Absent: in the body's rear face, at the headlights' height.
+   */
+  tailLamps?: { x: number; y: number }
+  /**
+   * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
+   * center line, center height and height, chassis space. In place of the usual ones.
+   */
+  tailLampPillars?: { x: number; y: number; height: number }
+  /** Tank, filler and consumption figures. */
+  fuel: FuelSpec
+  /** Damage points taken before the engine breaks: `DEFAULT_CAPACITY` when absent, more for vehicles built to take hits (see `VehicleDamage`). */
+  damageCapacity?: number
+  /**
+   * Winches, the default one (picked first) first; none on road cars. Each is rated from the
+   * vehicle's weight (see `Winch`).
+   */
+  winches?: WinchSpec[]
+  /** Load bay, if the vehicle has room to haul goods: the race car has none. */
+  cargo?: CargoBaySpec
+  /** A room the walker can step into through its doors (a camper fit-out), if any. */
+  interior?: InteriorSpec
+  /**
+   * Tow points, front, rear and on both sides: where another vehicle's winch cable hooks (never
+   * this vehicle's own). Recovery points on off-roaders, on the ladder frame (its ends, under the
+   * rails on the sides: rail bottom at chassis y -0.12); screw-in tow eyes in road cars' bumpers and
+   * sills. The front one sits on the center line, under the winch where there is one.
+   */
+  towPoints: TowPointSpec[]
+  /** Trailer hitch at the rear, if any (see `HitchKind`). */
+  hitch?: HitchSpec
+  /** Gooseneck ball in a pick-up's bed, if any: kept alongside the rear hitch, in place of the bed's room for goods. */
+  gooseneck?: HitchSpec
+  /**
+   * Spring rate of each axle relative to the tuning's, when the wheels carry only part of the weight
+   * (a trailer's coupler takes the rest). Absent: rated from the weight spread (see `axleSpringScales`).
+   */
+  springScales?: number[]
+}
+
+export interface EngineSpec {
+  /**
+   * Engine bounding box (x across, y up, z along), chassis space, with its manifolds, ancillaries and
+   * sump; the crankshaft sits at `CRANK_HEIGHT` of its height. Lengthwise on a ladder frame, the sump
+   * is stepped: shallow over the front axle (`SUMP_FRONT`, `SUMP_STEP`), deep behind it.
+   */
+  center: Vec3
+  size: Vec3
+  /** Engine compartment: under the hood, or under the cab and up into its tunnel on a cab-over truck. */
+  bay: { center: Vec3; size: Vec3 }
+  /** Transfer case drop, input to output, in meters: all-wheel drive only. */
+  transferDrop?: number
 }
 
 /** Independent suspension: one Rapier ray per wheel, each with its own spring. */
@@ -65,7 +141,10 @@ export interface SolidAxleSpec extends VehicleSpecBase {
   /** Axle housing collider (half extents, centered on the axle) and differential ball radius. */
   housingHalfExtents: Vec3
   diffRadius: number
-  /** Tire vertical stiffness (N/m) and damping (N·s/m). */
+  /**
+   * Tire vertical stiffness (N/m) and damping (N·s/m). The damping stays light (ratio ≈ 0.1 on the
+   * axle): it pushes hardest the instant a tire meets a rock, which throws the light axle up.
+   */
   tireStiffness: number
   tireDamping: number
 }
@@ -162,29 +241,148 @@ export interface VehicleTuning {
   steerFadeSpeed: number
   /** Steering speed, in radians per second. */
   steerRate: number
+  /**
+   * Arcade roll assist past a few degrees of roll, in 1/s² per radian (see `assistRoll`): road tractors
+   * and their semitrailers, which a loaded turn would otherwise tip over. Absent: none.
+   */
+  rollAssist?: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'solidAxle' | 'truck' | 'military'
+export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'van' | 'van4x4' | 'solidAxle' | 'truck' | 'tractor' | 'heavyTractor' | 'rigidTruck' | 'military'
 
-const SHARED_BODY = {
+/**
+ * The solid-axle 4x4: a full-size crew-cab pick-up with an 8 ft bed, after a Ford F-250: 6.6 m long,
+ * 4.47 m wheelbase, the cab's back 1.52 m ahead of the rear axle. Long enough for a gooseneck ball over
+ * the axle with room for a caravan's nose to swing round behind the cab.
+ */
+const F250_BODY = {
+  // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
+  // side ones on the rock sliders between the axles.
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.12, z: -3.155 } },
+    { label: 'rear', mount: { x: 0, y: 0.08, z: 3.385 } },
+    { label: 'left', mount: { x: -0.98, y: -0.1, z: 0 } },
+    { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
+  ] satisfies TowPointSpec[],
   centerOfMass: { x: 0, y: 0.05, z: 0 },
+  // 7.3 L petrol V8, lengthwise behind the front axle (front-mid), up to the firewall, under the hood;
+  // the front differential under the sump's shallow end.
+  engine: {
+    center: { x: 0, y: 0.08, z: -2.15 },
+    size: { x: 0.75, y: 0.7, z: 0.9 },
+    // Down to the skid plate, just under the sump.
+    bay: { center: { x: 0, y: 0.195, z: -2.43 }, size: { x: 1.6, y: 1.01, z: 1.49 } },
+    transferDrop: 0.31,
+  },
+  frame: { bottom: -0.12, top: 0 },
   body: [
     // Lower body: hood, doors and bed sides.
-    { halfExtents: { x: 0.95, y: 0.35, z: 2.45 }, center: { x: 0, y: 0.35, z: 0 } },
-    // Cab.
-    { halfExtents: { x: 0.89, y: 0.35, z: 0.875 }, center: { x: 0, y: 1.05, z: 0.05 } },
+    { halfExtents: { x: 0.95, y: 0.35, z: 3.3 }, center: { x: 0, y: 0.35, z: 0.115 } },
+    // Crew cab, two rows of seats: from the windshield's foot to 1.52 m ahead of the rear axle.
+    { halfExtents: { x: 0.89, y: 0.35, z: 1.2 }, center: { x: 0, y: 1.05, z: -0.485 } },
   ],
-  wheelBase: 2.9,
+  // Front row; floor on the frame, heels at the firewall; an SUV seat, the wheel well up between the knees.
+  cockpit: {
+    hip: { x: -0.42, y: 0.38, z: -0.91 },
+    recline: 0.38,
+    heel: { y: 0.05, z: -1.56 },
+    wheel: { center: { x: -0.42, y: 0.75, z: -1.19 }, radius: 0.19, tilt: 0.45, ratio: 17 },
+  },
+  // 8 ft bed behind the cab: from the bed floor, inside the lower body's sides, up past their top.
+  cargo: { center: { x: 0, y: 0.7, z: 2.065 }, halfExtents: { x: 0.8, y: 0.4, z: 1.22 }, maxMass: 1200, maxVolume: 2.4 },
+  wheelBase: 4.47,
   // Rear-wheel drive; the front axle joins with all-wheel drive.
   axles: [
-    { z: -1.45, steer: 1, driven: false },
-    { z: 1.45, steer: 0, driven: true },
+    { z: -2.235, steer: 1, driven: false },
+    { z: 2.235, steer: 0, driven: true },
   ],
   track: 1.75,
   wheelRadius: 0.46,
   wheelWidth: 0.34,
   driveline: FULL_DRIVELINE,
 }
+
+/**
+ * The full-size pick-up: a 140 L steel tank hung outside the left frame rail, from the cab's back to
+ * the rear wheel; the filler sits on the left flank above it. The 7.3 L petrol V8 drinks about 1.6
+ * times the mid-size pick-up's V6: twice its idle, near twice its full-power flow.
+ */
+const F250_FUEL: FuelSpec = {
+  capacity: 140,
+  idleFlow: 2,
+  fullFlow: 80,
+  fillRate: 40,
+  tanks: [{ shape: 'box', center: { x: -0.69, y: -0.19, z: 1.225 }, size: { x: 0.42, y: 0.38, z: 0.9 } }],
+  filler: { x: -0.95, y: 0.5, z: 1.25 },
+}
+
+/** The full-size pick-up: electric winch behind the front bumper. */
+const F250_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -3.235 } }
+
+/**
+ * The independent 4x4: a European mid-size double-cab pick-up, after a Ford Ranger: 5.37 m long, 1.87 m
+ * wide, 1.86 m high, 3.27 m wheelbase, a 1.55 m bed behind a four-door cab. The frame's top rides
+ * 0.65 m up (0.85 m on the full-size one).
+ */
+const RANGER_BODY = {
+  // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
+  // side ones on the rock sliders between the axles.
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.02, z: -2.505 } },
+    { label: 'rear', mount: { x: 0, y: 0.08, z: 2.805 } },
+    { label: 'left', mount: { x: -0.95, y: -0.03, z: 0 } },
+    { label: 'right', mount: { x: 0.95, y: -0.03, z: 0 } },
+  ] satisfies TowPointSpec[],
+  // 3.0 L V6, lengthwise behind the front axle (front-mid), up to the firewall, under the hood; the
+  // front differential under the sump's shallow end.
+  engine: {
+    center: { x: 0, y: 0.13, z: -1.385 },
+    size: { x: 0.6, y: 0.7, z: 0.75 },
+    // Down to the skid plate, just under the sump; up to the hood.
+    bay: { center: { x: 0, y: 0.18, z: -1.72 }, size: { x: 1.45, y: 0.98, z: 1.6 } },
+    transferDrop: 0.31,
+  },
+  frame: { bottom: -0.12, top: 0 },
+  body: [
+    // Lower body: hood, doors and bed sides, their top 1.32 m up.
+    { halfExtents: { x: 0.935, y: 0.335, z: 2.685 }, center: { x: 0, y: 0.335, z: 0.15 } },
+    // Double cab, two rows of seats, its roof 1.86 m up.
+    { halfExtents: { x: 0.87, y: 0.27, z: 1.025 }, center: { x: 0, y: 0.94, z: 0.105 } },
+  ],
+  // Front row, about 0.95 m up; floor on the frame, heels at the firewall, the wheel well up between the knees.
+  cockpit: {
+    hip: { x: -0.4, y: 0.3, z: -0.145 },
+    recline: 0.38,
+    heel: { y: 0.02, z: -0.795 },
+    wheel: { center: { x: -0.4, y: 0.65, z: -0.425 }, radius: 0.19, tilt: 0.45, ratio: 17 },
+  },
+  // Bed behind the cab: from the bed floor (0.84 m up), inside the lower body's sides, up past their top.
+  cargo: { center: { x: 0, y: 0.6, z: 1.99 }, halfExtents: { x: 0.78, y: 0.41, z: 0.77 }, maxMass: 1000, maxVolume: 1.6 },
+  wheelBase: 3.27,
+  // Rear-wheel drive; the front axle joins with all-wheel drive.
+  axles: [
+    { z: -1.635, steer: 1, driven: false },
+    { z: 1.635, steer: 0, driven: true },
+  ],
+  // 265/60 R18 tires.
+  track: 1.62,
+  wheelRadius: 0.39,
+  wheelWidth: 0.265,
+  driveline: FULL_DRIVELINE,
+}
+
+/** The mid-size pick-up: an 80 L tank ahead of the rear wheels, under the cab's back; the filler on the bed's flank. V6. */
+const RANGER_FUEL: FuelSpec = {
+  capacity: 80,
+  idleFlow: 1,
+  fullFlow: 45,
+  fillRate: 40,
+  tanks: [{ shape: 'box', center: { x: -0.62, y: -0.15, z: 0.55 }, size: { x: 0.38, y: 0.3, z: 0.75 } }],
+  filler: { x: -0.93, y: 0.45, z: 1.25 },
+}
+
+/** The mid-size pick-up: electric winch behind the front bumper. */
+const RANGER_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.2, z: -2.585 } }
 
 const SHARED_DRIVE = {
   frictionSlip: 1.3,
@@ -204,21 +402,118 @@ const SHARED_DRIVE = {
   steerRate: 1.8,
 }
 
+/** The full-size pick-up weighs about 45 % more than `SHARED_DRIVE` is rated for: as much more force and braking. */
+const F250_DRIVE = {
+  // 9200 N in all: 4600 per rear wheel in 2WD.
+  engineForce: 2300,
+  brake: 85,
+  handbrake: 200,
+}
+
+/** The mid-size pick-up weighs about 20 % more than `SHARED_DRIVE` is rated for. */
+const RANGER_DRIVE = {
+  // 7800 N in all: 3900 per rear wheel in 2WD.
+  engineForce: 1950,
+  brake: 72,
+  handbrake: 170,
+}
+
+/** What a vehicle is for, shown on the blueprint page: road car, off-roader, van or truck. */
+export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
+
 export interface VehicleDefinition {
-  spec: VehicleSpec
+  category: VehicleCategory
+  spec: VehicleSpec & { cockpit: CockpitSpec }
   tuning: VehicleTuning
 }
 
 /** Road cars: one driven axle, open differentials, no transfer case. */
 const ROAD_DRIVELINE: DrivelineSpec = { allWheelDrive: false, diffLock: false }
 
+/** Both panel vans: a long high-roof van on a ladder frame. Screw-in tow eyes in the bumpers and sills. */
+const VAN_BODY = {
+  towPoints: [
+    { label: 'front', mount: { x: 0, y: -0.35, z: -2.85 } },
+    // On the rear bumper, above the hitch.
+    { label: 'rear', mount: { x: 0, y: -0.15, z: 3.14 } },
+    { label: 'left', mount: { x: -1.02, y: -0.45, z: 0 } },
+    { label: 'right', mount: { x: 1.02, y: -0.45, z: 0 } },
+  ] satisfies TowPointSpec[],
+  // Diesel four-cylinder and a 9-speed automatic, its spread narrowed like the 4x4s' (1st puts down the engine force).
+  gearbox: { ratios: [5.6, 4.1, 3.0, 2.3, 1.85, 1.5, 1.27, 1.12, 1], idleRpm: 750, peakRpm: 3200, maxRpm: 4200, lowRange: false, converterRatio: 2 },
+  // About 0.4 m above the sills, nose-heavy: engine up front, empty load box.
+  centerOfMass: { x: 0, y: 0.1, z: -0.3 },
+  // Diesel four, lengthwise over the front axle under the short hood, its rear under the dash: the
+  // gearbox runs under the cab floor.
+  engine: {
+    center: { x: 0, y: -0.145, z: -1.725 },
+    size: { x: 0.6, y: 0.65, z: 0.7 },
+    bay: { center: { x: 0, y: -0.075, z: -2.05 }, size: { x: 1.6, y: 0.95, z: 1.4 } },
+    transferDrop: 0.36,
+  },
+  // Rails under the floor, a little above the wheel hubs.
+  frame: { bottom: -0.32, top: -0.2 },
+  body: [
+    // Short hood, from the bumper to the windscreen's foot.
+    { halfExtents: { x: 1.0, y: 0.46, z: 0.535 }, center: { x: 0, y: -0.06, z: -2.285 } },
+    // Cab and high-roof load box in one, sills to roof: no face between them (the camper's room runs
+    // through both).
+    { halfExtents: { x: 1.0, y: 1.2, z: 2.43 }, center: { x: 0, y: 0.68, z: 0.68 } },
+  ],
+  // Upright seat (12°) high in the cab, floor 0.75 m up on the van: thighs level, shins near upright,
+  // heels at the firewall; a flatter wheel.
+  cockpit: {
+    hip: { x: -0.5, y: 0.33, z: -0.75 },
+    recline: 0.21,
+    heel: { y: -0.1, z: -1.25 },
+    wheel: { center: { x: -0.5, y: 0.74, z: -1.08 }, radius: 0.19, tilt: 0.75, ratio: 17 },
+  },
+  // Inside the load box, from its floor to the roof.
+  cargo: { center: { x: 0, y: 0.91, z: 1.425 }, halfExtents: { x: 0.88, y: 0.95, z: 1.625 }, maxMass: 1300, maxVolume: 9.5 },
+  wheelBase: 3.665,
+  // Rear-wheel drive; on the 4x4 the front axle joins with all-wheel drive.
+  axles: [
+    { z: -1.8325, steer: 1, driven: false },
+    { z: 1.8325, steer: 0, driven: true },
+  ],
+  track: 1.72,
+  lampY: 0.25,
+  // 80 L tank under the floor, ahead of the rear axle; filler on the left, behind the driver's door.
+  fuel: {
+    capacity: 80,
+    idleFlow: 0.9,
+    fullFlow: 40,
+    fillRate: 40,
+    tanks: [{ shape: 'box', center: { x: -0.45, y: -0.4, z: 0.6 }, size: { x: 0.6, y: 0.22, z: 0.7 } }],
+    filler: { x: -1.0, y: 0.15, z: -0.2 },
+  } satisfies FuelSpec,
+}
+
+const VAN_DRIVE = {
+  ...SHARED_DRIVE,
+  reverseRatio: 0.5,
+  steerFadeSpeed: 40,
+  maxSteer: 0.55,
+  highSpeedSteer: 0.25,
+  steerRate: 1.6,
+}
+
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
-  // Listed in spawn order, left to right (see `buildSpawnLayout`).
+  // Listed in spawn order, left to right (see `buildSpawnLayout`): lightest to heaviest.
   gt3: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'GT3 race car',
+      // Screw-in tow eyes, low in the bumpers.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.45, z: -2.38 } },
+        { label: 'rear', mount: { x: 0, y: -0.4, z: 2.28 } },
+        { label: 'left', mount: { x: -1.05, y: -0.55, z: 0 } },
+        { label: 'right', mount: { x: 1.05, y: -0.55, z: 0 } },
+      ],
       mass: 1300,
+      damageCapacity: 600,
       // Flat-six revving to 9000 rpm, close-ratio box. A racing clutch rather than a converter:
       // little multiplication at launch.
       gearbox: { ratios: [2.9, 2.2, 1.75, 1.45, 1.2, 1], idleRpm: 1200, peakRpm: 7000, maxRpm: 9000, lowRange: false, converterRatio: 1.5 },
@@ -233,6 +528,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Rear wing.
         { halfExtents: { x: 0.85, y: 0.04, z: 0.18 }, center: { x: 0, y: 0.47, z: 2.05 } },
       ],
+      // Race seat 36 cm off the ground, lying back ahead of the engine; legs out to the pedals behind the
+      // front axle, a small upright wheel close to the chest, quick steering.
+      cockpit: {
+        hip: { x: -0.38, y: -0.39, z: -0.3 },
+        recline: 0.55,
+        heel: { y: -0.62, z: -1.06 },
+        wheel: { center: { x: -0.38, y: -0.06, z: -0.47 }, radius: 0.165, tilt: 0.25, ratio: 12 },
+      },
       wheelBase: 2.6,
       // Rear-wheel drive.
       axles: [
@@ -247,6 +550,24 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.55,
       lampY: -0.25,
       roadLayout: 'mid',
+      // Floor rails along the sills, under the engine and the tank.
+      frame: { bottom: -0.65, top: -0.55 },
+      // Flat-six, wide and low, lengthwise between the cockpit and the rear axle; transaxle behind it.
+      engine: {
+        center: { x: 0, y: -0.3, z: 0.6 },
+        size: { x: 0.85, y: 0.5, z: 0.65 },
+        // Behind the seat, under the engine cover, back to the diffuser.
+        bay: { center: { x: 0, y: -0.2, z: 1.05 }, size: { x: 1.3, y: 0.85, z: 1.8 } },
+      },
+      // 100 L safety cell ahead of the cockpit, away from the engine; quick-fill coupling under the hood lid.
+      fuel: {
+        capacity: 100,
+        idleFlow: 1.6,
+        fullFlow: 120,
+        fillRate: 120,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.38, z: -0.7 }, size: { x: 0.8, y: 0.35, z: 0.4 } }],
+        filler: { x: 0.35, y: 0.02, z: -0.85 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -275,10 +596,22 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   sedan: {
+    category: 'car',
     spec: {
       kind: 'independent',
       name: 'Compact sedan',
+      // Detachable tow ball under the rear bumper, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.26, z: 2.45 } },
+      // Screw-in tow eyes, low in the bumpers.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.3, z: -2.25 } },
+        // Under the tow ball.
+        { label: 'rear', mount: { x: 0, y: -0.42, z: 2.3 } },
+        { label: 'left', mount: { x: -0.92, y: -0.45, z: 0 } },
+        { label: 'right', mount: { x: 0.92, y: -0.45, z: 0 } },
+      ],
       mass: 1300,
+      damageCapacity: 800,
       // Small turbo petrol engine; 6th reaches the top speed at the governed speed (no air drag).
       gearbox: { ratios: [3.6, 2.3, 1.65, 1.3, 1.12, 1], idleRpm: 750, peakRpm: 4800, maxRpm: 6500, lowRange: false, converterRatio: 2 },
       driveline: ROAD_DRIVELINE,
@@ -290,6 +623,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cabin.
         { halfExtents: { x: 0.72, y: 0.295, z: 1.25 }, center: { x: 0, y: 0.475, z: 0.15 } },
       ],
+      // City car: seat 58 cm off the ground, 33 cm over the floor; eyes about 1.25 m up.
+      cockpit: {
+        hip: { x: -0.36, y: -0.13, z: 0 },
+        recline: 0.4,
+        heel: { y: -0.46, z: -0.72 },
+        wheel: { center: { x: -0.36, y: 0.22, z: -0.3 }, radius: 0.185, tilt: 0.4, ratio: 15 },
+      },
+      // Boot behind the cabin, inside the lower body.
+      cargo: { center: { x: 0, y: -0.1, z: 1.82 }, halfExtents: { x: 0.6, y: 0.25, z: 0.37 }, maxMass: 300, maxVolume: 0.4 },
       wheelBase: 2.65,
       // Front-wheel drive.
       axles: [
@@ -303,6 +645,23 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       springSpacing: 0.5,
       lampY: 0,
       roadLayout: 'transverse',
+      // Floor rails along the sills, under the engine and the tank.
+      frame: { bottom: -0.53, top: -0.43 },
+      // 1.5 L four across, just ahead of the front axle, the gearbox at its left end.
+      engine: {
+        center: { x: 0.1, y: -0.13, z: -1.45 },
+        size: { x: 0.65, y: 0.58, z: 0.5 },
+        bay: { center: { x: 0, y: -0.16, z: -1.625 }, size: { x: 1.5, y: 0.68, z: 1.05 } },
+      },
+      // 50 L plastic tank under the rear seat, ahead of the rear axle; filler on the right rear quarter.
+      fuel: {
+        capacity: 50,
+        idleFlow: 0.7,
+        fullFlow: 35,
+        fillRate: 40,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.42, z: 0.75 }, size: { x: 0.8, y: 0.2, z: 0.35 } }],
+        filler: { x: 0.89, y: 0.05, z: 1.6 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -329,19 +688,26 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   independent: {
+    category: 'offroad',
     spec: {
-      ...SHARED_BODY,
+      ...RANGER_BODY,
+      fuel: RANGER_FUEL,
       kind: 'independent',
       name: 'Independent 4x4',
-      mass: 1800,
+      // Tow ball on a drop plate under the rear crossmember, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.2, z: 2.955 } },
+      winches: [RANGER_WINCH],
+      mass: 2100,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       // Engine and gearbox sit low between the arms, under the frame rails.
       centerOfMass: { x: 0, y: -0.05, z: 0 },
-      mountHeight: 0,
+      // Spring mounts 13 cm up: the frame's top rides 0.65 m up on the smaller wheels.
+      mountHeight: 0.13,
       springSpacing: 0.55,
     },
     tuning: {
       ...SHARED_DRIVE,
+      ...RANGER_DRIVE,
       stiffness: 22,
       compression: 1.6,
       relaxation: 2.2,
@@ -350,15 +716,124 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Light sway bars and a raised roll center: it leans like the solid axle but no longer rolls
       // over in fast turns. Stiffer bars flatten the body without adding rollover margin.
       antiRoll: 15,
-      rollCenter: 0.25,
+      rollCenter: 0.15,
+    },
+  },
+  van: {
+    category: 'van',
+    spec: {
+      ...VAN_BODY,
+      // Independent front and rear (one suspension kind per vehicle).
+      kind: 'independent',
+      name: 'Panel van',
+      // Tow ball under the rear doors, at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'ball', mount: { x: 0, y: -0.4, z: 3.28 } },
+      mass: 2200,
+      damageCapacity: 900,
+      driveline: ROAD_DRIVELINE,
+      wheelRadius: 0.36,
+      wheelWidth: 0.235,
+      // Spring mounts dropped below the frame: the body rides high on 4x4-length springs.
+      mountHeight: -0.1,
+      springSpacing: 0.55,
+    },
+    tuning: {
+      ...VAN_DRIVE,
+      // About 1.5 Hz with an 11 cm static sag; damping ratio ≈ 0.35 / 0.5. Sills about 33 cm off the ground.
+      stiffness: 22,
+      compression: 1.6,
+      relaxation: 2.3,
+      restLength: 0.5,
+      // Enough travel not to bottom out over bumps at speed.
+      maxTravel: 0.26,
+      // Tall body: firm bars, and a roll center high enough that it leans in fast turns without rolling over.
+      antiRoll: 25,
+      rollCenter: 0.35,
+      frictionSlip: 1.15,
+      // 7000 N in all, on the rear wheels.
+      engineForce: 1750,
+      maxSpeed: 44,
+      brake: 70,
+      handbrake: 160,
+      coastBrake: 5,
+    },
+  },
+  van4x4: {
+    category: 'van',
+    spec: {
+      ...VAN_BODY,
+      // Lifted overland conversion: solid axles, lift brackets, all-terrain tires, sills about 52 cm off the ground.
+      kind: 'solidAxle',
+      name: 'Panel van 4x4',
+      // Ball on a pintle hook, both drawbar trailers, on a deep drop plate (the lift): the ball at the standard height.
+      hitch: { kind: 'combined', mount: { x: 0, y: -0.59, z: 3.31 } },
+      mass: 2200,
+      driveline: FULL_DRIVELINE,
+      gearbox: { ...VAN_BODY.gearbox, lowRange: true },
+      // Electric winch in a winch bumper, above the front tow eye.
+      winches: [{ label: 'front', mount: { x: 0, y: 0, z: -2.88 } }],
+      // Camper fit-out in the load box: the goods go in the garage under the bed.
+      interior: CAMPER_FITOUT,
+      // In the strips of body left beside the rear doors.
+      tailLampPillars: { x: 0.91, y: 0.5, height: 0.5 },
+      cargo: CAMPER_GARAGE,
+      // Long-range 110 L tank in place of the 80 L one.
+      fuel: {
+        ...VAN_BODY.fuel,
+        capacity: 110,
+        tanks: [{ shape: 'box', center: { x: -0.4, y: -0.4, z: 0.6 }, size: { x: 0.7, y: 0.25, z: 0.75 } }],
+      },
+      wheelRadius: 0.4,
+      wheelWidth: 0.27,
+      axleMass: 230,
+      // Springs out near the wheels: the lift puts the body high above the axles, it needs the roll stiffness.
+      springSpacing: 0.72,
+      // Lift brackets: spring tops dropped below the frame, so the springs keep the solid axle 4x4's length.
+      springTopY: -0.22,
+      seatY: 0.08,
+      housingHalfExtents: { x: 0.56, y: 0.08, z: 0.08 },
+      diffRadius: 0.17,
+      // Scaled with the axle mass from the solid axle 4x4's.
+      tireStiffness: 140000,
+      tireDamping: 1450,
+    },
+    tuning: {
+      ...VAN_DRIVE,
+      // Static sag ≈ 12 cm; damping ratio ≈ 0.6 / 0.9: the tall body rocks on lighter dampers.
+      stiffness: 20,
+      compression: 2.8,
+      relaxation: 4,
+      restLength: 0.5,
+      maxTravel: 0.3,
+      // No bar, like the solid axle 4x4: on solid axles it rocks the tall body side to side over bumps. Panhard rods
+      // raised with the lift.
+      antiRoll: 0,
+      rollCenter: 0.7,
+      // 7600 N in all.
+      engineForce: 1900,
+      maxSpeed: 38,
+      lowRangeRatio: 1.42,
+      brake: 85,
+      handbrake: 190,
+      coastBrake: 6,
     },
   },
   solidAxle: {
+    category: 'offroad',
     spec: {
-      ...SHARED_BODY,
+      ...F250_BODY,
+      fuel: F250_FUEL,
       kind: 'solidAxle',
       name: 'Solid axle 4x4',
-      mass: 1600,
+      // The shared engine, raised: its sump clears the solid front axle's differential.
+      engine: { ...F250_BODY.engine, center: { ...F250_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
+      // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
+      hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 3.565 } },
+      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: it shares the bed with the goods,
+      // one or the other (see `usableHitches`).
+      gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.3, z: 2.135 } },
+      winches: [F250_WINCH],
+      mass: 2400,
       gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
       axleMass: 200,
       springSpacing: 0.62,
@@ -366,12 +841,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       seatY: 0.08,
       housingHalfExtents: { x: 0.575, y: 0.08, z: 0.08 },
       diffRadius: 0.17,
-      tireStiffness: 120000,
-      tireDamping: 2500,
+      // Load-range E tires for the full-size pick-up's weight: about the old 2 t 4x4's deflection.
+      tireStiffness: 168000,
+      tireDamping: 1480,
     },
     // Softer and longer travel: solid axles are about articulation.
     tuning: {
       ...SHARED_DRIVE,
+      ...F250_DRIVE,
       stiffness: 18,
       // Damping ratio ≈ 0.5 / 0.7: the heavy axles need more than the independent setup.
       compression: 2.1,
@@ -384,14 +861,39 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   truck: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Truck 6x6',
+      // Pintle hook under the rear winch, about 0.7 m up.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.25, z: 3.62 } },
+      // Hydraulic winches under the front bumper and the rear crossmember.
+      winches: [
+        { label: 'front', mount: { x: 0, y: 0.3, z: -3.75 } },
+        { label: 'rear', mount: { x: 0, y: 0.3, z: 3.55 } },
+      ],
+      // Recovery points on the frame ends (about 0.85 m up), the rear one under the winch; side ones between the front and middle axles.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
+        // Under the pintle hook.
+        { label: 'rear', mount: { x: 0, y: -0.45, z: 3.47 } },
+        { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
+        { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
+      ],
       driveline: FULL_DRIVELINE,
       mass: 5200,
+      damageCapacity: 1500,
       // Diesel: narrow rev band, so more, closer gears.
       gearbox: { ratios: [4.98, 4.12, 3.42, 2.88, 2.33, 1.89, 1.53, 1.24, 1], idleRpm: 650, peakRpm: 1900, maxRpm: 2600, lowRange: true, converterRatio: 1.9 },
       centerOfMass: { x: 0, y: 0.15, z: 0.2 },
+      // About 7 L straight six under the cab, over the front axle, its top in the cab's engine tunnel.
+      engine: {
+        center: { x: 0, y: 0.305, z: -2.35 },
+        size: { x: 0.8, y: 0.95, z: 1.15 },
+        bay: { center: { x: 0, y: 0.275, z: -2.5 }, size: { x: 1.2, y: 1.25, z: 1.6 } },
+        transferDrop: 0.48,
+      },
+      frame: { bottom: -0.16, top: 0 },
       body: [
         // Frame rails and lower body, bumper to tail.
         { halfExtents: { x: 1.1, y: 0.3, z: 3.6 }, center: { x: 0, y: 0.3, z: -0.1 } },
@@ -400,6 +902,16 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Cargo box.
         { halfExtents: { x: 1.15, y: 0.6, z: 2.1 }, center: { x: 0, y: 1.2, z: 1.3 } },
       ],
+      // Over the front axle, beside the engine tunnel. Upright truck seat (10°), thighs level: the floor
+      // sits low in the body so the head clears the low roof; a big wheel lying back.
+      cockpit: {
+        hip: { x: -0.68, y: 0.73, z: -2.55 },
+        recline: 0.17,
+        heel: { y: 0.3, z: -3.05 },
+        wheel: { center: { x: -0.68, y: 1.12, z: -2.95 }, radius: 0.23, tilt: 0.9, ratio: 20 },
+      },
+      // Inside the cargo box.
+      cargo: { center: { x: 0, y: 1.2, z: 1.3 }, halfExtents: { x: 1.05, y: 0.55, z: 2 }, maxMass: 6000, maxVolume: 8 },
       // Front axle to the middle of the rear tandem.
       wheelBase: 4.1,
       // Steered front axle, tandem rear bogie: 6x4, all six wheels with all-wheel drive.
@@ -420,7 +932,16 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       diffRadius: 0.2,
       // Stiffness and damping scaled with the axle mass: about the 4x4's tire frequency.
       tireStiffness: 400000,
-      tireDamping: 8000,
+      tireDamping: 4000,
+      // 300 L aluminium saddle tank on the left rail, between the front axle and the rear bogie. Diesel.
+      fuel: {
+        capacity: 300,
+        idleFlow: 2.5,
+        fullFlow: 80,
+        fillRate: 100,
+        tanks: [{ shape: 'cylinder', center: { x: -0.8, y: 0.05, z: -0.4 }, size: { x: 0.56, y: 0.56, z: 1.4 } }],
+        filler: { x: -0.95, y: 0.33, z: -0.75 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
@@ -444,16 +965,336 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       steerRate: 1.4,
     },
   },
+  tractor: {
+    category: 'truck',
+    spec: {
+      kind: 'solidAxle',
+      name: 'Road tractor 4x2',
+      // Headlights in the bumper, tail lamps on a bar across the frame end.
+      lampY: -0.2,
+      tailLamps: { x: 0.9, y: 0.02 },
+      // Low fifth wheel just ahead of the drive axle, about 1.1 m up: low semitrailers.
+      hitch: { kind: 'fifthLow', mount: { x: 0, y: 0.365, z: 1.6 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -3.1 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 2.6 } },
+        // Side ones on the cab steps.
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -2.5 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -2.5 } },
+      ],
+      // Road truck: rear-wheel drive, a lockable rear differential, no transfer case.
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 6200,
+      damageCapacity: 1500,
+      // About 330 kW: a loaded 40 t train holds about 55 km/h up a 5 % grade. A close-ratio box: the converter
+      // multiplies the torque at launch.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1500, maxRpm: 2100, lowRange: false, converterRatio: 1.9 },
+      // Engine under the cab: nose-heavy without a trailer (about 60 % on the front axle).
+      centerOfMass: { x: 0, y: 0.35, z: -0.3 },
+      // About 13 L straight six under the cab, the front axle under its shallow sump, up into the cab's
+      // engine tunnel; the gearbox behind the cab.
+      engine: {
+        center: { x: 0, y: 0.235, z: -1.66 },
+        size: { x: 0.9, y: 1.1, z: 1.4 },
+        bay: { center: { x: 0, y: 0.25, z: -1.9 }, size: { x: 1.2, y: 1.4, z: 2.0 } },
+      },
+      frame: { bottom: -0.15, top: 0.11 },
+      body: [
+        // Frame rails, bumper to tail: their top stays under the semitrailers' floor; the tail ends just
+        // behind the drive wheels.
+        { halfExtents: { x: 0.5, y: 0.13, z: 2.875 }, center: { x: 0, y: -0.02, z: -0.275 } },
+        // Cab over the engine.
+        { halfExtents: { x: 1.25, y: 1.3, z: 1.1 }, center: { x: 0, y: 1.25, z: -2 } },
+        // Front bumper and steps, under the cab.
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.5 } },
+      ],
+      // Cab-over: floor 1.35 m up, beside the engine tunnel; upright truck seat (10°), thighs level, eyes
+      // about 2.5 m up, a wheel lying back.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -2.15 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -2.65 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -2.55 }, radius: 0.225, tilt: 0.9, ratio: 20 },
+      },
+      wheelBase: 3.7,
+      axles: [
+        { z: -1.8, steer: 1, driven: false },
+        { z: 1.9, steer: 0, driven: true },
+      ],
+      track: 2,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      // Drive axle with twin wheels: heavy, which also keeps the stiff tires stable at the physics step.
+      axleMass: 900,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      // Twin rear tires and a fifth wheel's load: stiff, and damped for the axle mass.
+      tireStiffness: 1000000,
+      tireDamping: 7300,
+      // 400 L tank on the left rail, behind the cab. Diesel.
+      fuel: {
+        capacity: 400,
+        idleFlow: 2.5,
+        fullFlow: 90,
+        fillRate: 120,
+        tanks: [{ shape: 'cylinder', center: { x: -0.85, y: -0.1, z: 0 }, size: { x: 0.6, y: 0.6, z: 1.5 } }],
+        filler: { x: -1.05, y: 0.2, z: -0.3 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 16,
+      compression: 2.4,
+      relaxation: 3.3,
+      restLength: 0.45,
+      maxTravel: 0.22,
+      antiRoll: 25,
+      // Up near the fifth wheel: the semitrailer's side push comes in there.
+      rollCenter: 1,
+      // Per wheel, 48 kN in all in 1st, 18.5 kN in top gear: built to pull a loaded semitrailer, about 40 t.
+      engineForce: 12000,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      steerFadeSpeed: 18,
+      brake: 400,
+      handbrake: 700,
+      coastBrake: 15,
+      maxSteer: 0.6,
+      steerRate: 1.4,
+      // A loaded semitrailer tips the train over in a turn taken too fast: the assist keeps it on its wheels.
+      rollAssist: 60,
+    },
+  },
+  heavyTractor: {
+    category: 'truck',
+    spec: {
+      kind: 'solidAxle',
+      name: 'Heavy tractor 6x4',
+      lampY: -0.2,
+      tailLamps: { x: 0.9, y: 0 },
+      // Height-adjustable fifth wheel ahead of the rear bogie, at its high level about 1.4 m up (1.1 m lowered):
+      // the frame stays under both semitrailer floors.
+      hitch: { kind: 'fifthCombined', mount: { x: 0, y: 0.47, z: 1.8 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -3.35 } },
+        { label: 'rear', mount: { x: 0, y: -0.12, z: 3.35 } },
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -2.75 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -2.75 } },
+      ],
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 7600,
+      damageCapacity: 1800,
+      // About 370 kW, the same close-ratio box, and a low range for the loaded climbs.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
+      centerOfMass: { x: 0, y: 0.35, z: -0.2 },
+      // About 16 L straight six under the cab, the front axle under its shallow sump.
+      engine: {
+        center: { x: 0, y: 0.132, z: -1.85 },
+        size: { x: 0.95, y: 1.15, z: 1.5 },
+        bay: { center: { x: 0, y: 0.2, z: -2.1 }, size: { x: 1.2, y: 1.5, z: 2.1 } },
+      },
+      frame: { bottom: -0.18, top: 0.08 },
+      body: [
+        { halfExtents: { x: 0.5, y: 0.13, z: 3.35 }, center: { x: 0, y: -0.05, z: 0 } },
+        { halfExtents: { x: 1.25, y: 1.4, z: 1.15 }, center: { x: 0, y: 1.4, z: -2.2 } },
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -2.75 } },
+      ],
+      // As the road tractor's, over its front axle; a 50 cm wheel.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -2.4 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -2.9 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -2.8 }, radius: 0.25, tilt: 0.9, ratio: 22 },
+      },
+      wheelBase: 4.075,
+      // Steered front axle, tandem drive bogie: 6x4.
+      axles: [
+        { z: -2, steer: 1, driven: false },
+        { z: 1.4, steer: 0, driven: true },
+        { z: 2.75, steer: 0, driven: true },
+      ],
+      track: 2.05,
+      wheelRadius: 0.55,
+      wheelWidth: 0.4,
+      axleMass: 700,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      tireStiffness: 900000,
+      tireDamping: 6000,
+      fuel: {
+        capacity: 600,
+        idleFlow: 3,
+        fullFlow: 110,
+        fillRate: 150,
+        tanks: [
+          { shape: 'cylinder', center: { x: -0.85, y: -0.1, z: -0.2 }, size: { x: 0.6, y: 0.6, z: 1.3 } },
+          { shape: 'cylinder', center: { x: 0.85, y: -0.1, z: -0.2 }, size: { x: 0.6, y: 0.6, z: 1.3 } },
+        ],
+        filler: { x: -1.05, y: 0.2, z: -0.5 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 13,
+      compression: 2.2,
+      relaxation: 3,
+      restLength: 0.55,
+      maxTravel: 0.25,
+      antiRoll: 25,
+      // Up near the fifth wheel: the semitrailer's side push comes in there.
+      rollCenter: 1,
+      // Per wheel, 55 kN in all in 1st, 21 kN in top gear.
+      engineForce: 9200,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      lowRangeRatio: 1.8,
+      steerFadeSpeed: 16,
+      brake: 400,
+      handbrake: 800,
+      coastBrake: 15,
+      maxSteer: 0.55,
+      steerRate: 1.3,
+      rollAssist: 60,
+    },
+  },
+  rigidTruck: {
+    category: 'truck',
+    spec: {
+      kind: 'solidAxle',
+      name: 'Rigid truck 6x4',
+      lampY: -0.2,
+      // On the box's rear bumper, under its floor.
+      tailLamps: { x: 1, y: 0.07 },
+      // Pintle hook under the box, 1.25 m ahead of its tail, about 0.7 m up (the chassis rides about 0.9 m): a drawbar trailer's eye reaches it under the floor.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.2, z: 3.75 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.25, z: -4.9 } },
+        { label: 'rear', mount: { x: 0, y: -0.3, z: 4.9 } },
+        { label: 'left', mount: { x: -1.25, y: -0.2, z: -3.3 } },
+        { label: 'right', mount: { x: 1.25, y: -0.2, z: -3.3 } },
+      ],
+      driveline: { allWheelDrive: false, diffLock: true },
+      mass: 8200,
+      damageCapacity: 1700,
+      // About 300 kW: the heavy tractor's close-ratio box, for a 40 t train.
+      gearbox: { ratios: [2.6, 2.2, 1.85, 1.55, 1.3, 1.12, 1], idleRpm: 600, peakRpm: 1400, maxRpm: 2000, lowRange: true, converterRatio: 1.9 },
+      // Engine under the cab, a box over the tandem: about a third of the weight on the steered axle.
+      centerOfMass: { x: 0, y: 0.6, z: -0.65 },
+      // About 12 L straight six under the cab, the front axle under its shallow sump.
+      engine: {
+        center: { x: 0, y: 0.098, z: -3.815 },
+        size: { x: 0.9, y: 1.05, z: 1.35 },
+        bay: { center: { x: 0, y: 0.175, z: -3.875 }, size: { x: 1.2, y: 1.45, z: 1.85 } },
+      },
+      frame: { bottom: -0.21, top: 0.07 },
+      body: [
+        // Frame rails and the box's subframe, bumper to the hook: the trailer's drawbar runs on under the box.
+        { halfExtents: { x: 0.5, y: 0.2, z: 4.25 }, center: { x: 0, y: -0.01, z: -0.65 } },
+        // Cab over the engine.
+        { halfExtents: { x: 1.25, y: 1.4, z: 1.025 }, center: { x: 0, y: 1.4, z: -3.975 } },
+        // Front bumper and steps, under the cab.
+        { halfExtents: { x: 1.25, y: 0.3, z: 0.6 }, center: { x: 0, y: -0.25, z: -4.4 } },
+        // Curtain-sider box, floor 1.1 m up like the trailer's, roof at 4 m; it overhangs the hook.
+        { halfExtents: { x: 1.28, y: 1.45, z: 3.925 }, center: { x: 0, y: 1.64, z: 1.075 } },
+      ],
+      // As the road tractor's, over its front axle.
+      cockpit: {
+        hip: { x: -0.7, y: 0.98, z: -4.05 },
+        recline: 0.17,
+        heel: { y: 0.55, z: -4.55 },
+        wheel: { center: { x: -0.7, y: 1.37, z: -4.45 }, radius: 0.225, tilt: 0.9, ratio: 20 },
+      },
+      // Inside the box.
+      cargo: { center: { x: 0, y: 1.64, z: 1.1 }, halfExtents: { x: 1.22, y: 1.4, z: 3.8 }, maxMass: 11000, maxVolume: 50 },
+      wheelBase: 5.5,
+      // Steered front axle, tandem drive bogie far back under the box: 6x4.
+      axles: [
+        { z: -3.95, steer: 1, driven: false },
+        { z: 0.875, steer: 0, driven: true },
+        { z: 2.225, steer: 0, driven: true },
+      ],
+      track: 2.05,
+      wheelRadius: 0.5,
+      wheelWidth: 0.38,
+      axleMass: 700,
+      springSpacing: 0.8,
+      springTopY: 0.1,
+      seatY: 0.1,
+      housingHalfExtents: { x: 0.65, y: 0.1, z: 0.1 },
+      diffRadius: 0.2,
+      tireStiffness: 900000,
+      tireDamping: 6000,
+      // 400 L tank on the left rail, between the axles. Diesel.
+      fuel: {
+        capacity: 400,
+        idleFlow: 2.5,
+        fullFlow: 90,
+        fillRate: 120,
+        tanks: [{ shape: 'cylinder', center: { x: -0.85, y: -0.1, z: -0.5 }, size: { x: 0.6, y: 0.6, z: 1.5 } }],
+        filler: { x: -1.05, y: 0.2, z: -0.8 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      stiffness: 13,
+      compression: 2.2,
+      relaxation: 3,
+      restLength: 0.55,
+      maxTravel: 0.25,
+      antiRoll: 25,
+      rollCenter: 1,
+      engineForce: 9200,
+      maxSpeed: 25,
+      reverseSpeed: 6.9,
+      lowRangeRatio: 1.8,
+      steerFadeSpeed: 16,
+      brake: 400,
+      handbrake: 800,
+      coastBrake: 15,
+      maxSteer: 0.5,
+      steerRate: 1.3,
+      rollAssist: 60,
+    },
+  },
   military: {
+    category: 'truck',
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',
+      // Pintle hook on the hull's tail, about 0.9 m up.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.2, z: 5.42 } },
+      // Recovery winch in the nose of the hull.
+      winches: [{ label: 'front', mount: { x: 0, y: 0.4, z: -5.35 } }],
+      // Tow eyes on the hull's lower edge (about 1 m up), front one under the winch; side ones in the gap between the axle groups.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.12, z: -5.27 } },
+        // Under the pintle hook.
+        { label: 'rear', mount: { x: 0, y: -0.42, z: 5.27 } },
+        { label: 'left', mount: { x: -1.28, y: -0.1, z: -0.75 } },
+        { label: 'right', mount: { x: 1.28, y: -0.1, z: -0.75 } },
+      ],
       driveline: FULL_DRIVELINE,
       mass: 16000,
+      damageCapacity: 2000,
       // Close steps: the gearbox skips gears when the revs allow it. Heavy-duty converter: less
       // multiplication, so a 20° slope still needs low range.
       gearbox: { ratios: [5.16, 4.63, 4.16, 3.72, 3.34, 3, 2.5, 2.08, 1.73, 1.44, 1.2, 1], idleRpm: 600, peakRpm: 1800, maxRpm: 2400, lowRange: true, converterRatio: 1.7 },
       centerOfMass: { x: 0, y: 0.2, z: 0.3 },
+      // About 15 L diesel under the cab, the first axle under its shallow sump, high enough for the gearbox
+      // to clear the second: a deep drop transfer case brings the drive back down to the axles.
+      engine: {
+        center: { x: 0, y: 0.35, z: -3.6 },
+        size: { x: 1.0, y: 1.15, z: 1.55 },
+        bay: { center: { x: 0, y: 0.375, z: -3.85 }, size: { x: 1.3, y: 1.65, z: 2.3 } },
+        transferDrop: 0.53,
+      },
+      frame: { bottom: -0.15, top: 0 },
       body: [
         // Armored lower hull, bumper to tail.
         { halfExtents: { x: 1.25, y: 0.45, z: 5.3 }, center: { x: 0, y: 0.45, z: 0 } },
@@ -462,6 +1303,16 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         // Mission module.
         { halfExtents: { x: 1.25, y: 0.8, z: 3.3 }, center: { x: 0, y: 1.7, z: 1.6 } },
       ],
+      // Armored cab: floor sunk into the hull, 1.85 m up, beside the engine tunnel, so the upright seat's
+      // head clears the low roof.
+      cockpit: {
+        hip: { x: -0.76, y: 1.18, z: -4.25 },
+        recline: 0.17,
+        heel: { y: 0.75, z: -4.75 },
+        wheel: { center: { x: -0.76, y: 1.57, z: -4.65 }, radius: 0.225, tilt: 0.9, ratio: 22 },
+      },
+      // Inside the mission module.
+      cargo: { center: { x: 0, y: 1.7, z: 1.6 }, halfExtents: { x: 1.15, y: 0.7, z: 3.1 }, maxMass: 10000, maxVolume: 14 },
       // Front axle to the middle axle of the rear group.
       wheelBase: 6.5,
       // Two steered axles up front (the second turns less, from the Ackermann geometry), three
@@ -487,7 +1338,20 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       diffRadius: 0.24,
       // Same tire frequency as the other solid axles, for the axle mass.
       tireStiffness: 650000,
-      tireDamping: 13000,
+      tireDamping: 6500,
+      // Two 340 L saddle tanks, one per side in the gap behind the steered axles, joined by a
+      // crossover pipe: one filler, on the left. Diesel.
+      fuel: {
+        capacity: 600,
+        idleFlow: 4,
+        fullFlow: 130,
+        fillRate: 150,
+        tanks: [
+          { shape: 'cylinder', center: { x: -0.95, y: 0.1, z: -0.75 }, size: { x: 0.6, y: 0.6, z: 1.2 } },
+          { shape: 'cylinder', center: { x: 0.95, y: 0.1, z: -0.75 }, size: { x: 0.6, y: 0.6, z: 1.2 } },
+        ],
+        filler: { x: -1.25, y: 0.4, z: -1.0 },
+      },
     },
     tuning: {
       ...SHARED_DRIVE,
