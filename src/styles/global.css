@@ -23,3 +23,11 @@ body,
     background: #ff8a3d;
   }
 }
+
+/* Under the garage window while its chunk loads: the game is already paused behind. */
+.garage-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5000;
+  background: #15171b;
+}

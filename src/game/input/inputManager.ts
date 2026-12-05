@@ -68,6 +68,8 @@ export class InputManager {
   lockPointer: (() => void) | null = null
   /** A dialog is up (welcome): the first key press must not take the mouse. */
   lockBlocked = false
+  /** A full-screen window (the garage) owns the keys: no action fires, the axes read neutral, the look stays put. */
+  suspended = false
   /** The browser still refuses the lock (just after Esc) but the scene acts as if it had the mouse. */
   softLocked = false
   /** The mouse is held only for a drag-to-look with the cursor free: not aim mode (no center dot). */
@@ -84,6 +86,7 @@ export class InputManager {
   }
 
   addLook(yaw: number, pitch: number): void {
+    if (this.suspended) return
     this.lookYaw += yaw
     this.lookPitch += pitch
   }
@@ -95,10 +98,12 @@ export class InputManager {
   }
 
   addZoom(amount: number): void {
+    if (this.suspended) return
     this.zoom += amount
   }
 
   triggerAction(action: InputAction): void {
+    if (this.suspended) return
     for (const listener of this.actionListeners) listener(action)
   }
 
@@ -110,6 +115,7 @@ export class InputManager {
 
   /** Merged axes of every source. Does not consume anything: safe to call from fixed physics steps. */
   readAxes(): InputAxes {
+    if (this.suspended) return NEUTRAL_AXES
     let forward = 0
     let strafe = 0
     let vertical = 0

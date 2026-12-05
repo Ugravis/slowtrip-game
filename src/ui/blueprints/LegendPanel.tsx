@@ -42,14 +42,17 @@ export const LegendPanel = ({
   dimmed,
   onToggle,
   onShow,
+  startOpen,
 }: {
   dimmed: ReadonlySet<BlueprintLayer>
   onToggle: (layers: readonly BlueprintLayer[], show: boolean) => void
   /** Shows exactly these layers. */
   onShow: (layers: readonly BlueprintLayer[]) => void
+  /** Opens unfolded; by default only on wide screens. */
+  startOpen?: boolean
 }) => {
   const t = useT()
-  const [open, setOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 640px)').matches)
+  const [open, setOpen] = useState(() => startOpen ?? (typeof window === 'undefined' || !window.matchMedia('(max-width: 640px)').matches))
   const body = useRef<HTMLDivElement>(null)
   // Opens scrolled to the top: the presets first.
   useEffect(() => {

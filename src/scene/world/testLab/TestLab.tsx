@@ -6,6 +6,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { FuelPump } from '../FuelPump'
 import { CargoPad } from '../CargoPad'
 import { RepairShop } from '../RepairShop'
+import { GarageHangar } from '../GarageHangar'
 import { LabAnchorCandidates } from './LabAnchorCandidates'
 import { LabBollards } from './LabBollards'
 import { LabCones } from './LabCones'
@@ -96,6 +97,9 @@ export const TestLab = ({ layout }: { layout: TestLabLayout }) => {
       ))}
       {layout.repairBays.map((b) => (
         <RepairShop key={b.id} bay={b} />
+      ))}
+      {layout.garages.map((g) => (
+        <GarageHangar key={g.id} hangar={g} />
       ))}
       {layout.cargoSites.map((s) => (
         <CargoPad key={s.id} site={s} />

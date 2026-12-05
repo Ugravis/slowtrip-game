@@ -17,9 +17,10 @@ import {
   type Trailer,
   type TrailerId,
 } from '@/game/trailer'
-import { VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { VEHICLE_IDS, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { headingOf, rotate, toWorld, yawQuat } from '@/game/vehicle/attitude'
 import { useCargoStore, vehicleCargo } from './cargoStore'
+import { fittedHitches } from './fitStore'
 import { vehicleChassis, winchTowing } from './winchStore'
 
 /** What each trailer carries. Kept across hot updates, like the vehicles' holds. */
@@ -156,7 +157,7 @@ const local: Vec3 = { x: 0, y: 0, z: 0 }
  */
 export const publishTrailers = (active: VehicleId, sim: VehicleSim, driving: boolean): void => {
   const coupled = trailerOf(active)
-  const hitches = usableHitches(sim.spec, !vehicleCargo[active].empty)
+  const hitches = usableHitches(fittedHitches[active], !vehicleCargo[active].empty)
   let offer: TrailerId | null = null
   const speed = sim.forwardSpeed()
   if (driving && (hitches.hitch || hitches.gooseneck) && !coupled && canCouple(speed)) {
@@ -253,7 +254,7 @@ export const coupleOffered = (active: VehicleId): void => {
   const { offer } = useTrailerStore.getState()
   const trailer = offer ? trailers[offer] : null
   const chassis = vehicleChassis[active]
-  const hitch = trailer ? hitchFor(usableHitches(VEHICLES[active].spec, !vehicleCargo[active].empty), trailer.spec.coupler.kind) : undefined
+  const hitch = trailer ? hitchFor(usableHitches(fittedHitches[active], !vehicleCargo[active].empty), trailer.spec.coupler.kind) : undefined
   if (!trailer || !chassis || !hitch || trailer.tractor) return
   trailer.couple({ id: active, chassis, hitch: hitchPoint(hitch, trailer.spec.coupler.kind, { x: 0, y: 0, z: 0 }) })
   useTrailerStore.setState({ offer: null, coupled: offer })

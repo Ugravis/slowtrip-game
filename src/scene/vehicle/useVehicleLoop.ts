@@ -7,6 +7,7 @@ import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry,
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
+import { fittedHitches } from '@/state/fitStore'
 import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import {
@@ -199,7 +200,7 @@ export const useVehicleLoop = (
       payload.current.leveling !== leveling ||
       payload.current.trailer !== trailerKey
     ) {
-      s.setPayload(hold.mass, hold.center, leveling, towed ? towLoad(towed, hitchFor(s.spec, towed.spec.coupler.kind)!, hitchLoad.current) : NO_HITCH_LOAD)
+      s.setPayload(hold.mass, hold.center, leveling, towed ? towLoad(towed, hitchFor(fittedHitches[id], towed.spec.coupler.kind)!, hitchLoad.current) : NO_HITCH_LOAD)
       payload.current.sim = s
       payload.current.version = hold.version
       payload.current.leveling = leveling

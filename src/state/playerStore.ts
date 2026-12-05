@@ -3,6 +3,7 @@ import { nextView, type VehicleView } from '@/game/camera/vehicleView'
 import { inputManager } from '@/game/input'
 import type { VehicleId } from '@/game/vehicle'
 import { useDebugStore } from './debugStore'
+import { isGarageOpen } from './garageStore'
 import type { InteriorHost } from './interiorStore'
 
 export type { VehicleView }
@@ -67,9 +68,9 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
 /** Where the next flight starts: the walker's eyes, written when the fly view is taken (see `Walker`). */
 export const flyStart = { position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0 }
 
-/** Whether the player is in the driver's seat with its camera on: vehicle keys apply. */
+/** Whether the player is in the driver's seat with its camera on, out of the garage: vehicle keys apply. */
 export const isDriving = (): boolean =>
-  usePlayerStore.getState().mode === 'driving' && useDebugStore.getState().cameraMode === 'player'
+  usePlayerStore.getState().mode === 'driving' && useDebugStore.getState().cameraMode === 'player' && !isGarageOpen()
 
 const offAction = inputManager.onAction((action) => {
   if (action === 'toggleFly') {

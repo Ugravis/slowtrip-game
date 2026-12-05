@@ -7,6 +7,7 @@ import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { useDebugStore } from '@/state/debugStore'
+import { isGarageOpen } from '@/state/garageStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { rearViewOffered } from '@/state/vehicleViews'
 import { useTrailerStore } from '@/state/trailerStore'
@@ -38,12 +39,17 @@ export const ChaseCamera = ({ chassisRefs, groundAt }: Props) => {
   const chase = useRef(createChaseState())
   const rear = useRef(createChaseState(0, REAR_SETTINGS.distance))
   const tmp = useMemo(
-    () => ({ position: new Vector3(), quaternion: new Quaternion(), scale: new Vector3(), offset: new Vector3(), started: null as 'chase' | 'rear' | null, vehicle: null as VehicleId | null }),
+    () => ({ position: new Vector3(), quaternion: new Quaternion(), scale: new Vector3(), offset: new Vector3(), started: null as 'chase' | 'rear' | null, vehicle: null as VehicleId | null, garage: false }),
     [],
   )
 
   useFrame((_, delta) => {
     const { mode, vehicleView } = usePlayerStore.getState()
+    // In the garage (its opening frame): kept where it is, then swung smoothly back behind on the way out.
+    if (isGarageOpen()) {
+      tmp.garage = true
+      return
+    }
     if (useDebugStore.getState().cameraMode !== 'player' || mode !== 'driving' || vehicleView === 'cockpit') {
       // Back behind the vehicle on the next activation.
       tmp.started = null
@@ -81,6 +87,10 @@ export const ChaseCamera = ({ chassisRefs, groundAt }: Props) => {
       s.heading = heading
       s.orbitYaw = 0
       tmp.started = vehicleView
+    }
+    if (tmp.garage) {
+      tmp.garage = false
+      easeBack(s, vehicleView === 'rear' ? REAR_SETTINGS.distance : DEFAULT_CHASE_SETTINGS.distance)
     }
     updateChase(
       s,

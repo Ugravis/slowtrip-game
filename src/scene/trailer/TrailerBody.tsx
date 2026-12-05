@@ -7,7 +7,7 @@ import { createGroundProbe } from '@/game/trailer/groundProbe'
 import { Parking, trailerSlot, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { BodyShell, bodyColliderArgs } from '@/scene/vehicle/BodyShell'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
-import { Headlights } from '@/scene/vehicle/Headlights'
+import { TrailerTailLights } from '@/scene/vehicle/Headlights'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
 import { useCargoStore } from '@/state/cargoStore'
 import { useDebugStore } from '@/state/debugStore'
@@ -209,7 +209,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
       >
         <BodyShell spec={spec} />
         <TrailerParts spec={spec} tuning={tuning} coupled={coupled} drawbarOffset={trailer.current?.drawbarOffset ?? 0} />
-        <Headlights spec={spec} on={lights && coupled} tailOnly />
+        <TrailerTailLights id={id} spec={spec} on={lights && coupled} />
         <CargoBayView hold={trailerCargo[id]} />
         {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} leafLook={CARAVAN_LEAF} />}
         <IndependentRig spec={spec} sim={sim} />
