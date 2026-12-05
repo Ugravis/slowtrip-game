@@ -52,7 +52,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     jumps(75),
     roughGround(90),
     hardGround(105),
-    skidPad(110),
+    skidPad(125),
     straight(270, -340, 340),
     mountainRoad(MOUNTAIN_ROAD.x, MOUNTAIN_ROAD.z),
     fuel,

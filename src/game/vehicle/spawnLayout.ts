@@ -9,6 +9,8 @@ const SILHOUETTE_GAP = 3
 const ZONE_MARGIN = 1.5
 /** Gap between the vehicle slots' back line and the trailer slots' front line, in meters: a short reverse. */
 const TRAILER_GAP = 14
+/** Gap between the trailer slots' back line and the tracked vehicles' front line, in meters. */
+const TRACKED_GAP = 10
 
 /**
  * The vehicle each trailer parks behind: one whose hitch takes it, or for the carriers one worth loading (the
@@ -34,7 +36,7 @@ export interface PlanarOffset {
 
 export interface SpawnSlot {
   id: VehicleId
-  /** Slot center. */
+  /** Slot center. Wheeled vehicles park at z = 0, the tracked ones on a row behind the trailers. */
   center: PlanarOffset
   /** Chassis origin that centers the vehicle's footprint in the slot, facing -Z. */
   chassis: PlanarOffset
@@ -52,11 +54,13 @@ export interface TrailerSlot {
  * and facing north (-Z), every slot the size of the largest vehicle; the
  * silhouette stands in front of them, and a rectangular zone frames it all.
  * Behind the vehicles, across a gap, the trailers: each one in line behind a vehicle
- * that can tow it, coupler toward it, so backing straight up couples them.
+ * that can tow it, coupler toward it, so backing straight up couples them. Behind the trailers, the tracked
+ * vehicles' own row.
  */
 export interface SpawnLayout {
   slotWidth: number
   slotLength: number
+  /** Every vehicle's slot, wheeled then tracked. */
   slots: SpawnSlot[]
   /** Trailer slots are as wide as the vehicle slots, as long as the longest trailer. */
   trailerSlotLength: number
@@ -83,11 +87,15 @@ export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): Spawn
   const prints = ids.map((id) => footprint(VEHICLES[id].spec))
   const slotWidth = Math.max(...prints.map((p) => 2 * p.halfWidth)) + 2 * SLOT_MARGIN
   const slotLength = Math.max(...prints.map((p) => p.maxZ - p.minZ)) + 2 * SLOT_MARGIN
-  const slots = ids.map((id, i) => {
-    const p = prints[i]!
-    const center = { x: (i - (ids.length - 1) / 2) * slotWidth, z: 0 }
-    return { id, center, chassis: { x: center.x, z: center.z - (p.minZ + p.maxZ) / 2 } }
-  })
+  const wheeled = ids.filter((id) => VEHICLES[id].spec.kind !== 'tracked')
+  const tracked = ids.filter((id) => VEHICLES[id].spec.kind === 'tracked')
+  const row = (rowIds: VehicleId[], z: number): SpawnSlot[] =>
+    rowIds.map((id, i) => {
+      const p = prints[ids.indexOf(id)]!
+      const center = { x: (i - (rowIds.length - 1) / 2) * slotWidth, z }
+      return { id, center, chassis: { x: center.x, z: center.z - (p.minZ + p.maxZ) / 2 } }
+    })
+  const slots = row(wheeled, 0)
   const trailerIds = TRAILER_IDS.filter((t) => ids.includes(TRAILER_BEHIND[t]))
   const trailerPrints = trailerIds.map((t) => footprint(TRAILERS[t].spec))
   const trailerSlotLength = trailerPrints.length ? Math.max(...trailerPrints.map((p) => p.maxZ - p.minZ)) + 2 * SLOT_MARGIN : 0
@@ -97,10 +105,13 @@ export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): Spawn
     const x = slots.find((s) => s.id === TRAILER_BEHIND[id])!.center.x
     return { id, center: { x, z: trailerZ }, chassis: { x, z: trailerZ - (p.minZ + p.maxZ) / 2 } }
   })
+  const trailerBack = trailerSlots.length ? trailerZ + trailerSlotLength / 2 : slotLength / 2
+  const trackedZ = wheeled.length ? trailerBack + TRACKED_GAP + slotLength / 2 : 0
+  slots.push(...row(tracked, trackedZ))
   const silhouette = { x: 0, z: -slotLength / 2 - SILHOUETTE_GAP }
   const front = silhouette.z - ZONE_MARGIN
-  const back = (trailerSlots.length ? trailerZ + trailerSlotLength / 2 : slotLength / 2) + ZONE_MARGIN
-  const halfWidth = (ids.length * slotWidth) / 2 + ZONE_MARGIN
+  const back = (tracked.length ? trackedZ + slotLength / 2 : trailerBack) + ZONE_MARGIN
+  const halfWidth = (Math.max(wheeled.length, tracked.length) * slotWidth) / 2 + ZONE_MARGIN
   const halfLength = (back - front) / 2
   return {
     slotWidth,

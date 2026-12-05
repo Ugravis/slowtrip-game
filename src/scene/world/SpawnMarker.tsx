@@ -47,15 +47,20 @@ export const SpawnMarker = ({ center, layout }: { center: Vec3; layout: SpawnLay
       zone.center.z + zone.halfLength,
       ZONE_LINE,
     )
-    // Slot grid: shared front and back lines, one divider per edge (no doubled, brighter strips).
-    const left = slots[0]!.center.x - slotWidth / 2
-    const right = slots[slots.length - 1]!.center.x + slotWidth / 2
-    const front = -slotLength / 2
-    const back = slotLength / 2
-    const slotParts = [strip(left, front, right, front, SLOT_LINE), strip(left, back, right, back, SLOT_LINE)]
-    for (let i = 0; i <= slots.length; i++) {
-      const x = left + i * slotWidth
-      slotParts.push(strip(x, front, x, back, SLOT_LINE))
+    // Slot grid, row by row (wheeled, then tracked): shared front and back lines, one divider per edge (no
+    // doubled, brighter strips).
+    const slotParts: BufferGeometry[] = []
+    for (const z of new Set(slots.map((s) => s.center.z))) {
+      const row = slots.filter((s) => s.center.z === z)
+      const left = row[0]!.center.x - slotWidth / 2
+      const right = row[row.length - 1]!.center.x + slotWidth / 2
+      const front = z - slotLength / 2
+      const back = z + slotLength / 2
+      slotParts.push(strip(left, front, right, front, SLOT_LINE), strip(left, back, right, back, SLOT_LINE))
+      for (let i = 0; i <= row.length; i++) {
+        const x = left + i * slotWidth
+        slotParts.push(strip(x, front, x, back, SLOT_LINE))
+      }
     }
     // Trailer slots, one outline each: they stand apart, behind the vehicles that tow them.
     for (const t of layout.trailerSlots) {
