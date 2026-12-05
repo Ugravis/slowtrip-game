@@ -646,3 +646,33 @@ describe('rigid truck and drawbar trailer', () => {
     expect(Math.abs(t.sim.forwardSpeed())).toBeLessThan(0.1)
   })
 })
+
+describe('carried loads', () => {
+  it('keeps the lowboy on all its wheels under a trailer standing over its axles', () => {
+    const world = createFlatWorld()
+    const { v, t } = coupled(world, 'heavyTractor', 'lowboy')
+    // A car transporter on the main deck, right over the axles: its frame just above the deck,
+    // where the lowboy's wheel sweeps start.
+    const deck = t.spec.body[t.spec.carrier!.deck.at(-1)!]!
+    const axles = t.spec.axles.reduce((s, a) => s + a.z, 0) / t.spec.axles.length
+    const { spec, tuning } = TRAILERS.carTrailer
+    const at = toWorld(t.chassis.translation(), t.chassis.rotation(), {
+      x: 0,
+      y: deck.center.y + deck.halfExtents.y + tuning.restLength - spec.mountHeight + spec.wheelRadius + 0.05,
+      z: axles,
+    })
+    const load = createTrailer(world, 'carTrailer', at.x, at.y, at.z)
+    for (let i = 0; i < 3 / DT; i++) {
+      t.preload(DT)
+      v.step(HOLD, VEHICLES.heavyTractor.tuning, DT)
+      t.step(0, true, DT)
+      load.step(0, true, DT)
+      world.step()
+      v.afterStep()
+      t.sim.afterStep()
+      load.sim.afterStep()
+    }
+    expect(t.sim.wheelStates.every((w) => w.inContact)).toBe(true)
+    expect(Math.abs(attitudeOf(t.chassis.rotation()).roll)).toBeLessThan(0.01)
+  })
+})

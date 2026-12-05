@@ -5,13 +5,14 @@ import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
 import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
-import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec, type Trailer } from '@/game/trailer'
+import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
 import { publishCargo, vehicleCargo } from '@/state/cargoStore'
 import { interactionSystem, publishOffer } from '@/state/interactStore'
 import {
   carrierOf,
   publishStrapped,
+  type LiveTrailer,
   publishTrailers,
   resetCoupled,
   towBrakes,
@@ -43,7 +44,7 @@ const THROTTLE_DEADZONE = 0.05
  * What `trailer` rests on `hitch`, written into `out`: its coupler's static load, the whole mass
  * towed (goods and strapped vehicles included). A fifth wheel's air suspension takes back all the sag.
  */
-const towLoad = (trailer: Trailer<VehicleId>, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
+const towLoad = (trailer: LiveTrailer, hitch: HitchSpec, out: HitchLoad): HitchLoad => {
   const { spec } = trailer
   out.load = trailer.staticLoad
   hitchPoint(hitch, spec.coupler.kind, out.point)

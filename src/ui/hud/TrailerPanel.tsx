@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import {
   coupleOffered,
+  isTrailerId,
   lowerRamps,
   raiseRamps,
   strapCoupled,
@@ -78,7 +79,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
               {trailers[coupled]?.strapped.map((v) => (
                 <div key={v.id} className="gearbox__readout gearbox__readout--small">
                   <span>
-                    {t('trailer.strapped')} · {t(`vehicle.${v.id}`)}
+                    {t('trailer.strapped')} · {t(isTrailerId(v.id) ? `trailer.${v.id}` : `vehicle.${v.id}`)}
                   </span>
                   <span>{formatWeight(v.mass)}</span>
                 </div>

@@ -11,7 +11,7 @@ import { Headlights } from '@/scene/vehicle/Headlights'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
 import { useCargoStore } from '@/state/cargoStore'
 import { useDebugStore } from '@/state/debugStore'
-import { towBrakes, trailerCargo, trailers } from '@/state/trailerStore'
+import { carrierOf, towBrakes, trailerCargo, trailers, unstrapVehicle, type LiveTrailer } from '@/state/trailerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { inputManager } from '@/game/input'
 import { stepVehicleWinch } from '@/game/winch'
@@ -44,7 +44,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
   const standRefs = useRef<(RapierCollider | null)[]>([])
   const rampRefs = useRef<(RapierCollider | null)[]>([])
   const lanes = spec.carrier?.ramps.lanes ?? []
-  const trailer = useRef<Trailer<VehicleId> | null>(null)
+  const trailer = useRef<LiveTrailer | null>(null)
   const sim = useRef<VehicleSim | null>(null)
   const parking = useRef<Parking | null>(null)
   const payload = useRef(-1)
@@ -72,7 +72,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
     const stands = standRefs.current.filter((c): c is RapierCollider => c !== null)
     const ramps = rampRefs.current.filter((c): c is RapierCollider => c !== null)
     if (!body || stands.length !== spec.stands.length || ramps.length !== lanes.length) return
-    const t = new Trailer<VehicleId>(world, rapier, body, spec, tuning, stands, ramps)
+    const t: LiveTrailer = new Trailer(world, rapier, body, spec, tuning, stands, ramps)
     trailer.current = t
     sim.current = t.sim
     parking.current = new Parking([body])
@@ -91,6 +91,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
     if (!t) return
     // Back in its slot empty, ramps up, its winch unhooked: whatever it carried respawns in its own slot.
     for (const w of trailerWinches[id]) w.detach()
+    unstrapVehicle(id)
     t.unstrap()
     t.ramps?.stow()
     t.resetPose(spawnPosition(), 0)
@@ -100,6 +101,8 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
   useBeforePhysicsStep((w) => {
     const t = trailer.current
     if (!t || !parking.current) return
+    // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.
+    if (carrierOf(id)) return
     const hold = trailerCargo[id]
     if (payload.current !== hold.version) {
       t.setPayload(hold.mass, hold.center)
@@ -127,7 +130,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
 
   useAfterPhysicsStep(() => {
     const t = trailer.current
-    if (!t || t.chassis.isSleeping()) return
+    if (!t || t.chassis.isSleeping() || carrierOf(id)) return
     t.sim.afterStep()
     t.carry()
   })

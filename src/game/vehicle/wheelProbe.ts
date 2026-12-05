@@ -1,4 +1,4 @@
-import type { Cuboid, Cylinder, Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
+import type { Collider, Cuboid, Cylinder, Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
 import { WHEEL_QUERY_GROUPS } from '@/game/physics/groups'
 import { mulQuat, rotate, type Quat } from './attitude'
@@ -57,6 +57,9 @@ export interface WheelHit {
   body: RigidBody | null
 }
 
+/** Most moving colliders a sweep passes through from its start (see `WheelProbe.cast`). */
+const MAX_SKIPPED = 3
+
 /** The body a hit collider belongs to, when it can move; null on the static world. */
 const movingBody = (collider: { parent(): RigidBody | null }): RigidBody | null => {
   const b = collider.parent()
@@ -76,6 +79,9 @@ export class WheelProbe {
   /** Upper part of the tire, in the wheel frame: nothing there, no overlap to look for. */
   private readonly gate: Cuboid
   private gateHit = false
+  /** Colliders a sweep started inside of and passes through (see `cast`). */
+  private readonly skipped: Collider[] = []
+  private readonly notSkipped = (c: Collider): boolean => !this.skipped.includes(c)
   private deepest: TireOverlap | null = null
 
   constructor(
@@ -97,7 +103,14 @@ export class WheelProbe {
   cast(start: Vec3, dir: Vec3, maxDistance: number, carrier: Quat, steer: number, exclude: RigidBody): WheelHit | null {
     const yaw = { x: 0, y: Math.sin(-steer / 2), z: 0, w: Math.cos(-steer / 2) }
     const rot = mulQuat(mulQuat(carrier, yaw), WHEEL_AXIS)
-    const hit = this.world.castShape(start, rot, dir, this.shape, 0, maxDistance, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude)
+    let hit = this.world.castShape(start, rot, dir, this.shape, 0, maxDistance, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude)
+    // Started inside something that moves (a load riding on a carrier's deck, over the carrier's own
+    // wheels): it is above the tread, not under it. Swept again past it, down to the ground.
+    this.skipped.length = 0
+    while (hit && hit.time_of_impact <= 1e-4 && movingBody(hit.collider) && this.skipped.length < MAX_SKIPPED) {
+      this.skipped.push(hit.collider)
+      hit = this.world.castShape(start, rot, dir, this.shape, 0, maxDistance, true, undefined, WHEEL_QUERY_GROUPS, undefined, exclude, this.notSkipped)
+    }
     // Started inside something (a wall above the wheel's reach): no usable contact, the body meets it.
     if (!hit || hit.time_of_impact <= 1e-4) return null
     const point = { ...hit.witness1 }

@@ -23,7 +23,7 @@ export interface Tractor<Id> {
  * A trailer in the world: its engineless simulation, the stands holding its front up while parked,
  * and the joint to the vehicle towing it. Its brakes follow the towing vehicle's pedal (`step`).
  */
-export class Trailer<Id = string> {
+export class Trailer<Id = string, Load = Id> {
   readonly sim: IndependentVehicle
   private joint: ImpulseJoint | null = null
   tractor: Tractor<Id> | null = null
@@ -39,8 +39,8 @@ export class Trailer<Id = string> {
   loadVersion = 0
   /** A vehicle carrier's ramps; null on other trailers. */
   readonly ramps: Ramps | null
-  /** Vehicles strapped on its deck. */
-  readonly strapped: StrappedVehicle<Id>[] = []
+  /** Vehicles (and trailers) strapped on its deck. */
+  readonly strapped: StrappedVehicle<Load>[] = []
   private goodsMass = 0
   private readonly goodsCenter: Vec3 = { x: 0, y: 0, z: 0 }
   private readonly input: DriveInput = { throttle: 0, steer: 0, handbrake: true, engineOn: false }
@@ -110,7 +110,7 @@ export class Trailer<Id = string> {
    * Straps a vehicle standing on the deck (its `bodies`, the chassis first, `mass` its weight, load
    * included); `sim`, its simulation, places the straps on its wheels, down to the deck.
    */
-  strap(id: Id, bodies: readonly RigidBody[], mass: number, sim?: StrappableSim): void {
+  strap(id: Load, bodies: readonly RigidBody[], mass: number, sim?: StrappableSim): void {
     if (this.strapped.some((v) => v.id === id)) return
     const frame = { position: this.chassis.translation(), rotation: this.chassis.rotation() }
     const straps = sim ? strapPoints(frame, sim) : []
@@ -120,7 +120,7 @@ export class Trailer<Id = string> {
   }
 
   /** Releases one strapped vehicle (`id`), or all of them. */
-  unstrap(id?: Id): void {
+  unstrap(id?: Load): void {
     let changed = false
     for (let i = this.strapped.length - 1; i >= 0; i--) {
       const v = this.strapped[i]!
