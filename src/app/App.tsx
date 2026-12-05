@@ -28,6 +28,8 @@ import { DrivetrainPanel } from '@/ui/hud/DrivetrainPanel'
 import { GearboxPanel } from '@/ui/hud/GearboxPanel'
 import { TirePressurePanel } from '@/ui/hud/TirePressurePanel'
 import { StationBar } from '@/ui/hud/StationBar'
+import { startPlayClock } from '@/state/statsStore'
+import { TripHud } from '@/ui/hud/TripHud'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
 import { WinchPanel } from '@/ui/hud/WinchPanel'
 import { AimTip } from '@/ui/welcome/AimTip'
@@ -46,6 +48,7 @@ export const App = () => {
   // Then the aim mode tip (desktop), unless hidden too.
   const [aimTip, setAimTip] = useState(() => !loadHideAimTip())
   const showAimTip = aimTip && !isTouch
+  useEffect(() => startPlayClock(), [])
   // The dialogs need the cursor: the first key press must not take the mouse meanwhile.
   useEffect(() => {
     inputManager.lockBlocked = welcome || showAimTip
@@ -79,7 +82,12 @@ export const App = () => {
       {driving && <IgnitionPrompt />}
       {driving && <DamageToast />}
       {driving && <WinchPanel touch={isTouch} />}
-      {!onFoot && !inGarage && <VehicleHud touch={isTouch} />}
+      {!onFoot && !inGarage && (
+        <div className={`vehicle-hud-row ${isTouch ? 'vehicle-hud-row--touch' : ''}`}>
+          <VehicleHud touch={isTouch} />
+          <TripHud />
+        </div>
+      )}
       {map === 'testLab' && driving && <StationBar />}
       {map === 'lab' && driving && <LabPanel />}
       {cameraMode !== 'map' && !onFoot && !inGarage && (

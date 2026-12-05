@@ -48,10 +48,26 @@
 .garage__name {
   opacity: 0.7;
 }
+/* Top right, before the tabs: the vehicle's figures, separators the height of the text. */
+.garage__trip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 1.2;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.garage__trip span + span {
+  padding-left: 10px;
+  border-left: 1px solid rgb(255 255 255 / 0.3);
+}
 .garage__tabs {
   display: flex;
   gap: 4px;
-  margin-left: auto;
+  margin-left: 12px;
 }
 .garage__tab {
   all: unset;

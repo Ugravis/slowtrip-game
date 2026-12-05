@@ -8,6 +8,7 @@ import { useGarageStore, type GarageTab } from '@/state/garageStore'
 import { GarageKpis } from './GarageKpis'
 import { SECTION_FOCUS, TrailerOptions, VehicleOptions, trailerSections, vehicleSections, type GarageSection } from './GarageOptions'
 import { GarageService } from './GarageService'
+import { GarageTrip } from './GarageTrip'
 import { GarageViewer } from './GarageViewer'
 import './Garage.css'
 
@@ -88,6 +89,7 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
       <header className="garage__top">
         <h2>{t('garage.title')}</h2>
         <span className="garage__name">{vehicleName(lang, vehicle)}</span>
+        <GarageTrip key={vehicle} vehicle={vehicle} />
         {trailer && (
           <div className="garage__tabs" role="tablist">
             {(['vehicle', 'trailer'] as const).map((id) => (

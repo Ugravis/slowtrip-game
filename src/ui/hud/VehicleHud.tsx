@@ -25,7 +25,7 @@ const setIgnition = (on: boolean) => (): void => inputManager.setAxes(SOURCE_ID,
 const noFocus = (e: PointerEvent): void => e.preventDefault()
 
 /**
- * Active vehicle, its weight, speed, engine, parking brake and lights, bottom-center; each toggle is a button.
+ * Active vehicle, its weight, speed, engine, parking brake and lights, in the bottom row; each toggle is a button.
  * Above it, the key to press when the pedal is held against a stopped engine or the parking brake.
  * Speed is polled to keep React out of the frame loop.
  */
@@ -61,7 +61,7 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
   const tag = (on: boolean, extra = '') => `vehicle-hud__tag ${extra} ${on ? 'is-on' : ''}`
 
   return (
-    <div className={`vehicle-hud ${touch ? 'vehicle-hud--touch' : ''}`} ref={hudRef}>
+    <div className="vehicle-hud" ref={hudRef}>
       {hint && (
         <div className="vehicle-hud__hint">
           <kbd>{hint === 'engine' ? (touch ? '🔑' : 'I') : 'P'}</kbd> {t(`hint.${hint}`)}
