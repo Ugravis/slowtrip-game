@@ -3,6 +3,7 @@ import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { attitudeOf, dot, rotate } from './attitude'
 import type { DriveInput } from './driveLogic'
 import { IndependentVehicle } from './independentVehicle'
+import { TrackedVehicle } from './trackedVehicle'
 import { SolidAxleVehicle } from './solidAxleVehicle'
 import type { VehicleSim } from './types'
 import { VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleTuning } from './vehicleConfig'
@@ -151,6 +152,13 @@ export const createIndependent = (
   const { spec } = VEHICLES[id]
   if (spec.kind !== 'independent') throw new Error('spec')
   return new IndependentVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
+}
+
+/** The tracked carrier: one chassis body, road wheels sprung from it. */
+export const createTracked = (world: World, y = 1.1, tuning?: VehicleTuning, id: VehicleId = 'carrier'): TrackedVehicle => {
+  const { spec } = VEHICLES[id]
+  if (spec.kind !== 'tracked') throw new Error('spec')
+  return new TrackedVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
 }
 
 /** Same bodies, colliders and collision groups as the scene. */

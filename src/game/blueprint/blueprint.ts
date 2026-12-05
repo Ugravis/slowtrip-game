@@ -91,7 +91,7 @@ const restSpringLength = (spec: VehicleSpec, tuning: VehicleTuning): number => {
 /** Hub height of each axle at rest, chassis space. */
 const restHubY = (spec: VehicleSpec, tuning: VehicleTuning): number[] => {
   const length = restSpringLength(spec, tuning)
-  return spec.axles.map(() => (spec.kind === 'independent' ? spec.mountHeight - length : spec.springTopY - length - spec.seatY))
+  return spec.axles.map(() => (spec.kind !== 'solidAxle' ? spec.mountHeight - length : spec.springTopY - length - spec.seatY))
 }
 
 const boxPart = (layer: BlueprintLayer, b: Box): BlueprintPart => ({
@@ -175,8 +175,8 @@ const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart)
       add({ layer: 'axle', shape: 'cylinder', axis: 'x', center: { x: 0, y, z: axle.z }, radius: 0.035, length: spec.track })
     }
     for (const side of [-1, 1]) {
-      const top = spec.kind === 'independent' ? spec.mountHeight : spec.springTopY
-      const seat = spec.kind === 'independent' ? y : y + spec.seatY
+      const top = spec.kind !== 'solidAxle' ? spec.mountHeight : spec.springTopY
+      const seat = spec.kind !== 'solidAxle' ? y : y + spec.seatY
       add({ layer: 'suspension', shape: 'rod', from: { x: side * spec.springSpacing, y: top, z: axle.z }, to: { x: side * spec.springSpacing, y: seat, z: axle.z }, radius: SPRING_RADIUS })
       add({ layer: 'wheel', shape: 'cylinder', axis: 'x', center: { x: side * halfTrack, y, z: axle.z }, radius: spec.wheelRadius, length: spec.wheelWidth })
     }
@@ -272,7 +272,7 @@ export const buildBlueprint = ({ spec, tuning }: Definition): Blueprint => {
 export interface VehicleTraits {
   kind: 'vehicle'
   category: VehicleCategory
-  suspension: 'independent' | 'solidAxle'
+  suspension: 'independent' | 'solidAxle' | 'tracked'
   /** Wheels, then driven wheels in two-wheel drive or all of them with all-wheel drive: "6x4". */
   formula: string
   axleCount: number

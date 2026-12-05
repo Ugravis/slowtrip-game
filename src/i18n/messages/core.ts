@@ -11,6 +11,7 @@ export const coreEn = {
   'vehicle.heavyTractor': 'Heavy tractor 6x4',
   'vehicle.rigidTruck': 'Rigid truck 6x4',
   'vehicle.military': 'Military 10x10',
+  'vehicle.carrier': 'Tracked carrier',
 
   'controls.driving':
     '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
@@ -72,6 +73,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.heavyTractor': 'Tracteur lourd 6x4',
   'vehicle.rigidTruck': 'Porteur 6x4',
   'vehicle.military': 'Militaire 10x10',
+  'vehicle.carrier': 'Porteur à chenilles',
   'vehicle.van': 'Fourgon',
   'vehicle.van4x4': 'Fourgon 4x4',
 
