@@ -15,7 +15,7 @@ export const coreEn = {
   'controls.driving':
     '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
   'controls.onFoot':
-    '[Click] to look · [X] quick menu · [ZQSD] walk · [Shift] sprint · [Space] jump · [E] get in / doors · [Tab] next vehicle · [F] fly · [Esc] free the mouse',
+    '[Click] to look · [X] quick menu · [ZQSD] walk · [Shift] sprint · [Space] jump · Hold [C] crouch · [E] get in / doors · [Tab] next vehicle · [F] fly · [Esc] free the mouse',
   'controls.fly':
     '[Click] to look · [X] quick menu · [ZQSD] move · [Space] up · [C] down · [Shift] boost · [E] get in / doors · [Tab] next vehicle · [F] land · [Esc] free the mouse',
   'controls.map':
@@ -78,7 +78,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'controls.driving':
     '[Clic] pour regarder · [Molette] zoom · [X] menu rapide · [ZQSD] conduire · [C] sortir · [I] maintenu démarrer / [I] couper le moteur · [E] maintenu faire le plein / [E] réparer / [E] charger · [T] treuil ([Maj+T] changer, [Y] / [H] enrouler / dérouler) · [V] vue (poursuite, cockpit, arrière) · [F] vol · [P] frein à main · [L] phares · [R] redresser · [Tab] / [Maj+Tab] changer de véhicule · [Échap] libérer la souris',
   'controls.onFoot':
-    '[Clic] pour regarder · [X] menu rapide · [ZQSD] marcher · [Maj] sprint · [Espace] sauter · [E] monter / portes · [Tab] véhicule suivant · [F] vol · [Échap] libérer la souris',
+    '[Clic] pour regarder · [X] menu rapide · [ZQSD] marcher · [Maj] sprint · [Espace] sauter · [C] maintenu s’accroupir · [E] monter / portes · [Tab] véhicule suivant · [F] vol · [Échap] libérer la souris',
   'controls.fly':
     '[Clic] pour regarder · [X] menu rapide · [ZQSD] se déplacer · [Espace] monter · [C] descendre · [Maj] accélérer · [E] monter / portes · [Tab] véhicule suivant · [F] atterrir · [Échap] libérer la souris',
   'controls.map':

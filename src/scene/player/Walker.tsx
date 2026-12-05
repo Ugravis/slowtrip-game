@@ -1,19 +1,23 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Euler, Matrix4, Quaternion, Vector3, type Group } from 'three'
+import { Euler, Matrix4, Quaternion, Vector3, type Group, type PerspectiveCamera } from 'three'
 import { inputManager, type InputFrame } from '@/game/input'
 import { cabinClimb, cabinUse, doorInReach, enteringOpening, moveCabin, type CabinState } from '@/game/interior'
 import { WALKER_COLLIDER_GROUPS, WALKER_QUERY_GROUPS } from '@/game/physics/groups'
 import {
   DEFAULT_WALK_SETTINGS,
   applyWalkMove,
+  createHeadBob,
   createWalkState,
   driverEye,
   exitSpots,
   nearestInReach,
+  updateHeadBob,
   walkIntent,
   type Bounds,
+  type HeadBobOffset,
+  type WalkState,
   type VehiclePose,
 } from '@/game/player'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
@@ -29,6 +33,11 @@ const MAX_DT = 0.1
 const RADIUS = 0.3
 const HALF_HEIGHT = 0.6
 const CENTER_HEIGHT = HALF_HEIGHT + RADIUS
+/** Crouched capsule: 1.2 m tall overall, the walker goes under what a standing one bumps into. */
+const CROUCH_HALF_HEIGHT = 0.3
+const CROUCH_CENTER_HEIGHT = CROUCH_HALF_HEIGHT + RADIUS
+/** Standing up is checked with the capsule lifted this much off the ground, in meters. */
+const STAND_CHECK_LIFT = 0.05
 /** Below the ground by more than this, the walker fell through: put it back on top. */
 const FALL_RESCUE_DEPTH = 2
 /** Exit spots are searched for ground from this high above the chassis. */
@@ -36,6 +45,9 @@ const EXIT_RAY_HEIGHT = 3
 const DEG = Math.PI / 180
 /** Flying, a vehicle is in reach only with the walker's feet this close to its chassis height, in meters. */
 const FLY_REACH_HEIGHT = 3
+
+/** Crouched, the walker creeps: Shift does not make it faster. */
+const CROUCH_SETTINGS = { ...DEFAULT_WALK_SETTINGS, walkSpeed: 1.6, sprintSpeed: 1.6 }
 
 const UP = new Vector3(0, 1, 0)
 const ZERO_MOVE = { x: 0, z: 0 }
@@ -50,7 +62,7 @@ interface Props {
 /**
  * First-person walker: a capsule moved by Rapier's character controller (slopes,
  * steps, vehicles and lab blocks block it). E gets in the nearest vehicle within
- * reach (a door in reach comes first), C out of the driven one. E opens and closes a vehicle's doors; through an open doorway the
+ * reach (a door in reach comes first), C out of the driven one; on foot C held crouches, if there is room to stand up when let go. E opens and closes a vehicle's doors; through an open doorway the
  * walker steps into its room and walks there in chassis space (see `moveCabin`), riding along with the
  * body. Seen as a mannequin from the map view.
  *
@@ -67,6 +79,14 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   const cabin = useRef<CabinState | null>(null)
   /** E was down last frame: a door toggles once per press. */
   const useHeld = useRef(false)
+  /** Head motion on foot: step bob, landing dip, crouch (see `updateHeadBob`). */
+  const bob = useRef(createHeadBob())
+  /** C got the walker out of the seat: it crouches only once C was let go. */
+  const crouchBlocked = useRef(false)
+  /** The capsule's shape: crouched or standing. */
+  const capsuleCrouched = useRef(false)
+  /** The camera's field of view outside walking, in degrees, and the one last set walking. */
+  const fov = useRef({ base: (camera as PerspectiveCamera).fov, set: (camera as PerspectiveCamera).fov })
   const bodyRef = useRef<Group>(null)
   // Read by the E handler, subscribed once: always the current map's.
   const groundRef = useRef(groundAt)
@@ -85,6 +105,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       frame: new Quaternion(),
       look: new Quaternion(),
       euler: new Euler(0, 0, 0, 'YXZ'),
+      offset: { x: 0, y: 0, roll: 0, fov: 0 } as HeadBobOffset,
     }),
     [],
   )
@@ -102,6 +123,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     controller.setMinSlopeSlideAngle(40 * DEG)
     controller.setApplyImpulsesToDynamicBodies(false)
     kcc.current = { controller, collider }
+    capsuleCrouched.current = false
     return () => {
       kcc.current = null
       world.removeCharacterController(controller)
@@ -163,6 +185,8 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     const spots = exitSpots(pose, bounds, driverEye(VEHICLES[id].spec)).map((s) => ({ ...s, y: groundUnder(s.x, s.z, fromY) + 0.05 }))
     const spot = spots.find((s) => isFree(s.x, s.y, s.z)) ?? spots[0]!
     state.current = createWalkState(spot, pose.heading, 0)
+    bob.current = createHeadBob()
+    crouchBlocked.current = true
     useVehicleStore.getState().park()
     usePlayerStore.getState().setMode('onFoot')
   }
@@ -193,6 +217,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     if (chassis && c) alight(chassis, c)
     cabin.current = null
     usePlayerStore.getState().setAboard(null)
+    setCrouch(false)
     tmp.euler.setFromQuaternion(camera.quaternion, 'YXZ')
     flyStart.position.x = camera.position.x
     flyStart.position.y = camera.position.y
@@ -207,6 +232,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     tmp.position.copy(camera.position)
     tmp.position.y -= DEFAULT_WALK_SETTINGS.eyeHeight
     state.current = createWalkState(tmp.position, tmp.euler.y, tmp.euler.x)
+    bob.current = createHeadBob()
   }
 
   /** Chassis pose of `id` (a vehicle or a trailer) read into `tmp.quaternion` and `tmp.inverse`. Null when not mounted. */
@@ -255,10 +281,62 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   const cabinView = (chassis: Group, c: CabinState, climb: number): void => {
     tmp.frame.setFromAxisAngle(UP, headingOf(tmp.quaternion)).slerp(tmp.quaternion, climb)
     tmp.position.set(c.position.x, c.position.y, c.position.z).applyMatrix4(chassis.matrixWorld)
-    tmp.dir.set(0, DEFAULT_WALK_SETTINGS.eyeHeight, 0).applyQuaternion(tmp.frame)
+    tmp.dir.set(0, DEFAULT_WALK_SETTINGS.eyeHeight + tmp.offset.y, 0).applyQuaternion(tmp.frame)
     camera.position.copy(tmp.position).add(tmp.dir)
     tmp.euler.set(c.pitch, c.yaw, 0, 'YXZ')
     camera.quaternion.copy(tmp.frame).multiply(tmp.look.setFromEuler(tmp.euler))
+    swayCamera()
+  }
+
+  /** Crouches or stands up (the store; the capsule follows in `crouchStep`). */
+  const setCrouch = (on: boolean): void => {
+    const { crouched, setCrouched } = usePlayerStore.getState()
+    if (crouched !== on) setCrouched(on)
+  }
+
+  /**
+   * C held crouches; let go, the walker stands up once there is room above (`free` checks it). No jumping
+   * crouched. Returns the walk settings for this frame.
+   */
+  const crouchStep = (frame: InputFrame, free: () => boolean): typeof DEFAULT_WALK_SETTINGS => {
+    if (!frame.crouch) crouchBlocked.current = false
+    const want = frame.crouch && !crouchBlocked.current
+    const { crouched } = usePlayerStore.getState()
+    if (want !== crouched && (want || free())) setCrouch(want)
+    // Getting in stands up through the store alone (`setMode`): the capsule catches up here.
+    const now = usePlayerStore.getState().crouched
+    if (capsuleCrouched.current !== now) {
+      kcc.current?.collider.setHalfHeight(now ? CROUCH_HALF_HEIGHT : HALF_HEIGHT)
+      capsuleCrouched.current = now
+    }
+    if (!now) return DEFAULT_WALK_SETTINGS
+    frame.vertical = 0
+    return CROUCH_SETTINGS
+  }
+
+  /** Advances the head motion into `tmp.offset` from the walk state after its move. */
+  const stepBob = (s: WalkState, dt: number, grounded = s.grounded): void => {
+    const v = s.velocity
+    // Right is +X rotated by yaw (see `walkIntent`).
+    const lateral = v.x * Math.cos(s.yaw) - v.z * Math.sin(s.yaw)
+    updateHeadBob(bob.current, tmp.offset, dt, Math.hypot(v.x, v.z), lateral, v.y, grounded, usePlayerStore.getState().crouched)
+  }
+
+  /** Field of view: the base one plus `add` degrees, written only when it changes. */
+  const setFov = (add: number): void => {
+    const target = fov.current.base + add
+    if (Math.abs(target - fov.current.set) < 0.01) return
+    const cam = camera as PerspectiveCamera
+    cam.fov = target
+    cam.updateProjectionMatrix()
+    fov.current.set = target
+  }
+
+  /** The step sway, lean and field of view, on top of the eye placed with `tmp.offset.y` included. */
+  const swayCamera = (): void => {
+    camera.translateX(tmp.offset.x)
+    camera.rotateZ(tmp.offset.roll)
+    setFov(tmp.offset.fov)
   }
 
   /** A frame inside vehicle `id`'s room: walk, step out through a doorway, or use what is in reach. */
@@ -272,12 +350,16 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       return
     }
     // No jumping under the roof.
+    // The room is tall enough to stand up anywhere.
+    const settings = crouchStep(frame, () => true)
     frame.vertical = 0
-    const desired = walkIntent(c, frame, DEFAULT_WALK_SETTINGS, dt)
+    const desired = walkIntent(c, frame, settings, dt)
     if (moveCabin(c, desired, spec, doors)) {
       alight(chassis, c)
       return
     }
+    // The room's floor carries the walker: always on the ground.
+    stepBob(c, dt, true)
     cabinView(chassis, c, cabinClimb(spec, c.position.x, c.position.z))
     const use = cabinUse(spec, doors, c.position.x, c.position.z)
     const { setTarget } = usePlayerStore.getState()
@@ -393,11 +475,16 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     }
     const k = kcc.current
     if (onFoot && cameraMode === 'fly') {
+      if (fov.current.set !== fov.current.base) setFov(0)
       flying(nearby)
       return
     }
     // Frozen while the map camera is on.
-    if (!onFoot || cameraMode !== 'player' || !k) return
+    if (!onFoot || cameraMode !== 'player' || !k) {
+      // Only walking widens the view.
+      if (fov.current.set !== fov.current.base) setFov(0)
+      return
+    }
 
     const dt = Math.min(delta, MAX_DT)
     const frame = inputManager.consumeFrame()
@@ -407,9 +494,11 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       cabinStep(aboard, frame, dt, pressed)
       return
     }
-    const desired = walkIntent(s, frame, DEFAULT_WALK_SETTINGS, dt)
     const p = s.position
-    k.collider.setTranslation({ x: p.x, y: p.y + CENTER_HEIGHT, z: p.z })
+    const settings = crouchStep(frame, () => isFree(p.x, p.y + STAND_CHECK_LIFT, p.z))
+    const desired = walkIntent(s, frame, settings, dt)
+    const center = usePlayerStore.getState().crouched ? CROUCH_CENTER_HEIGHT : CENTER_HEIGHT
+    k.collider.setTranslation({ x: p.x, y: p.y + center, z: p.z })
     k.controller.computeColliderMovement(k.collider, desired, rapier.QueryFilterFlags.EXCLUDE_SENSORS, WALKER_QUERY_GROUPS)
     applyWalkMove(s, desired, k.controller.computedMovement(), k.controller.computedGrounded(), dt)
     const ground = groundAt(p.x, p.z)
@@ -417,14 +506,16 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       p.y = ground + 0.05
       s.velocity.y = 0
     }
-    k.collider.setTranslation({ x: p.x, y: p.y + CENTER_HEIGHT, z: p.z })
+    k.collider.setTranslation({ x: p.x, y: p.y + center, z: p.z })
     if (outsideRooms(desired, pressed)) {
       cabinStep(usePlayerStore.getState().aboard!, inputManager.consumeFrame(), 0, false)
       return
     }
 
-    camera.position.set(p.x, p.y + DEFAULT_WALK_SETTINGS.eyeHeight, p.z)
+    stepBob(s, dt)
+    camera.position.set(p.x, p.y + DEFAULT_WALK_SETTINGS.eyeHeight + tmp.offset.y, p.z)
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
+    swayCamera()
 
     readPoses()
     const reach = nearestInReach(tmp.mounted, p.x, p.z)
