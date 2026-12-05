@@ -123,6 +123,10 @@ export class FuelTank {
   flow = 0
   /** Average draw over the last `FLOW_DISPLAY_PERIOD`, refreshed once per period: what the gauge shows. */
   shownFlow = 0
+  /** Liters burned since the game began: unlike the level, a refill leaves it be. */
+  burned = 0
+  /** Liters pumped in since the game began. */
+  refueled = 0
   private windowBurned = 0
   private windowTime = 0
 
@@ -149,7 +153,9 @@ export class FuelTank {
       this.windowBurned = 0
       this.windowTime = 0
     }
-    this.level = Math.max(0, this.level - perSecond * dt)
+    const burn = Math.min(this.level, perSecond * dt)
+    this.level -= burn
+    this.burned += burn
   }
 
   /**
@@ -160,7 +166,14 @@ export class FuelTank {
     const rate = Math.max((Math.min(pumpRate, this.spec.fillRate) * REFUEL_TIME_SCALE) / 60, this.spec.capacity / MAX_FILL_TIME)
     const added = Math.min(rate * dt, this.spec.capacity - this.level)
     this.level += added
+    this.refueled += added
     return added
+  }
+
+  /** A new game: nothing burned nor pumped yet. */
+  resetTotals(): void {
+    this.burned = 0
+    this.refueled = 0
   }
 
   /** Debug: sets the level as a share of the capacity. */

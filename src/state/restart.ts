@@ -9,6 +9,7 @@ import { interiorDoors } from './interiorStore'
 import { usePauseStore } from './pauseStore'
 import { usePlayerStore } from './playerStore'
 import { useQuickMenuStore } from './quickMenuStore'
+import { resetStats } from './statsStore'
 import { towBrakes, trailerCargo, useTrailerStore } from './trailerStore'
 import { vehicleDamage, vehicleFuel, vehicleIgnition, useVehicleStore } from './vehicleStore'
 import { trailerWinches, useWinchStore, vehicleWinches } from './winchStore'
@@ -33,6 +34,7 @@ export const restartGame = (): void => {
     vehicleDamage[id].repair()
     Object.assign(towBrakes[id], { brake: 0, handbrake: true, rolling: false })
   }
+  resetStats()
   for (const winch of [...Object.values(vehicleWinches), ...Object.values(trailerWinches)].flat()) winch.detach()
   for (const doors of Object.values(interiorDoors)) doors?.reset()
   resetStore(useVehicleStore)
