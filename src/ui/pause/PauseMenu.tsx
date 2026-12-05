@@ -1,13 +1,14 @@
-import { ArrowLeft, Check, DraftingCompass, Languages, LogOut, Pause, Play, RotateCcw, Settings, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ChartColumn, Check, DraftingCompass, Languages, LogOut, Pause, Play, RotateCcw, Settings, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BLUEPRINTS_PATH, HOME_PATH } from '@/app/routes'
 import { LANGS, useLangStore, useT } from '@/i18n'
 import { closePause, escapeMayPause, openPause, usePauseStore } from '@/state/pauseStore'
 import { restartGame } from '@/state/restart'
 import { FLAGS } from '@/ui/welcome/WelcomePopup'
+import { StatsView } from './StatsView'
 import './PauseMenu.css'
 
-type View = 'main' | 'settings' | 'restart' | 'quit'
+type View = 'main' | 'settings' | 'stats' | 'restart' | 'quit'
 
 /** A row's icon, pinned to its left edge: the label stays centered on the row. */
 const RowIcon = ({ icon: Icon }: { icon: LucideIcon }) => <Icon className="pause__icon" size={18} aria-hidden />
@@ -67,7 +68,7 @@ const PauseDialog = ({ touch }: { touch: boolean }) => {
   return (
     <div className="pause" role="dialog" aria-modal="true" aria-label={t('pause.title')}>
       <div className="pause__card">
-        <h1>{view === 'settings' ? t('pause.settings') : t('pause.title')}</h1>
+        <h1>{view === 'settings' ? t('pause.settings') : view === 'stats' ? t('pause.stats') : t('pause.title')}</h1>
         {view === 'main' && (
           <div className="pause__list">
             <button type="button" className="pause__primary" onClick={resume}>
@@ -77,6 +78,10 @@ const PauseDialog = ({ touch }: { touch: boolean }) => {
             <button type="button" onClick={() => setView('settings')}>
               <RowIcon icon={Settings} />
               {t('pause.settings')}
+            </button>
+            <button type="button" onClick={() => setView('stats')}>
+              <RowIcon icon={ChartColumn} />
+              {t('pause.stats')}
             </button>
             <button type="button" onClick={() => setView('restart')}>
               <RowIcon icon={RotateCcw} />
@@ -107,6 +112,15 @@ const PauseDialog = ({ touch }: { touch: boolean }) => {
                 ))}
               </div>
             </div>
+            <button type="button" onClick={() => setView('main')}>
+              <RowIcon icon={ArrowLeft} />
+              {t('pause.back')}
+            </button>
+          </div>
+        )}
+        {view === 'stats' && (
+          <div className="pause__list">
+            <StatsView />
             <button type="button" onClick={() => setView('main')}>
               <RowIcon icon={ArrowLeft} />
               {t('pause.back')}

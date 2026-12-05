@@ -1,10 +1,23 @@
-/* One spacing everywhere: panel padding, gaps between items, and on both sides of separators. */
-.vehicle-hud {
-  --hud-space: 8px;
+/* The vehicle HUD and the trip HUD right of it, centered together at the bottom; wrapped when too narrow. */
+.vehicle-hud-row {
   position: absolute;
   left: 50%;
   bottom: max(12px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  /* Stretched: both panels as tall as the vehicle HUD's toggles make it. */
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+/* One spacing everywhere: panel padding, gaps between items, and on both sides of separators. */
+.vehicle-hud {
+  --hud-space: 8px;
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--hud-space);
@@ -104,7 +117,17 @@
 }
 /* Touch, portrait: no room between the joystick and the button grid (4 rows of 56px): sit above them. */
 @media (max-width: 640px) {
-  .vehicle-hud--touch {
+  .vehicle-hud-row--touch {
     bottom: calc(max(24px, env(safe-area-inset-bottom)) + 4 * 56px + 3 * 12px + 12px);
   }
+}
+/* Separators the height of the text, between the items. */
+.trip-hud__item {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.trip-hud__item + .trip-hud__item {
+  padding-left: var(--hud-space);
+  border-left: 1px solid rgb(255 255 255 / 0.25);
 }

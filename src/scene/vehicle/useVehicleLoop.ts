@@ -25,6 +25,7 @@ import {
   vehicleSims,
 } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
+import { vehicleOdometers } from '@/state/statsStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
 import {
   detachTowsOn,
@@ -275,6 +276,7 @@ export const useVehicleLoop = (
     if (running) burnFuel(fuel, s, running, world.timestep, fuelScale)
     // Engine off: nothing burned, the readout drops to 0 at its next refresh.
     else fuel.consume(0, world.timestep)
+    vehicleOdometers[id].step(s.forwardSpeed(), running, world.timestep)
     if (!isActive) return
     const pedal = Math.abs(axes.forward) > THROTTLE_DEADZONE
     writeTelemetry(vehicleTelemetry, id, s, handbrake && pedal, fuel, running)

@@ -55,6 +55,7 @@ export { SolidAxleVehicle, type RapierApi } from './solidAxleVehicle'
 export { createTelemetry, loadColor, rgbToCss, writeTelemetry, type VehicleTelemetry, type WheelTelemetry } from './telemetry'
 export type { VehicleSim, WheelState } from './types'
 export { FUEL_TIME_SCALE, FuelTank, MAX_FILL_TIME, optionFactor, REFUEL_TIME_SCALE, burnFuel, fuelFlow, type FuelLoad, type FuelSpec, type TankVolume } from './fuel'
+export { ODOMETER_MIN_SPEED, Odometer, averageFlow, sumTrips, tripOf, type Trip } from './odometer'
 export type { WheelProbeApi } from './wheelProbe'
 export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, trailerSlot, type SpawnLayout, type SpawnSlot, type TrailerSlot } from './spawnLayout'
 export {
