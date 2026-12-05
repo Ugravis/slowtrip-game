@@ -73,6 +73,11 @@ interface VehicleSpecBase {
    */
   tailLamps?: { x: number; y: number }
   /**
+   * Head and tail lamps set at these points of the body or frame instead (the left one mirrored: `x` is
+   * their spread from the center line), as tracked vehicles carry them on their hulls, decks or fenders.
+   */
+  lamps?: { head: Vec3; tail: Vec3 }
+  /**
    * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
    * center line, center height and height, chassis space. In place of the usual ones.
    */
@@ -1177,7 +1182,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       },
       // Up to the deck, between the drums.
       frame: { bottom: -0.45, top: 0.15, front: -2.15, rear: 2.15 },
-      lampY: 1.0,
+      // In the deck's ends, outboard.
+      lamps: { head: { x: 1.0, y: 0.3, z: -2.6 }, tail: { x: 1.0, y: 0.3, z: 2.6 } },
       body: [
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.3, y: 0.15, z: 2.6 }, center: { x: 0, y: 0.3, z: 0 } },
@@ -1356,7 +1362,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         bay: { center: { x: 0, y: 0.45, z: -2.15 }, size: { x: 1.2, y: 0.6, z: 1.3 } },
       },
       frame: { bottom: -0.35, top: 0.15, front: -2.45, rear: 2.45 },
-      lampY: 1.0,
+      // In the hull's ends, outboard.
+      lamps: { head: { x: 1.0, y: 0.55, z: -2.85 }, tail: { x: 1.0, y: 0.55, z: 2.85 } },
       body: [
         // Hull over the tracks, full width.
         { halfExtents: { x: 1.35, y: 0.3, z: 2.85 }, center: { x: 0, y: 0.45, z: 0 } },
@@ -1545,7 +1552,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         bay: { center: { x: 0, y: 0.45, z: -2.3 }, size: { x: 1.3, y: 0.6, z: 1.4 } },
       },
       frame: { bottom: -0.35, top: 0.15, front: -2.7, rear: 2.7 },
-      lampY: 1.0,
+      // In the hull's ends, outboard.
+      lamps: { head: { x: 1.05, y: 0.55, z: -3.1 }, tail: { x: 1.1, y: 0.55, z: 3.1 } },
       body: [
         // Hull over the tracks, full width.
         { halfExtents: { x: 1.45, y: 0.3, z: 3.1 }, center: { x: 0, y: 0.45, z: 0 } },
@@ -1636,7 +1644,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       },
       // Up to the deck, between the drums: nothing past the belts' ends.
       frame: { bottom: -0.4, top: 0.15, front: -2.6, rear: 2.6 },
-      lampY: 1.2,
+      // In the deck's ends, outboard.
+      lamps: { head: { x: 1.1, y: 0.3, z: -3.45 }, tail: { x: 1.2, y: 0.3, z: 3.45 } },
       body: [
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.5, y: 0.15, z: 3.45 }, center: { x: 0, y: 0.3, z: 0 } },
@@ -1725,7 +1734,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         bay: { center: { x: 0, y: 0.8, z: 0.95 }, size: { x: 2.3, y: 0.85, z: 1.0 } },
       },
       frame: { bottom: -0.5, top: 0, front: -1.9, rear: 1.9 },
-      lampY: 1.6,
+      // Ahead in the deck's edge; behind, in the counterweight.
+      lamps: { head: { x: 0.9, y: 0.2, z: -1.5 }, tail: { x: 0.9, y: 0.65, z: 2.05 } },
       body: [
         // Car body between the track frames, under the swing ring.
         { halfExtents: { x: 0.65, y: 0.2, z: 0.85 }, center: { x: 0, y: -0.25, z: 0 } },
@@ -1814,7 +1824,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         bay: { center: { x: 0, y: 0.72, z: 1.15 }, size: { x: 1.15, y: 0.95, z: 1.7 } },
       },
       frame: { bottom: -0.5, top: 0, front: -1.95, rear: 1.95 },
-      lampY: 0.95,
+      // In the fenders' ends.
+      lamps: { head: { x: 1.0, y: 0.12, z: -2.2 }, tail: { x: 1.0, y: 0.12, z: 2.2 } },
       body: [
         // Fenders and floor plate over the tracks.
         { halfExtents: { x: 1.3, y: 0.12, z: 2.2 }, center: { x: 0, y: 0.12, z: 0 } },

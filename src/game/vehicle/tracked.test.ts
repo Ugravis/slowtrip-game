@@ -245,3 +245,16 @@ describe('TrackedVehicle', () => {
     expect(deepest).toBeLessThan(0.05)
   })
 })
+
+describe('tracked lamps', () => {
+  // Each lamp's center on a face of one of the body's boxes, within the box's outline there.
+  const onFace = (p: { x: number; y: number; z: number }, body: readonly { halfExtents: { x: number; y: number; z: number }; center: { x: number; y: number; z: number } }[]) =>
+    body.some(({ halfExtents: h, center: c }) => Math.abs(Math.abs(p.z - c.z) - h.z) < 0.03 && Math.abs(p.x - c.x) <= h.x && Math.abs(p.y - c.y) <= h.y)
+  for (const [id, { spec }] of Object.entries(VEHICLES))
+    if (spec.kind === 'tracked')
+      it(`${id}: head and tail lamps set on the body, both sides`, () => {
+        const lamps = spec.lamps!
+        for (const p of [lamps.head, lamps.tail])
+          for (const side of [-1, 1]) expect(onFace({ ...p, x: side * p.x }, spec.body)).toBe(true)
+      })
+})

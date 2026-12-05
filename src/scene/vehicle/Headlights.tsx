@@ -8,12 +8,11 @@ import { useFitStore } from '@/state/fitStore'
 const LAMP_X = 0.62
 const LAMP_Y = 0.55
 
-/** Head lamp of one side (-1 left, 1 right), in chassis space: flush with the body front. */
-export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; y: number; z: number } => ({
-  x: side * LAMP_X,
-  y: spec.lampY ?? LAMP_Y,
-  z: bodyBounds(spec).min.z,
-})
+/** Head lamp of one side (-1 left, 1 right), in chassis space: flush with the body front, or where `lamps` sets it. */
+export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; y: number; z: number } => {
+  const head = spec.lamps?.head
+  return head ? { x: side * head.x, y: head.y, z: head.z } : { x: side * LAMP_X, y: spec.lampY ?? LAMP_Y, z: bodyBounds(spec).min.z }
+}
 
 /**
  * Emissive head and tail lenses; the beams are cast by the shared pool (see `HeadlightBeams`). Tail
@@ -33,12 +32,14 @@ export const Headlights = ({
   headColor?: string
   tailColor?: string
 }) => {
-  // Flush with the body ends.
+  // Flush with the body ends, or where `lamps` sets them.
   const { min, max } = bodyBounds(spec)
-  const front = min.z
-  const rear = max.z
-  const lampY = spec.lampY ?? LAMP_Y
-  const tail = spec.tailLamps ?? { x: 0.75, y: lampY }
+  const { lamps } = spec
+  const front = lamps?.head.z ?? min.z
+  const rear = lamps?.tail.z ?? max.z
+  const lampY = lamps?.head.y ?? spec.lampY ?? LAMP_Y
+  const lampX = lamps?.head.x ?? LAMP_X
+  const tail = lamps?.tail ?? spec.tailLamps ?? { x: 0.75, y: lampY }
   const pillars = spec.tailLampPillars
   const lenses = useMemo(
     () => ({
@@ -62,7 +63,7 @@ export const Headlights = ({
     <group>
       {!tailOnly &&
         [-1, 1].map((side) => (
-        <mesh key={side} material={lenses.head} position={[side * LAMP_X, lampY, front]} rotation-x={Math.PI / 2}>
+        <mesh key={side} material={lenses.head} position={[side * lampX, lampY, front]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.11, 0.11, 0.06, 14]} />
         </mesh>
       ))}

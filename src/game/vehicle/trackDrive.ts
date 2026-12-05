@@ -63,7 +63,7 @@ const COAST = 0.04
 /** Steering path capacity per track, relative to `maxForce`: it brakes the inner track and drives the outer, geared
  * lower than the drive (the engine revved for it), so it pulls more than the gears do. */
 const STEER_FORCE = 1.4
-/** Engine speed share the driver revs for a pivot in neutral at full steer. */
+/** Engine speed share the driver revs for the steering path at full steer (a pivot, a slow turn). */
 const PIVOT_REV = 0.6
 /** The engine revs up for a pivot over this time constant, in seconds. */
 const PIVOT_TAU = 0.3
@@ -137,8 +137,9 @@ export class MechanicalTrackDrive implements TrackDrive {
     gearbox.update(throttle, forwardSpeed, false, tuning, dt, running)
     const e = gearbox.spec
     const moving = Math.abs(forwardSpeed) > HOLD_SPEED
-    // Pivot in neutral: stopped, steering only, the driver revs the engine for the steering path.
-    const pivot = running && throttle === 0 && !moving && steer !== 0 ? e.idleRpm + (e.maxRpm - e.idleRpm) * PIVOT_REV * Math.abs(steer) : 0
+    // Steering, the driver revs the engine for the steering path (its rate follows the engine's speed):
+    // a pivot in neutral, or a turn at a crawl, as quick as at speed.
+    const pivot = running && steer !== 0 ? e.idleRpm + (e.maxRpm - e.idleRpm) * PIVOT_REV * Math.abs(steer) : 0
     this.pivotRpm += (pivot - this.pivotRpm) * (1 - Math.exp(-dt / PIVOT_TAU))
     gearbox.rpm = Math.max(gearbox.rpm, this.pivotRpm)
     // Backing up, the nose swings away from the steer, like a car's; a pivot always turns toward it

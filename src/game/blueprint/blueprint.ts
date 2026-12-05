@@ -222,13 +222,14 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
           if (side < 0) rod('axle', pivot, { ...pivot, x: -x }, ARM_RADIUS)
         } else rod('suspension', { ...mid, y: spec.mountHeight }, mid, SPRING_RADIUS)
       }
-    if (susp.kind === 'rigid') rod('axle', { x, y: hubY[0]!, z: zs[0]! }, { x, y: hubY[0]!, z: susp.pivotZ }, ARM_RADIUS)
+    // Rigid frames: oscillating ones reach back to their hinge, welded ones span the road wheels only.
+    if (susp.kind === 'rigid') rod('axle', { x, y: hubY[0]!, z: zs[0]! }, { x, y: hubY[0]!, z: susp.maxAngle > 0 ? susp.pivotZ : zs[zs.length - 1]! }, ARM_RADIUS)
   }
   if (susp.kind === 'rigid') {
     const x = spec.springSpacing
     const y = hubY[0]!
     // Oscillating: the equalizer bar across the noses and the pivot shaft at the back. Welded: two cross beams.
-    const across = susp.maxAngle > 0 ? [zs[0]!, susp.pivotZ] : [zs[0]! + 0.6, susp.pivotZ - 0.6]
+    const across = susp.maxAngle > 0 ? [zs[0]!, susp.pivotZ] : [zs[0]! + 0.6, zs[zs.length - 1]! - 0.6]
     for (const z of across) rod('axle', { x: -x, y, z }, { x, y, z }, ARM_RADIUS)
   }
 }

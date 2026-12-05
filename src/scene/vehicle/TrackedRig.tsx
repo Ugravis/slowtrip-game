@@ -44,9 +44,12 @@ const DAMPER_RISE = 0.35
 /** Bogie beams and rigid track frames: radius; frames reach this far ahead of the front road wheel. */
 const BEAM_RADIUS = 0.06
 const FRAME_NOSE = 0.15
-/** Rigid frames: the pivot shaft's and the equalizer's center pin's radius, the pin's height. */
+/** Oscillating frames: the pivot shaft's and the equalizer's pins' radius, the pins' length along the bar's axis. */
 const PIN_RADIUS = 0.08
-const PIN_HEIGHT = 0.3
+const PIN_LENGTH = 0.22
+/** The frames' hinge bosses on the pivot shaft: radius and width. */
+const BOSS_RADIUS = 0.13
+const BOSS_WIDTH = 0.16
 /** Welded frames: the car body's cross beams, this far in from the frames' ends. */
 const WELD_INSET = 0.6
 /** Block from the frame's rail out over each spring: height, length, and overhang past the spring. */
@@ -314,36 +317,47 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       }
     }
     if (susp.kind === 'rigid') {
-      // Each side's track frame, hinged at the rear, its nose held by the equalizer bar across the front.
-      const zFront = spec.axles[0]!.z - FRAME_NOSE
+      const oscillating = susp.maxAngle > 0
+      // Each side's track frame. Oscillating: hinged at the rear on the pivot shaft, its nose held by the
+      // equalizer bar across the front. Welded: from the first road wheel to the last, tied by cross beams.
+      const zFront = spec.axles[0]!.z - (oscillating ? FRAME_NOSE : 0)
+      const zRear = oscillating ? susp.pivotZ : spec.axles[spec.axles.length - 1]!.z
       const sin = Math.sin(s.frameAngle)
       const lift = (side: number, z: number): number => -side * (susp.pivotZ - z) * sin
       for (const side of [-1, 1]) {
         const x = side * inner
         a.set(x, restY + lift(side, zFront), zFront)
-        b.set(x, restY, susp.pivotZ)
+        b.set(x, restY + lift(side, zRear), zRear)
         place(parts, nParts++, BEAM_RADIUS)
         const k = side < 0 ? 0 : 1
         idlers[k]!.y = spec.idler.y + lift(side, spec.idler.z)
       }
-      if (susp.maxAngle > 0) {
-        // Equalizer bar across the noses, on its center pin in the hull; the pivot shaft through the hull
-        // at the back, the frames' hinges on its ends.
+      if (oscillating) {
+        // The equalizer bar rocks on a pin in the hull's middle, its ends pinned to the frames' noses
+        // (each pin along the vehicle, the bar's swing axis); the frames turn on bosses on the pivot shaft.
+        const pin = (x: number, y: number): void => {
+          a.set(x, y, zFront - PIN_LENGTH / 2)
+          b.set(x, y, zFront + PIN_LENGTH / 2)
+          place(parts, nParts++, PIN_RADIUS)
+        }
         a.set(-inner, restY + lift(-1, zFront), zFront)
         b.set(inner, restY + lift(1, zFront), zFront)
         place(parts, nParts++, BEAM_RADIUS)
-        a.set(0, restY, zFront)
-        b.set(0, restY + PIN_HEIGHT, zFront)
-        place(parts, nParts++, PIN_RADIUS)
+        pin(0, restY)
+        for (const side of [-1, 1]) pin(side * inner, restY + lift(side, zFront))
         a.set(-inner, restY, susp.pivotZ)
         b.set(inner, restY, susp.pivotZ)
         place(parts, nParts++, PIN_RADIUS)
+        for (const side of [-1, 1]) {
+          a.set(side * inner - BOSS_WIDTH / 2, restY, susp.pivotZ)
+          b.set(side * inner + BOSS_WIDTH / 2, restY, susp.pivotZ)
+          place(parts, nParts++, BOSS_RADIUS)
+        }
       } else {
-        // Welded: cross beams of the car body tie both frames.
-        for (const z of [zFront + WELD_INSET, susp.pivotZ - WELD_INSET]) {
+        for (const z of [zFront + WELD_INSET, zRear - WELD_INSET]) {
           a.set(-inner, restY, z)
           b.set(inner, restY, z)
-          place(parts, nParts++, BEAM_RADIUS * 1.5)
+          place(parts, nParts++, BEAM_RADIUS)
         }
       }
     }
