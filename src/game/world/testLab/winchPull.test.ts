@@ -104,9 +104,9 @@ describe('winch park', () => {
   for (const id of ['independent', 'solidAxle'] as const)
     it(`${id} winches itself over the logs and through the rocks up the rocky ramp, to a tree on the deck`, () => {
       const mount = VEHICLES[id].spec.winches![0]!.mount
-      const tree = layout.anchors.find((a) => a.kind === 'tree' && Math.abs(a.position.x + 45.5) < 0.1 && Math.abs(a.position.z - 19.07) < 0.1)!
+      const tree = layout.anchors.find((a) => a.kind === 'tree' && Math.abs(a.position.x + 55.5) < 0.1 && Math.abs(a.position.z - 19.07) < 0.1)!
       // Bumper at the ramp start line, facing north.
-      const r = winchUp(id, { x: -42, z: 36 - mount.z, yaw: 0 }, tree.id, 40)
+      const r = winchUp(id, { x: -52, z: 36 - mount.z, yaw: 0 }, tree.id, 40)
       expect(r.maxTension).toBeLessThanOrEqual(r.capacity)
       expect(r.ground).toBeGreaterThan(2.9)
     })

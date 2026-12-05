@@ -5,6 +5,7 @@ import { VEHICLES, VEHICLE_IDS, footprint, spawnSlot, type VehicleId } from '@/g
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
+import { TrackedVehicleBody } from './TrackedVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
 
 interface Props {
@@ -34,7 +35,8 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Pro
   return (
     <>
       {VEHICLE_IDS.filter(show).map((id) => {
-        const Body = VEHICLES[id].spec.kind === 'independent' ? IndependentVehicleBody : SolidAxleVehicleBody
+        const kind = VEHICLES[id].spec.kind
+        const Body = kind === 'independent' ? IndependentVehicleBody : kind === 'tracked' ? TrackedVehicleBody : SolidAxleVehicleBody
         return <Body key={id} id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
       })}
       <HeadlightBeams chassisRefs={chassisRefs} />

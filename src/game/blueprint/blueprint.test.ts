@@ -22,10 +22,16 @@ describe('vehicle blueprint', () => {
     const def = VEHICLES[id]
     const layers = buildBlueprint(def).parts.map((p) => p.layer)
     expect(layers).toContain('engine')
-    expect(layers).toContain('gearbox')
-    const driven = def.spec.driveline.allWheelDrive ? def.spec.axles.length : def.spec.axles.filter((a) => a.driven).length
+    const { spec } = def
+    // Hydrostatic tracks: a pump, hoses and motors, no gearbox. Mechanical ones: a gearbox, a transfer box
+    // (the steering differential inside) and a final drive at each sprocket.
+    const tracked = spec.kind === 'tracked'
+    const hydro = tracked && spec.transmission.kind === 'hydrostatic'
+    expect(layers.includes('gearbox')).toBe(!hydro)
+    expect(layers.includes('hydraulic')).toBe(hydro)
+    const driven = tracked ? (hydro ? 0 : 2) : spec.driveline.allWheelDrive ? spec.axles.length : spec.axles.filter((a) => a.driven).length
     expect(layers.filter((l) => l === 'differential')).toHaveLength(driven)
-    expect(layers.includes('transfer')).toBe(def.spec.driveline.allWheelDrive && !def.spec.roadLayout)
+    expect(layers.includes('transfer')).toBe(tracked ? !hydro : spec.driveline.allWheelDrive && !spec.roadLayout)
   })
 
   it('draws the mid engine shaft over the differential to its transaxle, none on a transverse engine', () => {

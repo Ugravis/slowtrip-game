@@ -75,7 +75,7 @@ export const useWheelHandles = (count: number, radius: number, width: number): W
   )
 
 /** Darkened load color: still reads as rubber, but the load shows at a glance. */
-const TIRE_SHADE = 0.55
+export const TIRE_SHADE = 0.55
 
 export const updateWheel = (h: WheelHandles, s: WheelState, staticLoad: number): void => {
   if (!h.pivot || !h.spin) return

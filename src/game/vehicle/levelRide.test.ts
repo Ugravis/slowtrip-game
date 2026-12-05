@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { attitudeOf } from './attitude'
 import { axleSpringScales } from './suspension'
-import { IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck, run } from './testBench'
+import { IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTracked, createTruck, run } from './testBench'
 import { VEHICLES, type VehicleId } from './vehicleConfig'
 
 beforeAll(async () => {
@@ -22,7 +22,7 @@ describe('axleSpringScales', () => {
   })
 })
 
-const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createIndependent> | ReturnType<typeof createSolid>> = {
+const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createIndependent> | ReturnType<typeof createSolid> | ReturnType<typeof createTracked>> = {
   gt3: (w) => createIndependent(w, 1.2, undefined, 'gt3'),
   sedan: (w) => createIndependent(w, 1.2, undefined, 'sedan'),
   independent: (w) => createIndependent(w),
@@ -34,6 +34,12 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   heavyTractor: (w) => createSolid(w, 1.4, undefined, 'heavyTractor'),
   rigidTruck: (w) => createSolid(w, 1.4, undefined, 'rigidTruck'),
   military: (w) => createMilitary(w),
+  carrier: (w) => createTracked(w),
+  bogieCarrier: (w) => createTracked(w, 1.1, undefined, 'bogieCarrier'),
+  fastTracked: (w) => createTracked(w, 1.1, undefined, 'fastTracked'),
+  fastBogie: (w) => createTracked(w, 1.1, undefined, 'fastBogie'),
+  excavator: (w) => createTracked(w, 1.1, undefined, 'excavator'),
+  crawler: (w) => createTracked(w, 1.1, undefined, 'crawler'),
 }
 
 const TRACTORS: VehicleId[] = ['tractor', 'heavyTractor', 'rigidTruck']

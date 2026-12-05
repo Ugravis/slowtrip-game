@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, totalMass, type DriveInput, type VehicleId, type VehicleSim } from '@/game/vehicle'
-import { DT, IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTruck } from '@/game/vehicle/testBench'
+import { DT, IDLE, createFlatWorld, createIndependent, createMilitary, createSolid, createTracked, createTruck } from '@/game/vehicle/testBench'
 import { towAnchor } from './anchors'
 import { createTowDriver, driveTowed, type TowPull } from './towDriver'
 import { placeTowAnchor, stepVehicleWinch } from './vehicleWinch'
@@ -19,7 +19,9 @@ const create = (world: RAPIER.World, id: Id): VehicleSim =>
       ? createTruck(world)
       : VEHICLES[id].spec.kind === 'solidAxle'
         ? createSolid(world, 1.4, undefined, id)
-        : createIndependent(world, 1.2, undefined, id)
+        : VEHICLES[id].spec.kind === 'tracked'
+          ? createTracked(world, 1.1, undefined, id)
+          : createIndependent(world, 1.2, undefined, id)
 
 /**
  * `puller` faces north (-Z) at the origin, its front winch hooked to `towed`'s `label` tow point,
@@ -271,6 +273,12 @@ describe('tow points', () => {
     heavyTractor: [0.6, 0.95],
     rigidTruck: [0.35, 0.8],
     military: [0.65, 1.1],
+    carrier: [0.55, 1.1],
+    bogieCarrier: [0.85, 1.35],
+    fastTracked: [1.1, 1.5],
+    fastBogie: [1.1, 1.5],
+    excavator: [0.9, 1.45],
+    crawler: [0.75, 1.15],
   }
   for (const id of VEHICLE_IDS)
     it(`${id}: tow points ${HEIGHT[id][0]}-${HEIGHT[id][1]} m above the ground`, () => {

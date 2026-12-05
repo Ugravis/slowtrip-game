@@ -7,8 +7,8 @@ import type { VehicleSim } from './types'
 import { totalMass, type VehicleId } from './vehicleConfig'
 
 const G = 9.81
-/** Largest fleet vehicle: five axles. */
-const MAX_AXLES = 5
+/** Most axles in the fleet: the tracked vehicles' seven road wheel stations. */
+const MAX_AXLES = 7
 
 export interface WheelTelemetry {
   /** Vertical load, in N. */

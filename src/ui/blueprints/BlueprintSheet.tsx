@@ -42,6 +42,7 @@ const describe = (item: SheetItem, t: Translate): { rows: [string, string][]; ta
   const s = item.def.spec
   const tr = item.traits
   const g = s.gearbox
+  const hydro = s.kind === 'tracked' && s.transmission.kind === 'hydrostatic'
   const unsprung = s.kind === 'solidAxle' ? s.axles.length * s.axleMass : 0
   return {
     badge: tr.formula,
@@ -56,9 +57,10 @@ const describe = (item: SheetItem, t: Translate): { rows: [string, string][]; ta
     rows: [
       ...common,
       [t('bp.spec.mass'), `${Math.round(tr.totalMass)} kg${unsprung ? ` (${t('bp.spec.unsprung', { kg: unsprung })})` : ''}`],
-      [t('bp.spec.gearbox'), `${t('bp.spec.gears', { n: g.ratios.length })}${g.lowRange ? ` + ${t('bp.drive.lowRange').toLowerCase()}` : ''}`],
+      [t('bp.spec.gearbox'), `${hydro ? t('bp.spec.hydro') : t('bp.spec.gears', { n: g.ratios.length })}${g.lowRange ? ` + ${t('bp.drive.lowRange').toLowerCase()}` : ''}`],
       [t('bp.spec.rpm'), `${g.idleRpm} / ${g.peakRpm} / ${g.maxRpm} rpm`],
-      [t('bp.spec.force'), `${((tuning.engineForce * s.axles.length * 2) / 1000).toFixed(1)} kN`],
+      // Tracks: both belts' pull (relief pressure, or 1st gear at full torque); wheels: every driven tire's.
+      [t('bp.spec.force'), `${((s.kind === 'tracked' ? s.transmission.maxForce : tuning.engineForce * s.axles.length * 2) / 1000).toFixed(1)} kN`],
       [t('bp.spec.topSpeed'), `${Math.round(tuning.maxSpeed * 3.6)} km/h`],
       [t('bp.spec.fuel'), `${s.fuel.capacity} L`],
       [t('bp.spec.cargo'), s.cargo ? `${s.cargo.maxMass} kg · ${s.cargo.maxVolume} m³` : none],

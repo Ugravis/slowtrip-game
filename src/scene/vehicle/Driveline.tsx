@@ -27,7 +27,7 @@ import type { Vec3 } from '@/game/core/math'
 import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 
-const BLUE = '#2a6fdb'
+export const BLUE = '#2a6fdb'
 /** Engine output reaching this part. Shafts: white keeps the blue/white stripes as they are. */
 const DRIVEN_SHAFT = new Color('#ffffff')
 const DRIVEN_PART = new Color(BLUE)
@@ -43,23 +43,63 @@ const ENGINE_BROKEN = new Color('#e03a2a')
 const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
+/**
+ * Shows the ignition on an engine block's material: glowing while it cranks, blue running, red
+ * broken, dark off. `last` is the state last drawn (see the return): unchanged, nothing is repainted.
+ * Returns the state drawn: -1 off, 2 running, 3 broken, else the crank progress.
+ */
+export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number, last: number): number => {
+  const crank = ignition.progress
+  const broken = damage.broken
+  const engine = ignition.on ? 2 : crank > 0 ? crank : broken ? 3 : -1
+  if (engine === last && crank <= 0) return last
+  if (crank > 0) {
+    const k = crankGlow(crank, time)
+    // A broken engine cranks in red: it will not catch.
+    const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
+    m.color.lerpColors(ENGINE_OFF, lit, k)
+    m.emissive.copy(lit).multiplyScalar(k * 0.6)
+    m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
+  } else if (ignition.on) {
+    m.color.copy(ENGINE_RUN)
+    m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
+    m.opacity = ENGINE_LIT_OPACITY
+  } else if (broken) {
+    m.color.copy(ENGINE_BROKEN)
+    m.emissive.copy(ENGINE_BROKEN).multiplyScalar(0.35)
+    m.opacity = ENGINE_LIT_OPACITY
+  } else {
+    m.color.copy(ENGINE_OFF)
+    m.emissive.setRGB(0, 0, 0)
+    m.opacity = ENGINE_OPACITY
+  }
+  return engine
+}
+
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
 const BAY_INSET = 0.02
+
+/** The engine compartment: blue edges only, for its proportions; inset so they never meet the body's. */
+export const BayEdges = ({ bay, box }: { bay: Box; box: BoxGeometry }) => (
+  <group position={[bay.center.x, bay.center.y, bay.center.z]} scale={bay.size.map((v) => v - 2 * BAY_INSET) as [number, number, number]}>
+    <Edges geometry={box} color={BLUE} lineWidth={BOX_EDGE_WIDTH} />
+  </group>
+)
 
 const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
 const DIFF_SIZE = 0.22
 /** Axle (ring and pinion) ratio: the propshaft turns this much faster than the wheels. */
-const FINAL_DRIVE = 4
+export const FINAL_DRIVE = 4
 /** Helical stripes per meter of shaft, and around it. */
 const STRIPES_PER_M = 5
 const STRIPES_AROUND = 2
-const SHAFT_AXIS = new Vector3(0, 1, 0)
+export const SHAFT_AXIS = new Vector3(0, 1, 0)
 /** Instances a road car does not have (propshafts, an undriven axle's parts) collapse to nothing. */
 const HIDDEN = new Matrix4().makeScale(0, 0, 0)
 
 /** One diagonal blue band on white: tiled on a cylinder it winds into a helix. */
-const createStripeTexture = (): CanvasTexture => {
+export const createStripeTexture = (): CanvasTexture => {
   const size = 64
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -87,7 +127,7 @@ const createStripeTexture = (): CanvasTexture => {
  * Striped shaft material. The stripes are sized in meters, not per shaft: the vertex
  * shader scales the V coordinate by each instance's length (its matrix Y column).
  */
-const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial => {
+export const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map, roughness: 0.4, metalness: 0.2 })
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
@@ -184,33 +224,7 @@ export const Driveline = ({
 
   useFrame(({ clock }) => {
     // Engine block first: a vehicle is cranked from rest, before it moves.
-    const crank = ignition.progress
-    const broken = damage.broken
-    const engine = ignition.on ? 2 : crank > 0 ? crank : broken ? 3 : -1
-    if (engine !== tmp.engine || crank > 0) {
-      tmp.engine = engine
-      const m = assets.engineBlock
-      if (crank > 0) {
-        const k = crankGlow(crank, clock.elapsedTime)
-        // A broken engine cranks in red: it will not catch.
-        const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
-        m.color.lerpColors(ENGINE_OFF, lit, k)
-        m.emissive.copy(lit).multiplyScalar(k * 0.6)
-        m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
-      } else if (ignition.on) {
-        m.color.copy(ENGINE_RUN)
-        m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
-        m.opacity = ENGINE_LIT_OPACITY
-      } else if (broken) {
-        m.color.copy(ENGINE_BROKEN)
-        m.emissive.copy(ENGINE_BROKEN).multiplyScalar(0.35)
-        m.opacity = ENGINE_LIT_OPACITY
-      } else {
-        m.color.copy(ENGINE_OFF)
-        m.emissive.setRGB(0, 0, 0)
-        m.opacity = ENGINE_OPACITY
-      }
-    }
+    tmp.engine = paintEngine(assets.engineBlock, ignition, damage, clock.elapsedTime, tmp.engine)
     const s = sim.current
     const shafts = shaftsRef.current
     const diffs = diffsRef.current
@@ -320,10 +334,7 @@ export const Driveline = ({
   const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
   return (
     <group>
-      {/* The engine compartment: blue edges only, for its proportions; inset so they never meet the body's. */}
-      <group position={at(bay)} scale={bay.size.map((v) => v - 2 * BAY_INSET) as [number, number, number]}>
-        <Edges geometry={assets.box} color={BLUE} lineWidth={BOX_EDGE_WIDTH} />
-      </group>
+      <BayEdges bay={bay} box={assets.box} />
       <mesh geometry={assets.box} material={assets.engineBlock} position={at(engine)} scale={engine.size} renderOrder={1} />
       {sump && <mesh geometry={assets.box} material={assets.engineBlock} position={at(sump)} scale={sump.size} renderOrder={1} />}
       <mesh geometry={assets.box} material={assets.engine} position={at(gearbox)} scale={gearbox.size} renderOrder={1} />

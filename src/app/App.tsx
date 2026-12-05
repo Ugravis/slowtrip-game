@@ -3,6 +3,8 @@ import { inputManager } from '@/game/input'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
+import { useVehicleStore } from '@/state/vehicleStore'
+import { VEHICLES } from '@/game/vehicle'
 import { loadHideAimTip, loadHideWelcome } from '@/state/welcomeStorage'
 import { GameCanvas } from '@/scene/GameCanvas'
 import { DebugPanel } from '@/ui/debug/DebugPanel'
@@ -67,6 +69,8 @@ export const App = () => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const map = useDebugStore((s) => s.map)
   const onFoot = usePlayerStore((s) => s.mode === 'onFoot')
+  // Tracks: no driveline options to pick, no tires to inflate.
+  const tracked = useVehicleStore((s) => VEHICLES[s.active].spec.kind === 'tracked')
   const walking = onFoot && cameraMode === 'player'
   const flying = onFoot && cameraMode === 'fly'
   // The garage window takes the whole screen: no HUD under it.
@@ -94,9 +98,9 @@ export const App = () => {
         <HudStack touch={isTouch}>
           <AttitudePanel touch={isTouch} />
           <WheelsPanel touch={isTouch} />
-          <DrivetrainPanel />
+          {!tracked && <DrivetrainPanel />}
           <GearboxPanel />
-          <TirePressurePanel />
+          {!tracked && <TirePressurePanel />}
           <FuelPanel />
           <DamagePanel />
           <CargoPanel />

@@ -25,6 +25,8 @@ const TRAVEL_DX = 21
 const TRAVEL_W = 6
 const TIRE_DX = 38
 const TEXT_DX = 49
+/** Tracked vehicles: the belt drawn down each side's road wheels, through their centers. */
+const BELT_W = 5
 
 /**
  * Wheel centers, axle by axle from the front, left then right (the telemetry order).
@@ -99,6 +101,7 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
     () => wheelLayout(VEHICLES[active].spec.axles),
     [active],
   )
+  const tracked = VEHICLES[active].spec.kind === 'tracked'
 
   usePolling(() => {
     const tele = vehicleTelemetry
@@ -204,6 +207,17 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
             )}
           </g>
         ))}
+        {tracked &&
+          wheels.slice(0, 2).map((c) => (
+            <rect
+              key={c.anchor}
+              x={c.x - BELT_W / 2}
+              y={ys[0]! - wheelH / 2}
+              width={BELT_W}
+              height={ys[ys.length - 1]! - ys[0]! + wheelH}
+              className="wheels__belt"
+            />
+          ))}
       </svg>
       <div className="wheels__legend">
         <span>{t('wheels.legend.title')}</span>

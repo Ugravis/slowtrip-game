@@ -2,6 +2,8 @@ import type { Vec3 } from '@/game/core/math'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
+import type { HydrostaticSpec } from './hydrostatic'
+import type { MechanicalTrackSpec } from './trackDrive'
 import type { TowPointSpec, WinchSpec } from '@/game/winch'
 import type { CargoBaySpec } from '@/game/cargo'
 import { CAMPER_FITOUT, CAMPER_GARAGE } from '@/game/interior/camperFitout'
@@ -59,9 +61,10 @@ interface VehicleSpecBase {
   /**
    * Ladder frame rails, rendering only: bottom and top in chassis space, above the axles' bump
    * clearance. Absent: `DEFAULT_FRAME`. Road cars (`roadLayout`): the unibody's floor rails, low along
-   * the sills and cut around each axle (see `buildFrameLayout`).
+   * the sills and cut around each axle (see `buildFrameLayout`). `front`, `rear`: the rails' ends in z,
+   * else 10 cm inside the body's.
    */
-  frame?: { bottom: number; top: number; front?: number }
+  frame?: { bottom: number; top: number; front?: number; rear?: number }
   /** Headlight height in chassis space; defaults to the 4x4's. */
   lampY?: number
   /**
@@ -69,6 +72,11 @@ interface VehicleSpecBase {
    * line and height, chassis space. Absent: in the body's rear face, at the headlights' height.
    */
   tailLamps?: { x: number; y: number }
+  /**
+   * Head and tail lamps set at these points of the body or frame instead (the left one mirrored: `x` is
+   * their spread from the center line), as tracked vehicles carry them on their hulls, decks or fenders.
+   */
+  lamps?: { head: Vec3; tail: Vec3 }
   /**
    * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
    * center line, center height and height, chassis space. In place of the usual ones.
@@ -149,7 +157,67 @@ export interface SolidAxleSpec extends VehicleSpecBase {
   tireDamping: number
 }
 
-export type VehicleSpec = IndependentSpec | SolidAxleSpec
+/** A belt run around the sprocket or the idler: wheel center (chassis y, z) and radius, in meters. */
+export interface TrackWheel {
+  y: number
+  z: number
+  radius: number
+}
+
+/** How a tracked vehicle's road wheels are sprung (see `TrackedVehicle`). */
+export type TrackSuspension =
+  /** A coil-over per road wheel, its hub sliding straight up and down. */
+  | { kind: 'coil' }
+  /**
+   * A torsion bar per road wheel, across the hull, twisted by a trailing arm `armLength` long whose hub
+   * hangs `armAngle` (rad) below the arm's pivot at rest. The hub strokes along the arc, up and back: a
+   * blow from ahead compresses the spring instead of only shoving the hull. Dampers only on the
+   * `damped` axles (indices), as on tanks: the first and last stations.
+   */
+  | { kind: 'torsion'; armLength: number; armAngle: number; damped: number[] }
+  /**
+   * No springs: each side's road wheels on one rigid track frame, hinged at `pivotZ` (chassis z, at the
+   * sprocket) and resting ahead on an equalizer bar across the hull. As one frame's nose rises the
+   * other's drops, up to `maxAngle` (rad) each: the tracks follow a twisted ground like a crawler
+   * dozer's. The tuning's spring is then the pads' and the frame's stiffness.
+   */
+  | { kind: 'rigid'; pivotZ: number; maxAngle: number }
+
+/**
+ * Road wheels paired front to back on balance beams (axles 0 and 1, 2 and 3...), each beam's spring at
+ * its pivot, halfway: an obstacle under one wheel lifts it and presses the other down, both carrying
+ * the same load. `swing`: how far a wheel may rise above the pivot (the beam's stops), in meters.
+ */
+export type TrackTransmission = ({ kind: 'hydrostatic' } & HydrostaticSpec) | ({ kind: 'mechanical' } & MechanicalTrackSpec)
+
+export interface BogieSpec {
+  swing: number
+}
+
+/**
+ * Tracks: under each side, road wheels on trailing arms (one `axles` entry per left/right pair, none
+ * steered), the belt wrapped around them, the sprocket and the idler. Each road wheel is a contact
+ * with its own spring, swept like an independent wheel (`wheelRadius`: the road wheels', `wheelWidth`:
+ * the belt's, `track`: the gauge). The tracks skid to steer (see `TrackedVehicle`).
+ */
+export interface TrackedSpec extends VehicleSpecBase {
+  kind: 'tracked'
+  /** Road wheel spring mounts' height in chassis space (see `IndependentSpec.mountHeight`). */
+  mountHeight: number
+  /**
+   * Hydrostatic drive (the engine's speeds are `gearbox`'s: one ratio, no converter), or a mechanical one
+   * through `gearbox` and a steering differential.
+   */
+  transmission: TrackTransmission
+  /** Drive sprocket (rear) and idler (front), for the belt's run: rendering only. */
+  sprocket: TrackWheel
+  idler: TrackWheel
+  suspension: TrackSuspension
+  /** Road wheels on bogies, else each on its own spring. Not with a `rigid` suspension. */
+  bogies?: BogieSpec
+}
+
+export type VehicleSpec = IndependentSpec | SolidAxleSpec | TrackedSpec
 
 export interface AxleLayout {
   /** Axle position along the chassis (chassis Z, forward is -Z). */
@@ -248,7 +316,24 @@ export interface VehicleTuning {
   rollAssist?: number
 }
 
-export type VehicleId = 'gt3' | 'sedan' | 'independent' | 'van' | 'van4x4' | 'solidAxle' | 'truck' | 'tractor' | 'heavyTractor' | 'rigidTruck' | 'military'
+export type VehicleId =
+  | 'gt3'
+  | 'sedan'
+  | 'independent'
+  | 'van'
+  | 'van4x4'
+  | 'solidAxle'
+  | 'truck'
+  | 'tractor'
+  | 'heavyTractor'
+  | 'rigidTruck'
+  | 'military'
+  | 'carrier'
+  | 'bogieCarrier'
+  | 'fastTracked'
+  | 'fastBogie'
+  | 'excavator'
+  | 'crawler'
 
 /**
  * The solid-axle 4x4: a full-size crew-cab pick-up with an 8 ft bed, after a Ford F-250: 6.6 m long,
@@ -876,7 +961,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       towPoints: [
         { label: 'front', mount: { x: 0, y: -0.12, z: -3.67 } },
         // Under the pintle hook.
-        { label: 'rear', mount: { x: 0, y: -0.45, z: 3.47 } },
+        { label: 'rear', mount: { x: 0, y: -0.5, z: 3.47 } },
         { label: 'left', mount: { x: -1.13, y: -0.1, z: -0.4 } },
         { label: 'right', mount: { x: 1.13, y: -0.1, z: -0.4 } },
       ],
@@ -1068,6 +1153,90 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       rollAssist: 60,
     },
   },
+  bogieCarrier: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Bogie tracked carrier',
+      // A compact rubber-tracked carrier: 5.3 m long, 2.6 m wide; three bogies a side, 0.6 m belts.
+      // Ground at rest about 1 m under the chassis origin.
+      mass: 9000,
+      damageCapacity: 1800,
+      driveline: { allWheelDrive: false, diffLock: false },
+      gearbox: { ratios: [1], idleRpm: 800, peakRpm: 2000, maxRpm: 2400, lowRange: true, converterRatio: 1 },
+      // 130 kW diesel, about 110 kW at the sprockets; 12 km/h, 6 km/h in low range.
+      transmission: { kind: 'hydrostatic', power: 110000, maxForce: 70000, maxSpeed: 3.3, lowRangeRatio: 2 },
+      centerOfMass: { x: 0, y: 0, z: 0 },
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.2, z: 2.65 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.1, z: -2.65 } },
+        { label: 'rear', mount: { x: 0, y: 0.05, z: 2.62 } },
+        { label: 'left', mount: { x: -1.3, y: 0.3, z: 0 } },
+        { label: 'right', mount: { x: 1.3, y: 0.3, z: 0 } },
+      ],
+      // Diesel ahead on the right, beside the cab.
+      engine: {
+        center: { x: 0.65, y: 0.85, z: -1.75 },
+        size: { x: 0.8, y: 0.7, z: 1.0 },
+        bay: { center: { x: 0.65, y: 0.9, z: -1.7 }, size: { x: 1.15, y: 0.85, z: 1.7 } },
+      },
+      // Up to the deck, between the drums.
+      frame: { bottom: -0.45, top: 0.15, front: -2.15, rear: 2.15 },
+      // In the deck's ends, outboard.
+      lamps: { head: { x: 1.0, y: 0.3, z: -2.6 }, tail: { x: 1.0, y: 0.3, z: 2.6 } },
+      body: [
+        // Deck over the tracks, full width.
+        { halfExtents: { x: 1.3, y: 0.15, z: 2.6 }, center: { x: 0, y: 0.3, z: 0 } },
+        // Cab, front left.
+        { halfExtents: { x: 0.6, y: 0.85, z: 0.75 }, center: { x: -0.65, y: 1.3, z: -1.8 } },
+        // Engine hood, front right.
+        { halfExtents: { x: 0.6, y: 0.45, z: 0.9 }, center: { x: 0.65, y: 0.9, z: -1.65 } },
+      ],
+      cockpit: {
+        hip: { x: -0.65, y: 0.9, z: -1.7 },
+        recline: 0.2,
+        heel: { y: 0.5, z: -2.25 },
+        wheel: { center: { x: -0.65, y: 1.25, z: -2.12 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+      },
+      // Flat deck behind the cab and the engine.
+      cargo: { center: { x: 0, y: 0.85, z: 0.85 }, halfExtents: { x: 1.25, y: 0.4, z: 1.7 }, maxMass: 6000, maxVolume: 9 },
+      wheelBase: 2.9,
+      // Three bogies a side, 1.2 m apart, each two road wheels 0.5 m apart.
+      axles: [-1.45, -0.95, -0.25, 0.25, 0.95, 1.45].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.0,
+      wheelRadius: 0.25,
+      wheelWidth: 0.6,
+      // The beams' springs, inboard of the road wheels.
+      springSpacing: 0.62,
+      mountHeight: -0.45,
+      sprocket: { y: -0.35, z: 2.0, radius: 0.36 },
+      idler: { y: -0.4, z: -2.0, radius: 0.3 },
+      suspension: { kind: 'coil' },
+      bogies: { swing: 0.12 },
+      fuel: {
+        capacity: 200,
+        idleFlow: 2.5,
+        fullFlow: 40,
+        fillRate: 100,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.15, z: 0 }, size: { x: 0.7, y: 0.4, z: 0.8 } }],
+        filler: { x: -1.3, y: 0.45, z: 0 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // A coil-over per beam: static sag ≈ 9.81 / (12 · stiffness), about 5 cm.
+      stiffness: 18,
+      compression: 2.2,
+      relaxation: 2.8,
+      restLength: 0.3,
+      maxTravel: 0.14,
+      antiRoll: 0,
+      rollCenter: 0.3,
+      frictionSlip: 1,
+      maxSpeed: 3.3,
+      lowRangeRatio: 2,
+    },
+  },
   heavyTractor: {
     category: 'truck',
     spec: {
@@ -1161,6 +1330,97 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       maxSteer: 0.55,
       steerRate: 1.3,
       rollAssist: 60,
+    },
+  },
+  fastBogie: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Fast bogie carrier',
+      // A fast rubber-tracked carrier: 5.7 m long, 2.7 m wide, 3.25 m tall; three bogies a side, each
+      // rocking on the end of a torsion arm; 0.55 m belts. Ground at rest about 1 m under the chassis origin.
+      mass: 10000,
+      damageCapacity: 2000,
+      driveline: { allWheelDrive: false, diffLock: false },
+      // 200 kW diesel (20 kW/t), torque converter and 4-speed automatic: 40 km/h in 4th, 15 km/h in 1st.
+      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2 },
+      // Propshaft back to a double differential between the sprockets: 48 kN in 1st (about 165 kW at the
+      // sprockets at peak torque), the tracks 1.1 m/s apart at full steer and governed speed.
+      transmission: { kind: 'mechanical', maxForce: 48000, steerSpeed: 1.1 },
+      centerOfMass: { x: 0, y: 0.15, z: 0 },
+      hitch: { kind: 'hook', mount: { x: 0, y: 0.05, z: 2.9 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: 0.2, z: -2.87 } },
+        { label: 'rear', mount: { x: 0, y: 0.35, z: 2.87 } },
+        { label: 'left', mount: { x: -1.35, y: 0.45, z: 0 } },
+        { label: 'right', mount: { x: 1.35, y: 0.45, z: 0 } },
+      ],
+      // Diesel up front in the middle, under the cab's floor; the gearbox behind it.
+      engine: {
+        center: { x: 0, y: 0.45, z: -2.15 },
+        size: { x: 0.85, y: 0.55, z: 1.0 },
+        bay: { center: { x: 0, y: 0.45, z: -2.15 }, size: { x: 1.2, y: 0.6, z: 1.3 } },
+      },
+      frame: { bottom: -0.35, top: 0.15, front: -2.45, rear: 2.45 },
+      // In the hull's ends, outboard.
+      lamps: { head: { x: 1.0, y: 0.55, z: -2.85 }, tail: { x: 1.0, y: 0.55, z: 2.85 } },
+      body: [
+        // Hull over the tracks, full width.
+        { halfExtents: { x: 1.35, y: 0.3, z: 2.85 }, center: { x: 0, y: 0.45, z: 0 } },
+        // Cab across the front.
+        { halfExtents: { x: 1.2, y: 0.75, z: 0.85 }, center: { x: 0, y: 1.5, z: -1.95 } },
+      ],
+      cockpit: {
+        hip: { x: -0.5, y: 1.25, z: -1.9 },
+        recline: 0.2,
+        heel: { y: 0.8, z: -2.45 },
+        wheel: { center: { x: -0.5, y: 1.6, z: -2.32 }, radius: 0.18, tilt: 0.8, ratio: 16 },
+      },
+      // Load space behind the cab.
+      cargo: { center: { x: 0, y: 1.15, z: 0.95 }, halfExtents: { x: 1.25, y: 0.4, z: 1.8 }, maxMass: 3500, maxVolume: 7 },
+      wheelBase: 3.7,
+      // Three bogies a side, each two road wheels 0.65 m apart.
+      axles: [-1.85, -1.2, -0.325, 0.325, 1.2, 1.85].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.2,
+      wheelRadius: 0.3,
+      wheelWidth: 0.55,
+      // The arms' pivots, inboard of the road wheels.
+      springSpacing: 0.75,
+      mountHeight: -0.35,
+      sprocket: { y: -0.3, z: 2.4, radius: 0.34 },
+      idler: { y: -0.3, z: -2.4, radius: 0.3 },
+      // 40 cm arms trailing 26° down, a bogie on each one's end; dampers on the front and rear bogies.
+      suspension: { kind: 'torsion', armLength: 0.4, armAngle: 0.45, damped: [0, 1, 4, 5] },
+      bogies: { swing: 0.12 },
+      fuel: {
+        capacity: 300,
+        idleFlow: 3.5,
+        fullFlow: 65,
+        fillRate: 100,
+        // A saddle tank each side, outboard of the rails: the propshaft runs between them.
+        tanks: [
+          { shape: 'box', center: { x: -0.62, y: -0.1, z: 0.4 }, size: { x: 0.22, y: 0.45, z: 1.6 } },
+          { shape: 'box', center: { x: 0.62, y: -0.1, z: 0.4 }, size: { x: 0.22, y: 0.45, z: 1.6 } },
+        ],
+        filler: { x: -1.35, y: 0.6, z: 0.4 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // A torsion arm per bogie: static sag ≈ 9.81 / (12 · stiffness), about 6 cm.
+      stiffness: 14,
+      compression: 1.8,
+      relaxation: 2.4,
+      restLength: 0.3,
+      maxTravel: 0.18,
+      antiRoll: 0,
+      rollCenter: 0.3,
+      frictionSlip: 1,
+      maxSpeed: 11,
+      lowRangeRatio: 1,
+      // Reverse: about 1st gear's pull, up to 12 km/h.
+      reverseRatio: 1,
+      reverseSpeed: 3.3,
     },
   },
   rigidTruck: {
@@ -1260,6 +1520,363 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       maxSteer: 0.5,
       steerRate: 1.3,
       rollAssist: 60,
+    },
+  },
+  fastTracked: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Fast tracked carrier',
+      // A fast tracked utility vehicle: 6.2 m long, 2.9 m wide, 3.25 m tall; torsion bars, 0.6 m belts.
+      // Ground at rest about 1 m under the chassis origin.
+      mass: 12000,
+      damageCapacity: 2200,
+      driveline: { allWheelDrive: false, diffLock: false },
+      // 240 kW diesel (20 kW/t), torque converter and 4-speed automatic: 45 km/h in 4th, 17 km/h in 1st.
+      gearbox: { ratios: [2.6, 1.7, 1.25, 1], idleRpm: 800, peakRpm: 2100, maxRpm: 2600, lowRange: false, converterRatio: 2 },
+      // Propshaft back to a double differential between the sprockets: 51 kN in 1st (about 200 kW at the
+      // sprockets at peak torque), the tracks 1.25 m/s apart at full steer and governed speed (30°/s pivot).
+      transmission: { kind: 'mechanical', maxForce: 51000, steerSpeed: 1.25 },
+      centerOfMass: { x: 0, y: 0.15, z: 0 },
+      hitch: { kind: 'hook', mount: { x: 0, y: 0.05, z: 3.15 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: 0.2, z: -3.12 } },
+        { label: 'rear', mount: { x: 0, y: 0.35, z: 3.12 } },
+        { label: 'left', mount: { x: -1.45, y: 0.45, z: 0 } },
+        { label: 'right', mount: { x: 1.45, y: 0.45, z: 0 } },
+      ],
+      // Diesel up front in the middle, under the cab's floor; the gearbox behind it.
+      engine: {
+        center: { x: 0, y: 0.45, z: -2.3 },
+        size: { x: 0.9, y: 0.55, z: 1.1 },
+        bay: { center: { x: 0, y: 0.45, z: -2.3 }, size: { x: 1.3, y: 0.6, z: 1.4 } },
+      },
+      frame: { bottom: -0.35, top: 0.15, front: -2.7, rear: 2.7 },
+      // In the hull's ends, outboard.
+      lamps: { head: { x: 1.05, y: 0.55, z: -3.1 }, tail: { x: 1.1, y: 0.55, z: 3.1 } },
+      body: [
+        // Hull over the tracks, full width.
+        { halfExtents: { x: 1.45, y: 0.3, z: 3.1 }, center: { x: 0, y: 0.45, z: 0 } },
+        // Cab across the front.
+        { halfExtents: { x: 1.3, y: 0.75, z: 0.9 }, center: { x: 0, y: 1.5, z: -2.1 } },
+      ],
+      cockpit: {
+        hip: { x: -0.55, y: 1.25, z: -2.05 },
+        recline: 0.2,
+        heel: { y: 0.8, z: -2.6 },
+        wheel: { center: { x: -0.55, y: 1.6, z: -2.47 }, radius: 0.18, tilt: 0.8, ratio: 16 },
+      },
+      // Load space behind the cab.
+      cargo: { center: { x: 0, y: 1.15, z: 1.0 }, halfExtents: { x: 1.35, y: 0.4, z: 1.95 }, maxMass: 4000, maxVolume: 8 },
+      wheelBase: 3.75,
+      // Six big road wheels a side, 0.75 m apart, on trailing arms.
+      axles: [-1.875, -1.125, -0.375, 0.375, 1.125, 1.875].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.4,
+      wheelRadius: 0.33,
+      wheelWidth: 0.6,
+      // The arms' pivots, inboard of the road wheels.
+      springSpacing: 0.85,
+      mountHeight: -0.35,
+      sprocket: { y: -0.3, z: 2.55, radius: 0.36 },
+      idler: { y: -0.3, z: -2.55, radius: 0.33 },
+      // 45 cm arms trailing 29° down; dampers on the first two stations and the last, like a tank's.
+      suspension: { kind: 'torsion', armLength: 0.45, armAngle: 0.5, damped: [0, 1, 5] },
+      fuel: {
+        capacity: 400,
+        idleFlow: 4,
+        fullFlow: 80,
+        fillRate: 100,
+        // A saddle tank each side, outboard of the rails: the propshaft runs between them.
+        tanks: [
+          { shape: 'box', center: { x: -0.67, y: -0.1, z: 0.4 }, size: { x: 0.3, y: 0.45, z: 1.6 } },
+          { shape: 'box', center: { x: 0.67, y: -0.1, z: 0.4 }, size: { x: 0.3, y: 0.45, z: 1.6 } },
+        ],
+        filler: { x: -1.45, y: 0.6, z: 0.5 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // Long soft travel for speed: static sag ≈ 9.81 / (12 · stiffness), about 7 cm.
+      stiffness: 12,
+      compression: 1.6,
+      relaxation: 2.2,
+      restLength: 0.32,
+      maxTravel: 0.2,
+      antiRoll: 0,
+      rollCenter: 0.3,
+      frictionSlip: 1,
+      maxSpeed: 12.5,
+      lowRangeRatio: 1,
+      // Reverse: about 1st gear's pull, up to 13 km/h.
+      reverseRatio: 1,
+      reverseSpeed: 3.6,
+    },
+  },
+  carrier: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Tracked carrier',
+      // About a 12 t tracked carrier's size: 6.9 m long, 3 m wide, 3.3 m tall; 0.75 m rubber belts.
+      // Ground at rest about 1 m under the chassis origin.
+      mass: 13500,
+      damageCapacity: 2500,
+      // Both belts always driven, each up to its own grip: no driver options.
+      driveline: { allWheelDrive: false, diffLock: false },
+      // The diesel's speeds only: it turns the pumps, the hydrostatic drive does the rest.
+      gearbox: { ratios: [1], idleRpm: 800, peakRpm: 1700, maxRpm: 2100, lowRange: true, converterRatio: 1 },
+      // 205 kW diesel, about 150 kW at the sprockets; 12 km/h, or 6 km/h with twice the pull in low range
+      // (about 0.75 g empty in high range: enough to pivot on firm ground).
+      transmission: { kind: 'hydrostatic', power: 150000, maxForce: 100000, maxSpeed: 3.4, lowRangeRatio: 2 },
+      centerOfMass: { x: 0, y: -0.1, z: 0 },
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.3, z: 3.5 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.3, z: -3.45 } },
+        { label: 'rear', mount: { x: 0, y: 0, z: 3.45 } },
+        { label: 'left', mount: { x: -1.5, y: -0.1, z: 0 } },
+        { label: 'right', mount: { x: 1.5, y: -0.1, z: 0 } },
+      ],
+      // Diesel ahead on the right, beside the cab.
+      engine: {
+        center: { x: 0.8, y: 0.95, z: -2.3 },
+        size: { x: 0.9, y: 0.9, z: 1.2 },
+        bay: { center: { x: 0.8, y: 0.975, z: -2.2 }, size: { x: 1.3, y: 1.05, z: 2.3 } },
+      },
+      // Up to the deck, between the drums: nothing past the belts' ends.
+      frame: { bottom: -0.4, top: 0.15, front: -2.6, rear: 2.6 },
+      // In the deck's ends, outboard.
+      lamps: { head: { x: 1.1, y: 0.3, z: -3.45 }, tail: { x: 1.2, y: 0.3, z: 3.45 } },
+      body: [
+        // Deck over the tracks, full width.
+        { halfExtents: { x: 1.5, y: 0.15, z: 3.45 }, center: { x: 0, y: 0.3, z: 0 } },
+        // Cab, front left.
+        { halfExtents: { x: 0.7, y: 0.9, z: 0.9 }, center: { x: -0.8, y: 1.35, z: -2.5 } },
+        // Engine hood, front right.
+        { halfExtents: { x: 0.7, y: 0.5, z: 1.15 }, center: { x: 0.8, y: 0.95, z: -2.25 } },
+      ],
+      // Upright seat in the cab, the controls ahead.
+      cockpit: {
+        hip: { x: -0.8, y: 0.95, z: -2.4 },
+        recline: 0.2,
+        heel: { y: 0.5, z: -2.95 },
+        wheel: { center: { x: -0.8, y: 1.3, z: -2.82 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+      },
+      // Flat deck behind the cab and the engine.
+      cargo: { center: { x: 0, y: 0.85, z: 1.3 }, halfExtents: { x: 1.45, y: 0.4, z: 2.05 }, maxMass: 12000, maxVolume: 14 },
+      // First to last road wheel.
+      wheelBase: 3.5,
+      // Six road wheels a side, 0.7 m apart, none steered, all driven through the belt.
+      axles: [-1.75, -1.05, -0.35, 0.35, 1.05, 1.75].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.25,
+      wheelRadius: 0.3,
+      wheelWidth: 0.75,
+      // Springs inboard of the road wheels, under the frame's brackets.
+      springSpacing: 0.74,
+      mountHeight: -0.4,
+      // Raised drums: the belt runs climb about 30° up to them, onto logs and steps up to about 0.5 m.
+      sprocket: { y: -0.25, z: 2.35, radius: 0.42 },
+      idler: { y: -0.3, z: -2.35, radius: 0.36 },
+      suspension: { kind: 'coil' },
+      fuel: {
+        capacity: 300,
+        idleFlow: 3,
+        fullFlow: 55,
+        fillRate: 100,
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.1, z: -1.0 }, size: { x: 0.5, y: 0.45, z: 1.4 } }],
+        filler: { x: -1.45, y: 0.45, z: -1.0 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // Twelve road wheels share the load: static sag ≈ 9.81 / (12 · stiffness), about 4 cm.
+      stiffness: 20,
+      compression: 2.2,
+      relaxation: 2.8,
+      restLength: 0.3,
+      maxTravel: 0.16,
+      // A coil-over per road wheel: nothing ties the sides.
+      antiRoll: 0,
+      rollCenter: 0.3,
+      // Rubber belt on firm ground, along the belt (see `TrackedVehicle` for across).
+      frictionSlip: 1,
+      maxSpeed: 3.4,
+      lowRangeRatio: 2,
+    },
+  },
+  excavator: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Excavator undercarriage',
+      // A 20 t excavator without its boom, arm and bucket: 4.6 m long tracks, 2.6 m wide, 3 m tall. The
+      // track frames are welded to the car body under the swing ring; the house on top carries the cab
+      // ahead on the left, the engine across the back and the counterweight behind it. Ground at rest
+      // about 1 m under the chassis origin.
+      mass: 17000,
+      damageCapacity: 3000,
+      driveline: { allWheelDrive: false, diffLock: false },
+      gearbox: { ratios: [1], idleRpm: 900, peakRpm: 1800, maxRpm: 2000, lowRange: true, converterRatio: 1 },
+      // 120 kW diesel, about 100 kW at the travel motors; 5.6 km/h, 3.3 km/h with more pull in low range.
+      transmission: { kind: 'hydrostatic', power: 100000, maxForce: 180000, maxSpeed: 1.55, lowRangeRatio: 1.7 },
+      // Low and toward the counterweight.
+      centerOfMass: { x: 0, y: 0.1, z: 0.35 },
+      // No hitch: an excavator tows nothing. Recovery points on the house's deck and counterweight.
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: 0.15, z: -1.55 } },
+        { label: 'rear', mount: { x: 0, y: 0.35, z: 2.1 } },
+        { label: 'left', mount: { x: -1.3, y: 0.2, z: 0.2 } },
+        { label: 'right', mount: { x: 1.3, y: 0.2, z: 0.2 } },
+      ],
+      // Diesel across the back of the house, its tandem pump toward the swing ring's middle.
+      engine: {
+        center: { x: 0, y: 0.75, z: 0.95 },
+        size: { x: 1.2, y: 0.7, z: 0.65 },
+        bay: { center: { x: 0, y: 0.8, z: 0.95 }, size: { x: 2.3, y: 0.85, z: 1.0 } },
+      },
+      frame: { bottom: -0.5, top: 0, front: -1.9, rear: 1.9 },
+      // Ahead in the deck's edge; behind, in the counterweight.
+      lamps: { head: { x: 0.9, y: 0.2, z: -1.5 }, tail: { x: 0.9, y: 0.65, z: 2.05 } },
+      body: [
+        // Car body between the track frames, under the swing ring.
+        { halfExtents: { x: 0.65, y: 0.2, z: 0.85 }, center: { x: 0, y: -0.25, z: 0 } },
+        // The house's deck.
+        { halfExtents: { x: 1.25, y: 0.15, z: 1.55 }, center: { x: 0, y: 0.2, z: 0.05 } },
+        // Engine hood, across the back.
+        { halfExtents: { x: 1.25, y: 0.45, z: 0.55 }, center: { x: 0, y: 0.8, z: 0.9 } },
+        // Counterweight, behind it.
+        { halfExtents: { x: 1.25, y: 0.4, z: 0.3 }, center: { x: 0, y: 0.65, z: 1.75 } },
+        // Cab, ahead on the left.
+        { halfExtents: { x: 0.48, y: 0.8, z: 0.75 }, center: { x: -0.72, y: 1.15, z: -0.75 } },
+        // Fuel and hydraulic tanks, ahead on the right.
+        { halfExtents: { x: 0.45, y: 0.4, z: 0.55 }, center: { x: 0.8, y: 0.75, z: -0.6 } },
+      ],
+      // Seat in the middle of the cab, the travel levers ahead.
+      cockpit: {
+        hip: { x: -0.72, y: 0.85, z: -0.7 },
+        recline: 0.2,
+        heel: { y: 0.4, z: -1.2 },
+        wheel: { center: { x: -0.72, y: 1.2, z: -1.1 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+      },
+      wheelBase: 2.88,
+      // Seven track rollers a side, 0.48 m apart, on frames welded to the car body.
+      axles: [-1.44, -0.96, -0.48, 0, 0.48, 0.96, 1.44].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.0,
+      wheelRadius: 0.2,
+      wheelWidth: 0.6,
+      springSpacing: 0.62,
+      mountHeight: -0.55,
+      // Sprockets at the back, under the counterweight; idlers ahead.
+      sprocket: { y: -0.45, z: 1.95, radius: 0.38 },
+      idler: { y: -0.55, z: -1.95, radius: 0.35 },
+      // Welded frames: no swing at all.
+      suspension: { kind: 'rigid', pivotZ: 1.95, maxAngle: 0 },
+      fuel: {
+        capacity: 400,
+        idleFlow: 3,
+        fullFlow: 40,
+        fillRate: 100,
+        tanks: [{ shape: 'box', center: { x: 0.8, y: 0.75, z: -0.6 }, size: { x: 0.75, y: 0.7, z: 0.9 } }],
+        filler: { x: 0.8, y: 1.15, z: -0.6 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // No springs: only the pads and rollers give, as on the crawler.
+      stiffness: 100,
+      compression: 3,
+      relaxation: 3.5,
+      restLength: 0.25,
+      maxTravel: 0.4,
+      antiRoll: 0,
+      rollCenter: 0.2,
+      frictionSlip: 1,
+      maxSpeed: 1.55,
+      lowRangeRatio: 1.7,
+    },
+  },
+  crawler: {
+    category: 'truck',
+    spec: {
+      kind: 'tracked',
+      name: 'Crawler tractor',
+      // A crawler loader's chassis without its arms and bucket: 4.6 m long, 2.6 m wide, 2.9 m tall; the
+      // engine at the back as a counterweight, the cab ahead of it; steel tracks on rigid frames. Ground at
+      // rest about 1 m under the chassis origin.
+      mass: 18000,
+      damageCapacity: 3200,
+      driveline: { allWheelDrive: false, diffLock: false },
+      gearbox: { ratios: [1], idleRpm: 700, peakRpm: 1800, maxRpm: 2100, lowRange: true, converterRatio: 1 },
+      // 180 kW diesel, about 160 kW at the sprockets; 10 km/h, 5 km/h with twice the pull in low range.
+      transmission: { kind: 'hydrostatic', power: 160000, maxForce: 170000, maxSpeed: 2.8, lowRangeRatio: 2 },
+      centerOfMass: { x: 0, y: 0, z: 0.25 },
+      // Drawbar under the engine's counterweight.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.35, z: 2.25 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: -0.2, z: -2.25 } },
+        { label: 'rear', mount: { x: 0, y: -0.15, z: 2.22 } },
+        { label: 'left', mount: { x: -1.3, y: 0.1, z: 0 } },
+        { label: 'right', mount: { x: 1.3, y: 0.1, z: 0 } },
+      ],
+      // Diesel under the hood behind the cab, its tandem pump on its front.
+      engine: {
+        center: { x: 0, y: 0.65, z: 1.3 },
+        size: { x: 0.9, y: 0.8, z: 1.2 },
+        bay: { center: { x: 0, y: 0.72, z: 1.15 }, size: { x: 1.15, y: 0.95, z: 1.7 } },
+      },
+      frame: { bottom: -0.5, top: 0, front: -1.95, rear: 1.95 },
+      // In the fenders' ends.
+      lamps: { head: { x: 1.0, y: 0.12, z: -2.2 }, tail: { x: 1.0, y: 0.12, z: 2.2 } },
+      body: [
+        // Fenders and floor plate over the tracks.
+        { halfExtents: { x: 1.3, y: 0.12, z: 2.2 }, center: { x: 0, y: 0.12, z: 0 } },
+        // Cab, ahead.
+        { halfExtents: { x: 0.9, y: 0.95, z: 0.8 }, center: { x: 0, y: 1.19, z: -0.55 } },
+        // Engine hood, behind.
+        { halfExtents: { x: 0.6, y: 0.5, z: 0.85 }, center: { x: 0, y: 0.74, z: 1.15 } },
+      ],
+      // Upright seat left of the cab's middle, the controls ahead.
+      cockpit: {
+        hip: { x: -0.35, y: 0.74, z: -0.45 },
+        recline: 0.2,
+        heel: { y: 0.29, z: -1.0 },
+        wheel: { center: { x: -0.35, y: 1.09, z: -0.87 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+      },
+      wheelBase: 2.52,
+      // Seven track rollers a side, 0.42 m apart, on each rigid track frame.
+      axles: [-1.26, -0.84, -0.42, 0, 0.42, 0.84, 1.26].map((z) => ({ z, steer: 0, driven: true })),
+      track: 2.0,
+      wheelRadius: 0.2,
+      wheelWidth: 0.6,
+      springSpacing: 0.62,
+      mountHeight: -0.55,
+      sprocket: { y: -0.45, z: 1.75, radius: 0.42 },
+      idler: { y: -0.55, z: -1.75, radius: 0.38 },
+      // Frames hinged at the sprockets, ±2° on the equalizer bar: ±12 cm at the idlers, as on track loaders.
+      suspension: { kind: 'rigid', pivotZ: 1.75, maxAngle: 0.035 },
+      fuel: {
+        capacity: 400,
+        idleFlow: 3,
+        fullFlow: 50,
+        fillRate: 100,
+        // Under the cab, between the hoses.
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.25, z: -0.4 }, size: { x: 0.46, y: 0.5, z: 1.8 } }],
+        filler: { x: -0.9, y: 0.24, z: -0.4 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // No springs: the pads and the frames give about 7 mm under the static load (9.81 / (14 · 100)).
+      // The travel only bounds the frames' swing on the equalizer bar.
+      stiffness: 100,
+      compression: 3,
+      relaxation: 3.5,
+      restLength: 0.25,
+      maxTravel: 0.4,
+      antiRoll: 0,
+      rollCenter: 0.2,
+      frictionSlip: 1,
+      maxSpeed: 2.8,
+      lowRangeRatio: 2,
     },
   },
   military: {
@@ -1385,7 +2002,7 @@ export const buildWheelSpecs = (spec: VehicleSpec): WheelSpec[] => {
   return spec.axles.flatMap((a, axle) =>
     ([-1, 1] as const).map((side) => ({
       mount:
-        spec.kind === 'independent'
+        spec.kind !== 'solidAxle'
           ? { x: side * halfTrack, y: spec.mountHeight, z: a.z }
           : { x: side * halfTrack, y: 0, z: 0 },
       front: axle === 0,

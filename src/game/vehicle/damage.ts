@@ -50,6 +50,8 @@ export const MAX_HIT = 300
 export const BOTTOM_OUT = {
   independent: { speed: 4.5, perSpeed: 60 },
   solidAxle: { speed: 6, perSpeed: 30 },
+  // Short-travel road wheel arms under a heavy hull: slamming them takes a hard landing.
+  tracked: { speed: 5, perSpeed: 40 },
 } as const
 /** From this share on, the engine loses power and stalls now and then. */
 export const FAILING_DAMAGE = 0.8

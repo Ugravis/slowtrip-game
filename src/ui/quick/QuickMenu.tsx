@@ -376,7 +376,7 @@ const QuickMenuGrid = ({ touch }: Props) => {
               </div>
             </>
           )}
-          {driving && (
+          {driving && presets.length > 0 && (
             <TireSlider preview={preview}>
               {presets.map((a) => tile(a, true))}
             </TireSlider>

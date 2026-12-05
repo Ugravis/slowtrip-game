@@ -12,6 +12,11 @@ import { HudPanel, usePolling } from './HudPanel'
 export const GearboxPanel = () => {
   const t = useT()
   const gearbox = useVehicleStore((s) => VEHICLES[s.active].spec.gearbox)
+  // Hydrostatic drive: no gears, only the direction the belts run.
+  const hydro = useVehicleStore((s) => {
+    const spec = VEHICLES[s.active].spec
+    return spec.kind === 'tracked' && spec.transmission.kind === 'hydrostatic'
+  })
   const lowRange = useVehicleStore((s) => s.vehicles[s.active].lowRange)
   const setDrivetrain = useVehicleStore((s) => s.setDrivetrain)
   const rpmRef = useRef<HTMLSpanElement>(null)
@@ -23,7 +28,7 @@ export const GearboxPanel = () => {
   usePolling(() => {
     const { rpm, gear } = vehicleTelemetry
     if (rpmRef.current) rpmRef.current.textContent = String(Math.round(rpm / 10) * 10)
-    if (gearRef.current) gearRef.current.textContent = gear === REVERSE ? 'R' : String(gear + 1)
+    if (gearRef.current) gearRef.current.textContent = gear === REVERSE ? 'R' : hydro ? 'F' : String(gear + 1)
     const shown = Math.min(1, rpm / gearbox.maxRpm)
     if (fillRef.current) fillRef.current.style.clipPath = `inset(0 ${(1 - shown) * 100}% 0 0)`
     const load = vehicleTelemetry.engineLoad
@@ -36,7 +41,7 @@ export const GearboxPanel = () => {
   const gradient = `linear-gradient(90deg, #3aa85a 0%, #8cc84b ${peak * 0.8}%, #e8b030 ${peak}%, #e03a2a 100%)`
 
   return (
-    <HudPanel title={t('gearbox.title')} badge={t('gearbox.badge')} className="gearbox">
+    <HudPanel title={t(hydro ? 'gearbox.hydroTitle' : 'gearbox.title')} badge={t(hydro ? 'gearbox.hydroBadge' : 'gearbox.badge')} className="gearbox">
       <div className="gearbox__readout">
         <span>
           <span ref={rpmRef} className="gearbox__rpm">
@@ -45,7 +50,8 @@ export const GearboxPanel = () => {
           rpm
         </span>
         <span className="gearbox__gear" title={t('gearbox.gearHint')}>
-          <span ref={gearRef}>1</span> / {gearbox.ratios.length}
+          <span ref={gearRef}>{hydro ? 'F' : 1}</span>
+          {!hydro && ` / ${gearbox.ratios.length}`}
         </span>
       </div>
       <div className="gearbox__bar">

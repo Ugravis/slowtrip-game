@@ -301,7 +301,7 @@ export const winchPark = (): StationOut[] => {
   const rng = createRng(SEED)
   const south = Math.PI
   const lanes: [Placement, (out: Builder, p: Placement) => LabStation, string, number][] = [
-    [{ x: -42, z: 36, yaw: 0 }, (o, p) => rockyRamp(o, p, rng), 'WINCH · ROCKY RAMP', 22],
+    [{ x: -52, z: 36, yaw: 0 }, (o, p) => rockyRamp(o, p, rng), 'WINCH · ROCKY RAMP', 22],
     [{ x: -75, z: 15, yaw: south }, wall, 'WINCH · WALL', 45],
     [{ x: -100, z: 15, yaw: south }, ledges, 'WINCH · LEDGES', 50],
     [{ x: -145, z: 15, yaw: south }, (o, p) => pit(o, p, rng), 'WINCH · PIT', 40],

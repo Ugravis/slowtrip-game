@@ -4,7 +4,7 @@ import { hotspotsOf, type Pose } from '@/game/garage'
 import type { InteriorSpec } from '@/game/interior'
 import { toWorld } from '@/game/vehicle/attitude'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, type IndependentSpec, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { VEHICLES, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { BodyShell } from '@/scene/vehicle/BodyShell'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
 import { ChassisFrame } from '@/scene/vehicle/ChassisFrame'
@@ -14,6 +14,7 @@ import { FuelTankView } from '@/scene/vehicle/FuelTankView'
 import { TrailerTailLights, VehicleHeadlights } from '@/scene/vehicle/Headlights'
 import { VehicleHitch } from '@/scene/vehicle/HitchView'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
+import { TrackedRig } from '@/scene/vehicle/TrackedRig'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from '@/scene/vehicle/SolidAxleRig'
 import { InteriorModel } from '@/scene/vehicle/InteriorView'
 import { DimGroup } from './DimGroup'
@@ -86,9 +87,13 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
           {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
           <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
           <VehicleHitch id={id} />
-          {!solid && <IndependentRig spec={spec as IndependentSpec} sim={sim} />}
+          {spec.kind === 'independent' && <IndependentRig spec={spec} sim={sim} />}
           <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
-          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          {spec.kind === 'tracked' ? (
+            <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          ) : (
+            <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          )}
         </DimGroup>
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
         {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} key={layout} />}

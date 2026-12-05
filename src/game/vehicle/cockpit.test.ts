@@ -59,8 +59,8 @@ describe('driver seat, every vehicle', () => {
       expect(cab, id).toBeDefined()
       expect(eye.y + 0.13, id).toBeLessThan(cab!.center.y + cab!.halfExtents.y)
       expect(c.hip.x).toBeLessThan(0)
-      // Outer shoulder inside the cab's side.
-      expect(-c.hip.x + BODY.shoulderHalfWidth + 0.06, id).toBeLessThan(cab!.halfExtents.x)
+      // Outer shoulder inside the cab's side (an offset cab beside the engine included).
+      expect(c.hip.x - BODY.shoulderHalfWidth - 0.06, id).toBeGreaterThan(cab!.center.x - cab!.halfExtents.x)
     })
 
     it(`${id}: knees and elbows bent, feet and hands where they belong`, () => {

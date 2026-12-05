@@ -54,7 +54,7 @@ export const buildFilterGroups = (traits: Traits[]): FilterGroup[] => {
       id: 'suspension',
       label: 'bp.filter.suspension',
       scope: 'vehicle',
-      options: (['independent', 'solidAxle'] as const).map((s) => ({ id: s, label: `bp.suspension.${s}`, test: onVehicle((t) => t.suspension === s) })),
+      options: (['independent', 'solidAxle', 'tracksCoil', 'tracksTorsion', 'tracksBogie', 'tracksBogieTorsion', 'tracksRigid'] as const).map((s) => ({ id: s, label: `bp.suspension.${s}`, test: onVehicle((t) => t.suspension === s) })),
     },
     {
       id: 'drive',

@@ -18,9 +18,9 @@ const LAMP_Y = 0.55
 /** Aspect ratio the framings are made for: a narrower view backs off, so the body still fits across. */
 const FRAMED_ASPECT = 1.6
 
-const lampFrame = (spec: Pick<VehicleSpec, 'lampY' | 'tailLamps'>, min: Vec3, max: Vec3): FocusFrame => {
-  const headY = spec.lampY ?? LAMP_Y
-  return { min, max, headY, tailY: spec.tailLamps?.y ?? headY }
+const lampFrame = (spec: Pick<VehicleSpec, 'lampY' | 'tailLamps' | 'lamps'>, min: Vec3, max: Vec3): FocusFrame => {
+  const headY = spec.lamps?.head.y ?? spec.lampY ?? LAMP_Y
+  return { min, max, headY, tailY: spec.lamps?.tail.y ?? spec.tailLamps?.y ?? headY }
 }
 
 /** The fitted-out room's box, chassis space. */
