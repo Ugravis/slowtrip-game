@@ -3,7 +3,8 @@ import { BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, type Buff
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COMBINED_HOOK_OFFSET, FIFTH_WHEEL_STEP, TRAILERS, isFifthWheel, type HitchSpec } from '@/game/trailer'
 import type { Vec3 } from '@/game/core/math'
-import { VEHICLES, type VehicleId } from '@/game/vehicle'
+import type { VehicleId } from '@/game/vehicle'
+import { fittedHitches, useFitStore } from '@/state/fitStore'
 import { useCargoStore } from '@/state/cargoStore'
 import { trailerOf } from '@/state/trailerStore'
 import { metal } from './materials'
@@ -75,7 +76,9 @@ export const HitchView = ({ hitch, lowered = false }: { hitch: HitchSpec; lowere
  * wheel drops while a low semitrailer is coupled.
  */
 export const VehicleHitch = ({ id }: { id: VehicleId }) => {
-  const { hitch, gooseneck } = VEHICLES[id].spec
+  // Re-rendered when the garage changes the fit.
+  useFitStore((s) => s.vehicles[id])
+  const { hitch, gooseneck } = fittedHitches[id]
   // Bumped on every coupling.
   useCargoStore((s) => s.revision)
   const trailer = trailerOf(id)

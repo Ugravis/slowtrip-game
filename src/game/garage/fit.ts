@@ -1,0 +1,91 @@
+import { FIFTH_WHEEL_STEP, isFifthWheel, type HitchKind, type HitchSpec, type Hitches } from '@/game/trailer/hitch'
+import type { VehicleId } from '@/game/vehicle'
+
+/** What the garage changes on a vehicle: its rear hitch (null: none), the gooseneck ball, the lamp colors. */
+export interface VehicleFit {
+  hitch: HitchKind | null
+  gooseneck: boolean
+  headColor: string
+  tailColor: string
+}
+
+/** What the garage changes on a trailer: its tail lamp color. */
+export interface TrailerFit {
+  tailColor: string
+}
+
+/** Factory lamp colors, lit. */
+export const FACTORY_HEAD = '#fffbe8'
+export const FACTORY_TAIL = '#ff2a1a'
+
+/** Lamp presets offered first; any other color comes from the free picker. */
+export const HEAD_PALETTE: readonly string[] = [FACTORY_HEAD, '#f4f8ff', '#ffd75a', '#ffb347', '#a8d8ff', '#c7a8ff']
+export const TAIL_PALETTE: readonly string[] = [FACTORY_TAIL, '#c8100a', '#ff5a3c', '#ff3b8b', '#ff8a1a', '#b026ff']
+
+/** Lit lens over unlit lens brightness: a dark lamp keeps a hint of its color. */
+export const UNLIT_SHADE = 0.33
+
+/**
+ * Rear hitches each vehicle may wear, by build: a ball only where its mount sits near the ball height,
+ * fifth wheels only on road tractors (an adjustable one only on the frame that clears both levels).
+ * `null` is "none". `gooseneck`: a gooseneck ball may be fitted in the bed (or taken out).
+ */
+export const HITCH_OPTIONS: Record<VehicleId, { rear: readonly (HitchKind | null)[]; gooseneck: boolean }> = {
+  gt3: { rear: [null], gooseneck: false },
+  sedan: { rear: [null, 'ball'], gooseneck: false },
+  van: { rear: [null, 'ball'], gooseneck: false },
+  independent: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: false },
+  van4x4: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: false },
+  solidAxle: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: true },
+  truck: { rear: [null, 'hook', 'combined'], gooseneck: false },
+  rigidTruck: { rear: [null, 'hook', 'combined'], gooseneck: false },
+  military: { rear: [null, 'hook', 'combined'], gooseneck: false },
+  tractor: { rear: [null, 'fifthLow', 'fifthHigh'], gooseneck: false },
+  heavyTractor: { rear: [null, 'fifthLow', 'fifthHigh', 'fifthCombined'], gooseneck: false },
+}
+
+/** The hitches a vehicle leaves the factory with. */
+export interface FactoryHitches {
+  hitch?: HitchSpec
+  gooseneck?: HitchSpec
+}
+
+export const factoryFit = (spec: FactoryHitches): VehicleFit => ({
+  hitch: spec.hitch?.kind ?? null,
+  gooseneck: spec.gooseneck !== undefined,
+  headColor: FACTORY_HEAD,
+  tailColor: FACTORY_TAIL,
+})
+
+export const factoryTrailerFit = (): TrailerFit => ({ tailColor: FACTORY_TAIL })
+
+/** Saddle height of a fifth wheel of `kind` fitted on the factory one's frame: an adjustable one rides at its high level. */
+const saddleY = (factory: HitchSpec, kind: HitchKind): number => {
+  const low = factory.mount.y - (factory.kind === 'fifthLow' ? 0 : FIFTH_WHEEL_STEP)
+  return kind === 'fifthLow' ? low : low + FIFTH_WHEEL_STEP
+}
+
+/**
+ * The hitches `fit` puts on a vehicle, chassis space: the factory mount, a fifth wheel's saddle at
+ * its level. A vehicle without a factory hitch takes none.
+ */
+export const fitHitches = (spec: FactoryHitches, fit: VehicleFit): Hitches => {
+  const out: Hitches = {}
+  const factory = spec.hitch
+  if (factory && fit.hitch) {
+    const mount = isFifthWheel(fit.hitch) ? { ...factory.mount, y: saddleY(factory, fit.hitch) } : { ...factory.mount }
+    out.hitch = { kind: fit.hitch, mount }
+  }
+  if (spec.gooseneck && fit.gooseneck) out.gooseneck = spec.gooseneck
+  return out
+}
+
+export const sameHitches = (a: VehicleFit, b: VehicleFit): boolean => a.hitch === b.hitch && a.gooseneck === b.gooseneck
+
+export const sameFit = (a: VehicleFit, b: VehicleFit): boolean =>
+  sameHitches(a, b) && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
+
+export const sameTrailerFit = (a: TrailerFit, b: TrailerFit): boolean => a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
+
+/** The garage's fuel hose, in liters per minute: a high-flow pump, as at the fuel station. */
+export const GARAGE_PUMP_RATE = 130

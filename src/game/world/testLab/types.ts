@@ -79,6 +79,15 @@ export interface LabRepairBay {
   length: number
 }
 
+/** Garage hangar, north-bound: clear inside extents, in meters; `center` on the floor is also the garage reach center. */
+export interface LabGarage {
+  id: string
+  center: Vec3
+  width: number
+  length: number
+  height: number
+}
+
 /** Loading / unloading pad: what it supplies and takes (see `CargoSite`), its goods on the pad's right. */
 export interface LabCargoSite {
   id: string
@@ -117,6 +126,7 @@ export interface TestLabLayout {
   rings: LabRing[]
   pumps: LabFuelPump[]
   repairBays: LabRepairBay[]
+  garages: LabGarage[]
   cargoSites: LabCargoSite[]
   bollards: LabBollard[]
   /** Winch anchors: the bollards, plus every prop strong enough to pull on. */

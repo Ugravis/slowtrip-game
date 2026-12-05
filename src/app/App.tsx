@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { inputManager } from '@/game/input'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
@@ -18,6 +18,7 @@ import { InteractPrompt } from '@/ui/hud/InteractPrompt'
 import { LabPanel } from '@/ui/hud/LabPanel'
 import { ZonePrompt } from '@/ui/hud/ZonePrompt'
 import { CargoDialog } from '@/ui/hud/CargoDialog'
+import { useGarageStore } from '@/state/garageStore'
 import { CargoPanel } from '@/ui/hud/CargoPanel'
 import { TrailerPanel } from '@/ui/hud/TrailerPanel'
 import { DamagePanel } from '@/ui/hud/DamagePanel'
@@ -34,6 +35,9 @@ import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
 import { Crosshair, DragCursor } from '@/ui/quick/Crosshair'
 import { QuickMenu } from '@/ui/quick/QuickMenu'
 import '@/styles/global.css'
+
+/** The garage window and its showroom canvas: fetched on the first visit, mounted only while open. */
+const GarageWindow = lazy(() => import('@/ui/garage/GarageWindow'))
 
 export const App = () => {
   const isTouch = useIsTouchDevice()
@@ -61,21 +65,23 @@ export const App = () => {
   const onFoot = usePlayerStore((s) => s.mode === 'onFoot')
   const walking = onFoot && cameraMode === 'player'
   const flying = onFoot && cameraMode === 'fly'
-  const driving = !onFoot && cameraMode === 'player'
+  // The garage window takes the whole screen: no HUD under it.
+  const inGarage = useGarageStore((s) => s.phase !== 'closed')
+  const driving = !onFoot && cameraMode === 'player' && !inGarage
   return (
     <div className="app">
       <GameCanvas />
-      {isTouch && cameraMode !== 'map' && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
+      {isTouch && cameraMode !== 'map' && !inGarage && <TouchControls mode={driving ? 'drive' : walking ? 'walk' : 'fly'} />}
       {(walking || flying) && <InteractPrompt touch={isTouch} />}
       {driving && <ZonePrompt touch={isTouch} />}
       {driving && <CargoDialog />}
       {driving && <IgnitionPrompt />}
       {driving && <DamageToast />}
       {driving && <WinchPanel touch={isTouch} />}
-      {!onFoot && <VehicleHud touch={isTouch} />}
+      {!onFoot && !inGarage && <VehicleHud touch={isTouch} />}
       {map === 'testLab' && driving && <StationBar />}
       {map === 'lab' && driving && <LabPanel />}
-      {cameraMode !== 'map' && !onFoot && (
+      {cameraMode !== 'map' && !onFoot && !inGarage && (
         <HudStack touch={isTouch}>
           <AttitudePanel touch={isTouch} />
           <WheelsPanel touch={isTouch} />
@@ -93,9 +99,14 @@ export const App = () => {
         {!isTouch && <ControlsHint />}
         <Credits />
       </DebugPanel>
-      {!isTouch && <Crosshair />}
+      {!isTouch && !inGarage && <Crosshair />}
       {!isTouch && <DragCursor />}
       <QuickMenu touch={isTouch} />
+      {inGarage && (
+        <Suspense fallback={<div className="garage-loading" />}>
+          <GarageWindow touch={isTouch} />
+        </Suspense>
+      )}
       {welcome && <WelcomePopup touch={isTouch} onClose={closeWelcome} />}
       {!welcome && showAimTip && <AimTip onClose={closeAimTip} />}
     </div>

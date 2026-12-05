@@ -1,0 +1,695 @@
+/* Full screen, opaque, over the paused game (and its HUD): the showroom on the left, the options on the right. */
+.garage {
+  --garage-bg: #15171b;
+  --garage-card: #1f2228;
+  --garage-line: rgb(255 255 255 / 0.1);
+  --garage-accent: #2a6fdb;
+  --garage-accent-hover: #3c80ea;
+  position: absolute;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  background: var(--garage-bg);
+  color: #fff;
+  font: 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  animation: garage-in 220ms ease-out;
+}
+.garage.is-closing {
+  animation: garage-out 220ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes garage-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes garage-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+/* Title bar, and the vehicle / trailer tabs. */
+.garage__top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 20px 10px;
+}
+.garage__top h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.garage__name {
+  opacity: 0.7;
+}
+.garage__tabs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.garage__tab {
+  all: unset;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 6px;
+  opacity: 0.7;
+}
+.garage__tab:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.06);
+}
+.garage__tab.is-on {
+  opacity: 1;
+  background: var(--garage-accent);
+}
+
+.garage__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(300px, 380px);
+  gap: 16px;
+  padding: 0 20px 20px;
+}
+
+/* Left: figures, the framed showroom, the services. */
+.garage__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.garage__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.garage__kpi {
+  flex: 1 1 120px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--garage-card);
+}
+.garage__kpi dt {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__kpi dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.garage__viewer {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--garage-line);
+  background: #0c1622;
+}
+/* The carousel: every slide fills the frame, set aside left or right of it. */
+.garage__slide {
+  position: absolute;
+  inset: 0;
+  transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.garage__showroom {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+  touch-action: none;
+  background: #b4d3e6;
+}
+.garage__showroom canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.garage__showroom.is-ready canvas {
+  opacity: 1;
+}
+.garage__spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 3px solid rgb(255 255 255 / 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: garage-spin 0.8s linear infinite;
+}
+@keyframes garage-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.garage__arrow {
+  all: unset;
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgb(0 0 0 / 0.14);
+  color: rgb(255 255 255 / 0.75);
+  opacity: 0.7;
+  transition:
+    opacity 120ms,
+    background 120ms;
+}
+.garage__arrow:hover {
+  opacity: 1;
+  background: rgb(0 0 0 / 0.35);
+  color: #fff;
+}
+.garage__arrow--prev {
+  left: 10px;
+}
+.garage__arrow--next {
+  right: 10px;
+}
+.garage__dots {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.3);
+  transform: translateX(-50%);
+}
+.garage__dot-nav {
+  all: unset;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.45);
+  transition:
+    background 120ms,
+    width 200ms;
+}
+.garage__dot-nav:hover {
+  background: rgb(255 255 255 / 0.8);
+}
+.garage__dot-nav.is-on {
+  width: 20px;
+  border-radius: 4px;
+  background: #fff;
+}
+/* Blueprint slides: the blueprint page's navy sheet, one view fitted to the frame. */
+.garage__bp {
+  --bp-sheet: #0f1c2b;
+  --bp-line: #24384f;
+  --bp-text: #d6e1ec;
+  --bp-muted: #7f93a8;
+  --bp-accent: #2a6fdb;
+  --bp-pill-on: rgb(42 111 219 / 0.25);
+  --bp-grid: rgb(127 160 200 / 0.22);
+  --bp-grid-minor: rgb(127 160 200 / 0.09);
+  --bp-ground: #6d8197;
+  --bp-dot-edge: #3a2f00;
+  --bp-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  position: absolute;
+  inset: 0;
+  background: var(--bp-sheet);
+}
+.garage__bp .bp-view {
+  width: 100%;
+  height: 100%;
+}
+.garage__bp .bp-view svg {
+  width: 100% !important;
+  height: 100%;
+  max-width: none;
+  border: none;
+}
+/* The legend, folded in the slide's bottom-right corner, over the drawing. */
+.garage__slide .bp-legend {
+  --bp-sheet: #0f1c2b;
+  --bp-line: #24384f;
+  --bp-text: #d6e1ec;
+  --bp-muted: #7f93a8;
+  --bp-accent: #2a6fdb;
+  --bp-pill-on: rgb(42 111 219 / 0.25);
+  --bp-dot-edge: #3a2f00;
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: min(260px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  color: var(--bp-text);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.garage__slide .bp-legend button {
+  font: inherit;
+  color: inherit;
+}
+
+.garage__service {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* As tall as a figure card above the view: label and state on two lines, the buttons beside them. */
+.garage__tile {
+  position: relative;
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--garage-card);
+}
+.garage__tile-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.garage__tile-label {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.garage__tile-state {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.garage__tile-actions {
+  display: flex;
+  gap: 4px;
+}
+.garage__button--hold {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+/* Centered above its button: the slider and the presets. */
+.garage__popup-anchor {
+  position: relative;
+  display: flex;
+}
+.garage__popup {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(100% + 18px);
+  z-index: 2;
+  width: min(320px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #2a2e36;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+  animation: garage-pop 140ms ease-out;
+}
+@keyframes garage-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.garage__popup-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.garage__popup-value {
+  font-weight: 600;
+}
+.garage__slider {
+  position: relative;
+  padding-bottom: 6px;
+}
+.garage__slider input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--garage-accent);
+  cursor: pointer;
+}
+.garage__ticks {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 5px;
+}
+.garage__ticks span {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  background: rgb(255 255 255 / 0.4);
+}
+
+/* Right: the customization. */
+.garage__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--garage-card);
+}
+.garage__panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+.garage__link {
+  all: unset;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #8fb6f5;
+}
+.garage__link:hover {
+  color: #fff;
+}
+.garage__options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+}
+.garage__fold {
+  border-bottom: 1px solid var(--garage-line);
+}
+.garage__fold-head {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 6px;
+  cursor: pointer;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.garage__fold-head:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.garage__fold-summary {
+  flex: 1;
+  text-align: right;
+  opacity: 0.65;
+  font-size: 12px;
+}
+.garage__chevron {
+  transition: transform 200ms ease;
+}
+.garage__fold.is-open .garage__chevron {
+  transform: rotate(90deg);
+}
+/* Slides open and shut: the row's height goes from none to its content's. */
+.garage__fold-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 220ms ease;
+}
+.garage__fold.is-open .garage__fold-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.garage__fold-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 6px;
+}
+.garage__fold.is-open .garage__fold-inner {
+  padding-bottom: 14px;
+}
+.garage__category h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+.garage__dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+.garage__chips,
+.garage__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Buttons: neutral, accent when on or primary; hover lightens, never greys an accent. */
+.garage__chip,
+.garage__button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.1);
+  text-align: center;
+  transition: background 120ms;
+}
+.garage__chip:hover,
+.garage__button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.garage__chip.is-on,
+.garage__button.is-on,
+.garage__button--primary {
+  background: var(--garage-accent);
+}
+.garage__chip.is-on:hover,
+.garage__button.is-on:hover,
+.garage__button--primary:hover {
+  background: var(--garage-accent-hover);
+}
+.garage__button--danger {
+  background: #c83c2c;
+}
+.garage__button--danger:hover {
+  background: #d9503f;
+}
+.garage__button--square {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+}
+.garage__chip--small {
+  align-self: flex-start;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.garage__button:disabled,
+.garage__button:disabled:hover {
+  opacity: 0.4;
+  cursor: default;
+  background: rgb(255 255 255 / 0.1);
+}
+.garage__swatch {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid rgb(255 255 255 / 0.2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition: transform 120ms;
+}
+.garage__swatch:hover {
+  transform: scale(1.1);
+}
+.garage__swatch.is-on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--garage-accent);
+}
+/* Any other color: a dashed ring with a pipette, filled with that color once picked. */
+.garage__swatch--custom {
+  border: 1.5px dashed rgb(255 255 255 / 0.45);
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.85);
+}
+.garage__swatch--custom:hover {
+  border-color: #fff;
+  color: #fff;
+}
+.garage__swatch--custom.is-on {
+  border-style: solid;
+  color: #fff;
+}
+.garage__swatch--custom.is-on svg {
+  filter: drop-shadow(0 0 1.5px #000);
+}
+.garage__swatch--custom input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.garage__note {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.65;
+}
+.garage__note--warn {
+  opacity: 1;
+  color: #ffb36b;
+  padding: 8px 6px 0;
+}
+.garage__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--garage-line);
+}
+
+.garage__confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.5);
+}
+.garage__confirm {
+  width: min(360px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--garage-card);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
+  animation: garage-in 150ms ease-out;
+}
+.garage__confirm h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.garage__confirm p {
+  margin: 0 0 16px;
+  opacity: 0.8;
+}
+.garage__confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Touch: bigger targets. */
+.garage.is-touch .garage__chip,
+.garage.is-touch .garage__button {
+  padding: 10px 14px;
+}
+.garage.is-touch .garage__button--square {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.garage.is-touch .garage__swatch {
+  width: 32px;
+  height: 32px;
+}
+
+/* Narrow or portrait screens: one column, the showroom first; the whole window scrolls. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .garage__body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0 12px 12px;
+  }
+  .garage__stage {
+    flex: none;
+  }
+  .garage__viewer {
+    flex: none;
+    height: 42vh;
+  }
+  .garage__panel {
+    flex: none;
+  }
+  .garage__options {
+    overflow: visible;
+  }
+  .garage__top {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  .garage__kpis {
+    gap: 6px;
+  }
+  .garage__kpi {
+    flex: 1 1 30%;
+    min-width: 0;
+    padding: 6px 8px;
+  }
+  .garage__kpi dd {
+    font-size: 13px;
+    white-space: normal;
+  }
+  /* As compact as the figures. */
+  .garage__service {
+    gap: 6px;
+  }
+  .garage__tile {
+    padding: 6px 8px;
+  }
+  .garage__tile-state {
+    font-size: 13px;
+  }
+  /* No room to center it: it keeps to the window's right edge. */
+  .garage__popup {
+    left: auto;
+    right: -8px;
+    translate: none;
+  }
+}
+
+/* Folded, the legend is only its title: clear of the dots. */
+.garage__slide .bp-legend:not(.is-open) {
+  width: auto;
+}

@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react'
 import { TRAILERS } from '@/game/trailer'
-import { VEHICLES } from '@/game/vehicle'
+import { fittedHitches, useFitStore } from '@/state/fitStore'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import {
@@ -41,7 +41,8 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
   const carriedOn = useTrailerStore((s) => s.carriedOn)
   // Re-reads the trailer's hold when a load or delivery bumps it.
   useCargoStore((s) => s.revision)
-  const { hitch: rear, gooseneck } = VEHICLES[active].spec
+  useFitStore((s) => s.vehicles[active])
+  const { hitch: rear, gooseneck } = fittedHitches[active]
   const hitch = rear ?? gooseneck
   const hold = coupled ? trailerCargo[coupled] : null
   const action = `trailer__action ${touch ? 'is-touch' : ''}`

@@ -20,7 +20,7 @@ import { CargoBayView } from './CargoBayView'
 import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
-import { Headlights } from './Headlights'
+import { VehicleHeadlights } from './Headlights'
 import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
@@ -81,7 +81,7 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
         <group ref={chassisRef}>
           <BodyShell spec={spec} />
           <ChassisFrame spec={spec} anchors={springTops} />
-          <Headlights spec={spec} on={lights} />
+          <VehicleHeadlights id={id} spec={spec} on={lights} />
           <FuelTankView id={id} spec={spec} />
           <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
           {spec.interior && <InteriorView id={id} spec={spec.interior} body={chassisBody} />}

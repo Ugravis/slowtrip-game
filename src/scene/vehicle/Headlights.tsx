@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial } from 'three'
-import { bodyBounds, type VehicleSpec } from '@/game/vehicle'
+import { FACTORY_HEAD, FACTORY_TAIL, UNLIT_SHADE } from '@/game/garage'
+import type { TrailerId } from '@/game/trailer'
+import { bodyBounds, type VehicleId, type VehicleSpec } from '@/game/vehicle'
+import { useFitStore } from '@/state/fitStore'
 
 const LAMP_X = 0.62
 const LAMP_Y = 0.55
@@ -15,8 +18,21 @@ export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; 
 /**
  * Emissive head and tail lenses; the beams are cast by the shared pool (see `HeadlightBeams`). Tail
  * lenses only (`tailOnly`) on a trailer, lit with its towing vehicle's lights: no light cast either way.
+ * Lens colors as fitted in the garage; unlit, a darker shade of them.
  */
-export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; on: boolean; tailOnly?: boolean }) => {
+export const Headlights = ({
+  spec,
+  on,
+  tailOnly = false,
+  headColor = FACTORY_HEAD,
+  tailColor = FACTORY_TAIL,
+}: {
+  spec: VehicleSpec
+  on: boolean
+  tailOnly?: boolean
+  headColor?: string
+  tailColor?: string
+}) => {
   // Flush with the body ends.
   const { min, max } = bodyBounds(spec)
   const front = min.z
@@ -34,9 +50,13 @@ export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; 
   )
   useEffect(() => () => Object.values(lenses).forEach((m) => m.dispose()), [lenses])
   useEffect(() => {
-    lenses.head.color.set(on ? '#fffbe8' : '#5a5a50')
-    lenses.tail.color.set(on ? '#ff2a1a' : '#4a1010')
-  }, [on, lenses])
+    lenses.head.color.set(headColor)
+    lenses.tail.color.set(tailColor)
+    if (!on) {
+      lenses.head.color.multiplyScalar(UNLIT_SHADE)
+      lenses.tail.color.multiplyScalar(UNLIT_SHADE)
+    }
+  }, [on, lenses, headColor, tailColor])
 
   return (
     <group>
@@ -65,4 +85,16 @@ export const Headlights = ({ spec, on, tailOnly = false }: { spec: VehicleSpec; 
       )}
     </group>
   )
+}
+
+/** A vehicle's lamps, in the colors the garage fitted: only they re-render on a fit change. */
+export const VehicleHeadlights = ({ id, spec, on }: { id: VehicleId; spec: VehicleSpec; on: boolean }) => {
+  const fit = useFitStore((s) => s.vehicles[id])
+  return <Headlights spec={spec} on={on} headColor={fit.headColor} tailColor={fit.tailColor} />
+}
+
+/** A trailer's tail lamps, in the color the garage fitted. */
+export const TrailerTailLights = ({ id, spec, on }: { id: TrailerId; spec: VehicleSpec; on: boolean }) => {
+  const tailColor = useFitStore((s) => s.trailers[id].tailColor)
+  return <Headlights spec={spec} on={on} tailOnly tailColor={tailColor} />
 }

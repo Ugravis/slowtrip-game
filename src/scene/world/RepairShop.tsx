@@ -18,11 +18,18 @@ const CRATES = [
   { dx: 0.8, dz: 1.4, h: { x: 0.45, y: 0.45, z: 0.45 } },
   { dx: 0.2, dz: 2.5, h: { x: 0.5, y: 0.35, z: 0.4 } },
 ]
-/** Tool box on the first crate. */
-const TOOLBOX = { x: 0.3, y: 0.14, z: 0.15 }
+/** Tool box on the first crate: half extents, and its color. */
+export const TOOLBOX = { x: 0.3, y: 0.14, z: 0.15 }
+export const TOOLBOX_COLOR = '#d23c2c'
 
 const box = (h: { x: number; y: number; z: number }, x: number, y: number, z: number): BufferGeometry =>
   new BoxGeometry(h.x * 2, h.y * 2, h.z * 2).translate(x, y, z)
+
+/** The tool box and its handle, centered at `t`. */
+export const toolboxParts = (t: { x: number; y: number; z: number }): BufferGeometry[] => [
+  box(TOOLBOX, t.x, t.y, t.z),
+  box({ x: 0.2, y: 0.03, z: 0.02 }, t.x, t.y + TOOLBOX.y + 0.05, t.z),
+]
 
 /**
  * Open-air repair pad: a parts container and a few crates beside it, a tool box on one of them.
@@ -51,7 +58,7 @@ export const RepairShop = ({ bay }: { bay: LabRepairBay }) => {
     for (let i = -5; i <= 5; i++) for (const s of [-1, 1]) steelParts.push(box({ x: 0.03, y: CONTAINER.y * 0.95, z: 0.05 }, k.x + s * (CONTAINER.x + 0.03), k.y, k.z + i * 0.5))
     const crateParts = crates.map((cr) => box(cr.h, cr.x, cr.y, cr.z))
     // Tool box and its handle.
-    const toolParts = [box(TOOLBOX, t.x, t.y, t.z), box({ x: 0.2, y: 0.03, z: 0.02 }, t.x, t.y + TOOLBOX.y + 0.05, t.z)]
+    const toolParts = toolboxParts(t)
     const geometries = {
       container: mergeGeometries(steelParts)!,
       crates: mergeGeometries(crateParts)!,
@@ -62,7 +69,7 @@ export const RepairShop = ({ bay }: { bay: LabRepairBay }) => {
       ...geometries,
       containerMat: metal('#2f6b4f', 0.7),
       crateMat: metal('#9a7445', 0.9),
-      toolMat: metal('#d23c2c', 0.4),
+      toolMat: metal(TOOLBOX_COLOR, 0.4),
     }
   }, [layout])
 

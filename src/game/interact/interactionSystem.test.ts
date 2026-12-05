@@ -3,6 +3,7 @@ import type { Vec3 } from '@/game/core/math'
 import { FuelTank, VEHICLES, VehicleDamage } from '@/game/vehicle'
 import { CargoSite } from '@/game/cargo'
 import { CargoZone } from './cargoZone'
+import { GARAGE_REACH, GarageZone } from './garageZone'
 import { FuelPumpZone, HOSE_REACH } from './fuelPumpZone'
 import { REPAIR_REACH, RepairZone } from './repairZone'
 import type { Interactor } from './interactableZone'
@@ -143,5 +144,24 @@ describe('InteractionSystem with a cargo pad', () => {
     const { system, zone } = pad()
     system.update({ ...sedanAt(1), spec: VEHICLES.tractor.spec, trailerBay: true }, true, 0.1)
     expect(zone.open).toBe(true)
+  })
+})
+
+describe('InteractionSystem with a garage', () => {
+  it('opens once per press, vehicle parked inside', () => {
+    const system = new InteractionSystem()
+    const opened: string[] = []
+    system.add(new GarageZone('g', { x: 0, y: 0, z: 0 }, (v) => opened.push(v)))
+    system.update({ ...sedanAt(1), speed: 3 }, true, 0.1)
+    expect(system.offer).toEqual({ prompt: 'stopToGarage', usable: false })
+    expect(opened).toEqual([])
+    system.update(sedanAt(1), true, 0.1)
+    system.update(sedanAt(1), true, 0.1)
+    expect(opened).toEqual(['sedan'])
+    system.update(sedanAt(1), false, 0.1)
+    system.update(sedanAt(1), true, 0.1)
+    expect(opened).toEqual(['sedan', 'sedan'])
+    system.update(sedanAt(GARAGE_REACH + 1), true, 0.1)
+    expect(system.offer).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Fragment, useMemo, useRef, type RefObject } from 'react'
 import { Object3D, Vector3, type Group, type SpotLight } from 'three'
 import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { useFitStore } from '@/state/fitStore'
 import { MAX_LIT_VEHICLES, useVehicleStore } from '@/state/vehicleStore'
 import { headLampPosition } from './Headlights'
 
@@ -28,9 +29,12 @@ export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId,
   const pairs = useVehicleStore((s) => Math.max(1, s.litOrder.length))
   const targets = useMemo(() => Array.from({ length: MAX_LIT_VEHICLES * SIDES.length }, () => new Object3D()), [])
   const beams = useRef<(SpotLight | null)[]>([])
+  /** Color each beam was last given: parsed again only when the garage changes it. */
+  const colors = useRef<string[]>([])
 
   useFrame(() => {
     const { litOrder } = useVehicleStore.getState()
+    const fits = useFitStore.getState().vehicles
     for (let slot = 0; slot < pairs; slot++) {
       const id = litOrder[slot]
       // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
@@ -50,6 +54,11 @@ export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId,
         target.position.copy(tmp.set(lamp.x, lamp.y + AIM.y, lamp.z + AIM.z).applyMatrix4(chassis.matrixWorld))
         target.updateMatrixWorld()
         beam.intensity = BEAM_INTENSITY
+        const color = fits[id].headColor
+        if (colors.current[k] !== color) {
+          beam.color.set(color)
+          colors.current[k] = color
+        }
       }
     }
   })
@@ -62,6 +71,7 @@ export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId,
           <spotLight
             ref={(l) => {
               beams.current[k] = l
+              colors.current[k] = ''
             }}
             target={target}
             intensity={0}

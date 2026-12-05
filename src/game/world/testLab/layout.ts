@@ -2,6 +2,7 @@ import { blockHeightAt, toWorld, type HeightBlock } from './blocks'
 import { depotAndRefuge } from './cargoSites'
 import { fuelStation } from './fuelStation'
 import { repairShop } from './repairShop'
+import { garage } from './garage'
 import { laneChange, skidPad, straight } from './courseStations'
 import { forestTrail, rockGarden } from './natureStations'
 import { hardGround } from './hardGround'
@@ -32,6 +33,8 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
   const fuel = fuelStation(40, 25)
   // East of the fuel station, same row.
   const repair = repairShop(65, 25)
+  // South of the repair shop, clear of the skid pad (west) and the depot (north-east).
+  const hangar = garage(68, 66)
   // East of the repair shop, same row; the refuge it supplies just beyond, past one bend.
   const { depot, refuge } = depotAndRefuge(92, 25)
   const out: StationOut[] = [
@@ -54,6 +57,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     mountainRoad(MOUNTAIN_ROAD.x, MOUNTAIN_ROAD.z),
     fuel,
     repair,
+    hangar,
     depot,
     refuge,
     // West of the fleet.
@@ -72,6 +76,7 @@ export const buildTestLab = (vehicle: LabVehicleSize): TestLabLayout => {
     rings: out.flatMap((o) => o.rings ?? []),
     pumps: fuel.pumps,
     repairBays: repair.bays,
+    garages: hangar.garages,
     cargoSites: [depot.site, refuge.site],
     bollards: out.flatMap((o) => o.bollards ?? []),
     anchors: [],

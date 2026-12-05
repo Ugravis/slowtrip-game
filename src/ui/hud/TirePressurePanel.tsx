@@ -10,7 +10,7 @@ const SETTLED = 0.01
 const ROAD = tireEffect(NOMINAL_PRESSURE)
 
 /** Preset label (game data, English) to its message keys. */
-const PRESET_KEYS: Record<string, { label: MessageKey; hint: MessageKey }> = {
+export const PRESET_KEYS: Record<string, { label: MessageKey; hint: MessageKey }> = {
   Road: { label: 'tires.preset.road', hint: 'tires.preset.roadHint' },
   Gravel: { label: 'tires.preset.gravel', hint: 'tires.preset.gravelHint' },
   Mud: { label: 'tires.preset.mud', hint: 'tires.preset.mudHint' },
