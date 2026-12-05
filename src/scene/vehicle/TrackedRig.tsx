@@ -25,6 +25,8 @@ import { SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createLinkGeometry, createSpringGeometry } from './vehicleGeometry'
 
+/** Time constant (s) the belt's lower run eases over a log between road wheels with. */
+const BELT_EASE = 0.06
 /** Belt thickness and grouser pitch, in meters. */
 const BELT_THICKNESS = 0.06
 const PITCH = 0.18
@@ -180,6 +182,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       hubZ: [new Array<number>(axleCount).fill(0), new Array<number>(axleCount).fill(0)],
       /** Per side, the belt touches (z, y per road wheel; see `TrackedVehicle.beltTouch`). */
       touch: [new Float32Array(axleCount * 2).fill(NaN), new Float32Array(axleCount * 2).fill(NaN)],
+      /** Per side, each gap's eased belt rise (see `beltLoop`). */
+      lift: [new Float32Array(axleCount), new Float32Array(axleCount)],
       /** Per side: the idler, moved with a rigid frame. */
       idlers: [{ ...spec.idler }, { ...spec.idler }],
       /** Belt travel per side, in meters, and the drums' spin angles. */
@@ -204,7 +208,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
     // Parked and asleep: nothing moved since the last frame (drawn once first).
     if (s.chassis.isSleeping() && !tmp.first) return
     tmp.first = false
-    const { dummy, a, b, hub, loop, along, hubY, hubZ, idlers, touch } = tmp
+    const { dummy, a, b, hub, loop, along, hubY, hubZ, idlers, touch, lift } = tmp
     const half = spec.track / 2
     // Spring and arm plane, inboard of the road wheels.
     const inner = spec.springSpacing
@@ -394,7 +398,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
         drums.setMatrixAt(side * 2 + k, dummy.matrix)
       }
       // The belt's underside on the ground contact, under the road wheels resting on its inside.
-      beltLoop(idlers[side]!, spec.sprocket, hubZ[side]!, hubY[side]!, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along, touch[side])
+      beltLoop(idlers[side]!, spec.sprocket, hubZ[side]!, hubY[side]!, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along, touch[side], lift[side], 1 - Math.exp(-delta / BELT_EASE))
       const geometry = assets.belts[side]!
       const pos = geometry.getAttribute('position') as BufferAttribute
       const uv = geometry.getAttribute('uv') as BufferAttribute

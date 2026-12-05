@@ -278,6 +278,10 @@ describe('belt loop', () => {
     }
     expect(gapY()).toBeCloseTo(-0.42, 5)
     // A log's top 10 cm up, touched by the middle wheel's stretch 20 cm ahead of its hub.
-    expect(gapY([NaN, NaN, -0.2, -0.3, NaN, NaN])).toBeCloseTo(-0.28, 5)
+    expect(gapY([NaN, NaN, -0.2, -0.3, NaN, NaN])).toBeCloseTo(-0.42 + (0.25 / 0.3) * 0.14, 5)
+    // Eased: half way there on the first frame.
+    const lift = new Float32Array(3)
+    beltLoop(idler, sprocket, roadZ, hubs, 0.2, 0.02, out, along, [NaN, NaN, -0.2, -0.3, NaN, NaN], lift, 0.5)
+    expect(lift[0]).toBeCloseTo(((0.25 / 0.3) * 0.14) / 2, 5)
   })
 })
