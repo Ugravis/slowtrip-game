@@ -27,6 +27,8 @@ export interface HydrostaticSpec {
  */
 const COMMAND_ACCEL = 0.5
 const COMMAND_DECEL = 2.5
+/** Engine stopped: the pumps swing back to neutral on their springs, the motors braking the tracks gently (m/s²). */
+const STALL_DECEL = 0.8
 /** Below this command (m/s) the belts are held: the hydraulic circuit locks the motors. */
 const HOLD_COMMAND = 0.02
 /**
@@ -162,17 +164,19 @@ export class HydrostaticDrive implements TrackDrive {
     this.lowRange = state.lowRange
     this.rangeRatio = this.lowRange ? this.spec.lowRangeRatio : 1
     this.effective.lowRange = this.lowRange
-    this.braked = input.handbrake || !running
+    // Stalled, the vehicle slows to a stop on its own (see `STALL_DECEL`), then the brakes hold it.
+    this.braked = input.handbrake
+    const idle = this.braked || !running
     const top = this.spec.maxSpeed / this.rangeRatio
-    const steer = this.braked ? 0 : clamp(input.steer, -1, 1)
+    const steer = idle ? 0 : clamp(input.steer, -1, 1)
     this.steer += clamp(steer - this.steer, -WHEEL_RATE * dt, WHEEL_RATE * dt)
-    mixTracks(this.braked ? 0 : input.throttle, steer, this.stroke)
+    mixTracks(idle ? 0 : input.throttle, steer, this.stroke)
     // The mean speed ramps like the vehicle's, the difference (the turn) on its own, quicker ramp.
     const mean = ((this.stroke[0] + this.stroke[1]) / 2) * top
     // Fast, the turn widens: the tracks would otherwise skid sideways (see `turnDiffCap`).
     const reach = turnDiffCap(this.mean, this.track)
     const diff = clamp(((this.stroke[0] - this.stroke[1]) / 2) * top, -reach, reach)
-    const rate = Math.abs(mean) > Math.abs(this.mean) && mean * this.mean >= 0 ? COMMAND_ACCEL : COMMAND_DECEL
+    const rate = Math.abs(mean) > Math.abs(this.mean) && mean * this.mean >= 0 ? COMMAND_ACCEL : running ? COMMAND_DECEL : STALL_DECEL
     this.mean += clamp(mean - this.mean, -rate * dt, rate * dt)
     const turn = Math.abs(diff) > Math.abs(this.diff) && diff * this.diff >= 0 ? TURN_IN : TURN_OUT
     this.diff += clamp(diff - this.diff, -turn * dt, turn * dt)
@@ -184,7 +188,7 @@ export class HydrostaticDrive implements TrackDrive {
       // Power limiting: the pumps' displacement drops as the pressure rises, so the cap follows the
       // belt's actual speed (a slow climb gets all the power as force), never below the command's own.
       const speed = Math.min(Math.abs(this.belt[side]!), Math.abs(this.actual[side]!))
-      this.cap[side] = this.braked ? trackForceCap(this.spec, this.lowRange, 0) : trackForceCap(this.spec, this.lowRange, speed, power)
+      this.cap[side] = idle ? trackForceCap(this.spec, this.lowRange, 0) : trackForceCap(this.spec, this.lowRange, speed, power)
     }
     this.holding = this.braked || (Math.abs(this.belt[0]) < HOLD_COMMAND && Math.abs(this.belt[1]) < HOLD_COMMAND && Math.abs(this.stroke[0]) + Math.abs(this.stroke[1]) === 0)
     const stick = running && !this.braked ? Math.min(1, Math.max(Math.abs(input.throttle), Math.abs(input.steer))) : 0

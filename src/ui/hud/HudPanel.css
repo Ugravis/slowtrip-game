@@ -168,8 +168,6 @@
 /* Tracked vehicles: the belt linking each side's road wheels. */
 .wheels__belt {
   fill: rgb(30 32 36 / 0.85);
-  stroke: rgb(255 255 255 / 0.35);
-  stroke-width: 0.5;
 }
 .wheels__travel-bg {
   fill: rgb(255 255 255 / 0.1);

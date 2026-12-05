@@ -130,9 +130,10 @@ export class MechanicalTrackDrive implements TrackDrive {
     if (this.speed !== null) this.accel += ((forwardSpeed - this.speed) / dt - this.accel) * (1 - Math.exp(-dt / ACCEL_TAU))
     this.speed = forwardSpeed
     const running = input.engineOn !== false
-    this.braked = input.handbrake || !running
-    const throttle = this.braked ? 0 : clamp(input.throttle, -1, 1)
-    const steer = this.braked ? 0 : clamp(input.steer, -1, 1)
+    // Stalled, the vehicle coasts down against the dead engine's drag; stopped, it stands.
+    this.braked = input.handbrake
+    const throttle = this.braked || !running ? 0 : clamp(input.throttle, -1, 1)
+    const steer = this.braked || !running ? 0 : clamp(input.steer, -1, 1)
     this.steer += clamp(steer - this.steer, -WHEEL_RATE * dt, WHEEL_RATE * dt)
     gearbox.update(throttle, forwardSpeed, false, tuning, dt, running)
     const e = gearbox.spec
@@ -151,7 +152,7 @@ export class MechanicalTrackDrive implements TrackDrive {
     const turn = Math.abs(diff) > Math.abs(this.diff) && diff * this.diff >= 0 ? TURN_IN : TURN_OUT
     this.diff += clamp(diff - this.diff, -turn * dt, turn * dt)
     const braking = throttle * forwardSpeed < 0 && Math.abs(forwardSpeed) > DIRECTION_SWITCH_SPEED
-    this.holding = this.braked || (throttle === 0 && steer === 0 && !moving) || !running
+    this.holding = this.braked || (throttle === 0 && steer === 0 && !moving)
     const half = spec.maxForce / 2
     let push = 0
     let hold = 0

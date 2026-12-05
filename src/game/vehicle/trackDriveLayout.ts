@@ -1,11 +1,10 @@
 import type { Vec3 } from '@/game/core/math'
-import { frameRails } from './drivelineLayout'
 import type { TrackedSpec } from './vehicleConfig'
 
 /**
  * Where a tracked vehicle's drive components sit, chassis space, as the game and the blueprint draw them.
  * Hydrostatic: a tandem pump on the engine (one section per track), a hose along each side of the frame
- * from a port on its section to the travel motor in each sprocket's hub. Mechanical: the gearbox behind
+ * from the pump's underside to the travel motor in each sprocket's hub. Mechanical: the gearbox behind
  * the engine, the propshaft sloping down to a drop box in the middle, then level to a transfer box between
  * the sprockets (the steering differential inside), a cross shaft from it to each sprocket's final drive.
  */
@@ -27,12 +26,9 @@ const PUMP_RADIUS = 0.15
 const PUMP_LENGTH = 0.45
 const HOSE_RADIUS = 0.03
 const HOSE_X = 0.3
-/** Hoses run this far above the frame's bottom. */
-const HOSE_LIFT = 0.04
-/** How deep a hose goes into its port; its crimped fitting's radius and length out of it. */
+/** The pump's two ports, either side of its middle underneath; how deep a hose goes into the motor. */
+const PORT_SPREAD = 0.06
 const PORT_DEPTH = 0.02
-const FITTING_RADIUS = 0.045
-const FITTING_LENGTH = 0.06
 /** Travel motor (in the sprocket's hub, inboard) and final drive: radius and length. */
 const HUB_RADIUS = 0.18
 const HUB_LENGTH = 0.24
@@ -44,6 +40,8 @@ const DROP: Vec3 = { x: 0.3, y: 0.3, z: 0.3 }
 const TRANSFER: Vec3 = { x: 0.7, y: 0.4, z: 0.45 }
 const PROP_RADIUS = 0.04
 const SHAFT_RADIUS = 0.035
+
+const dist = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 export const buildTrackDriveLayout = (spec: TrackedSpec): TrackDrivePart[] => {
   const parts: TrackDrivePart[] = []
@@ -57,34 +55,27 @@ export const buildTrackDriveLayout = (spec: TrackedSpec): TrackDrivePart[] => {
     const toward = Math.sign(-e.z) || 1
     const pump: Vec3 = { x: e.x, y: e.y - size.y / 4, z: e.z + (toward * (size.z + PUMP_LENGTH)) / 2 }
     parts.push({ shape: 'cylinder', layer: 'engine', axis: 'z', center: pump, radius: PUMP_RADIUS, length: PUMP_LENGTH })
-    const y = frameRails(spec).bottom + HOSE_LIFT
     // Inner face of each travel motor; its port high on it.
     const face = hubX - HUB_LENGTH / 2
     const portY = s.y + HUB_RADIUS / 2
     for (const side of [-1, 1]) {
       parts.push({ shape: 'cylinder', layer: 'engine', axis: 'x', center: hub(side), radius: HUB_RADIUS, length: HUB_LENGTH })
-      // Each track's pump section, one behind the other: its port on its side of the pump.
-      const pz = pump.z + (side * PUMP_LENGTH) / 4
+      // Out of the pump's underside (both side by side), down to the motor's port height, across to the
+      // hose's run inboard of the frame, along to the sprocket, into the motor.
+      const px = pump.x + side * PORT_SPREAD
       const x = side * HOSE_X
-      // Out of the port, down through the deck to the frame, along it to the sprocket, up and into the motor.
+      // A pump off to one side: the far hose crosses under the near one's run, a hose's width further on.
+      const crosses = Math.sign(pump.x) === -side && Math.abs(pump.x) > HOSE_X - PORT_SPREAD
+      const lz = pump.z + (crosses ? toward * 3 * HOSE_RADIUS : 0)
       const path: Vec3[] = [
-        { x: side * (PUMP_RADIUS - PORT_DEPTH), y: pump.y, z: pz },
-        { x, y: pump.y, z: pz },
-        { x, y, z: pz },
-        { x, y, z: s.z },
+        { x: px, y: pump.y, z: pump.z },
+        { x: px, y: portY, z: pump.z },
+        { x: px, y: portY, z: lz },
+        { x, y: portY, z: lz },
         { x, y: portY, z: s.z },
         { x: side * (face + PORT_DEPTH), y: portY, z: s.z },
       ]
-      for (let i = 1; i < path.length; i++) parts.push({ shape: 'rod', layer: 'hydraulic', from: path[i - 1]!, to: path[i]!, radius: HOSE_RADIUS })
-      // Crimped fittings where the hose screws into the pump and the motor.
-      const fitting = (at: number, out: number, fy: number, fz: number): TrackDrivePart => ({
-        shape: 'rod',
-        layer: 'hydraulic',
-        from: { x: side * (at - PORT_DEPTH / 2), y: fy, z: fz },
-        to: { x: side * (at + out * FITTING_LENGTH), y: fy, z: fz },
-        radius: FITTING_RADIUS,
-      })
-      parts.push(fitting(PUMP_RADIUS, 1, pump.y, pz), fitting(face, -1, portY, s.z))
+      for (let i = 1; i < path.length; i++) if (dist(path[i - 1]!, path[i]!) > 1e-3) parts.push({ shape: 'rod', layer: 'hydraulic', from: path[i - 1]!, to: path[i]!, radius: HOSE_RADIUS })
     }
     return parts
   }

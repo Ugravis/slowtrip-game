@@ -215,7 +215,6 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
               y={ys[0]! - wheelH / 2}
               width={BELT_W}
               height={ys[ys.length - 1]! - ys[0]! + wheelH}
-              rx="2"
               className="wheels__belt"
             />
           ))}

@@ -148,3 +148,40 @@ describe('rigid track frames', () => {
     expect(Math.abs(2 * (q.w * q.z + q.x * q.y))).toBeGreaterThan(0.005)
   })
 })
+
+describe('track hulls', () => {
+  it('stop the crawler at a step higher than its idlers instead of sinking into it', () => {
+    const world = createFlatWorld()
+    box(world, { x: 0, y: 0.3, z: -9 }, { x: 4, y: 0.3, z: 3 })
+    const sim = createTracked(world, 1.1, undefined, 'crawler')
+    const r = specOf('crawler').wheelRadius
+    run(world, sim, VEHICLES.crawler.tuning, 1)
+    const hub = { x: 0, y: 0, z: 0 }
+    let sink = 0
+    run(world, sim, VEHICLES.crawler.tuning, 12, drive(0.5, 0, true), () => {
+      for (let i = 0; i < sim.wheelStates.length; i++) {
+        sim.hubPosition(i, hub)
+        if (hub.z < -6 && hub.z > -12) sink = Math.max(sink, 0.6 - (hub.y - r))
+      }
+    })
+    expect(sink).toBeLessThan(0.05)
+    expect(sim.chassis.translation().z).toBeGreaterThan(-6)
+  })
+})
+
+describe('engine stopped', () => {
+  it.each(['bogieCarrier', 'fastBogie'] as const)('%s slows down over a few seconds, then stands', (id) => {
+    const world = createFlatWorld()
+    const sim = createTracked(world, 1.1, undefined, id)
+    const T = VEHICLES[id].tuning
+    run(world, sim, T, 1)
+    run(world, sim, T, 8, drive(1))
+    const v0 = sim.forwardSpeed()
+    const off: DriveInput = { ...drive(0), engineOn: false }
+    run(world, sim, T, 0.5, off)
+    // Not stopped dead like with the parking brake.
+    expect(sim.forwardSpeed()).toBeGreaterThan(v0 - 1)
+    run(world, sim, T, 25, off)
+    expect(Math.abs(sim.forwardSpeed())).toBeLessThan(0.05)
+  })
+})

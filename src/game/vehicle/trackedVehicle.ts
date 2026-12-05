@@ -1,5 +1,6 @@
-import type { ConvexPolyhedron, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
+import type { Collider, ConvexPolyhedron, RigidBody, Vector, World } from '@dimforge/rapier3d-compat'
 import type { Vec3 } from '@/game/core/math'
+import { CHASSIS_GROUP } from '@/game/physics/groups'
 import { dot, mulQuat, rotate, type Quat } from './attitude'
 import { BeltProbe } from './beltProbe'
 import type { DriveInput } from './driveLogic'
@@ -54,6 +55,36 @@ const beltArc = (rapier: WheelProbeApi, halfWidth: number, depth: number): Conve
   }
   return new rapier.ConvexPolyhedron(new Float32Array(v), null)
 }
+/** Facets of a full turn of the idler's and the sprocket's outlines in a track's solid hull. */
+const HULL_FACETS = 12
+/** The belt's thickness round the idler and the sprocket. */
+const BELT_THICKNESS = 0.05
+
+/**
+ * A track's solid hull, chassis space: its side outline (over the idler and the sprocket, along the top
+ * run) across the belt's width, its underside level with the road wheels' bottoms at full bump. It
+ * stops what the belt sweeps cannot see (a wall or a step's face met side on, a log as high as the drums);
+ * under it, the sweeps alone carry the tracks, so it never fights the suspension.
+ */
+const trackHull = (rapier: WheelProbeApi, spec: TrackedSpec, side: -1 | 1) => {
+  const x = (side * spec.track) / 2
+  const hw = spec.wheelWidth / 2
+  const floor = spec.mountHeight - spec.wheelRadius
+  const v: number[] = []
+  const point = (y: number, z: number) => v.push(x - hw, y, z, x + hw, y, z)
+  // The drums' upper halves; from their fronts (backs) down to the end road wheels, the hull's underside
+  // parallels the inclined runs, above them: an obstacle ahead meets the runs' sweeps first, then a ramp.
+  for (const drum of [spec.idler, spec.sprocket])
+    for (let k = 0; k <= HULL_FACETS / 2; k++) {
+      const a = (k / (HULL_FACETS / 2)) * Math.PI
+      const r = drum.radius + BELT_THICKNESS
+      point(drum.y + r * Math.sin(a), drum.z + r * Math.cos(a))
+    }
+  point(floor, spec.axles[0]!.z)
+  point(floor, spec.axles[spec.axles.length - 1]!.z)
+  return rapier.ColliderDesc.convexHull(new Float32Array(v))
+}
+
 /** The end runs start this far above the road wheel's underside: on flat ground the flat stretch carries it. */
 const RUN_LIFT = 0.02
 /** An end run takes over only on something standing this far above the ground the flat stretch rests on. */
@@ -124,6 +155,9 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   private loadsReady = false
   /** Stretch of belt under each road wheel, rounded up toward its neighbors (see `BELT_RADIUS`). */
   private readonly flat: BeltProbe
+  /** Each track's solid hull (see `trackHull`). */
+  private readonly hulls: Collider[] = []
+  private readonly hullWorld: World
   /** Inclined runs up to the idler (front) and the sprocket (rear). */
   private readonly front: EndRun
   private readonly rear: EndRun
@@ -200,6 +234,11 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     }
     this.front = endRun(spec.idler, zs[0]!, -1)
     this.rear = endRun(spec.sprocket, zs[this.lastAxle]!, 1)
+    this.hullWorld = world
+    for (const side of [-1, 1] as const) {
+      const hull = trackHull(rapier, spec, side)
+      if (hull) this.hulls.push(world.createCollider(hull.setDensity(0).setFriction(0.3).setCollisionGroups(((1 << CHASSIS_GROUP) << 16) | 0xffff), chassis))
+    }
   }
 
   /**
@@ -252,6 +291,12 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
     // On the flat the road wheel carries the belt straight under its hub; up a run, where it meets the obstacle.
     const point = onRun ? hit.point : underHub(length * slant)
     return { length, point, normal, wall: null, body: hit.body }
+  }
+
+  dispose(): void {
+    super.dispose()
+    for (const c of this.hulls) if (this.hullWorld.getCollider(c.handle)) this.hullWorld.removeCollider(c, false)
+    this.hulls.length = 0
   }
 
   /** A rigid frame lifts wheel `i` this far at the equalizer's angle `angle` (left noses up when positive). */
