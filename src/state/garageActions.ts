@@ -6,8 +6,8 @@ import { applyLayout } from './fitout'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, setTrailerFit, setVehicleFit, useFitStore } from './fitStore'
 import { GARAGE_ANIMATION_MS, garageView, showroomDoors, useGarageStore, type GarageTab, type ShowHotspot } from './garageStore'
 import { trailerOf, uncoupleFrom } from './trailerStore'
-import type { TrailerId } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import { TRAILER_IDS, type TrailerId } from '@/game/trailer'
+import { VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
 
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -102,4 +102,10 @@ export const resetGarage = (): void => {
   if (!vehicle) return
   fitVehicle(FACTORY_FITS[vehicle])
   if (trailer) putTrailerFit(trailer, FACTORY_TRAILER_FITS[trailer])
+}
+
+/** Every vehicle and trailer back to its factory setup (a restart: the holds are emptied first, so every layout fits). */
+export const restoreFactoryFits = (): void => {
+  for (const id of VEHICLE_IDS) putVehicleFit(id, FACTORY_FITS[id])
+  for (const id of TRAILER_IDS) putTrailerFit(id, FACTORY_TRAILER_FITS[id])
 }

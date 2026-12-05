@@ -13,7 +13,7 @@ const FEATURES: MessageKey[] = [
   'welcome.feature.hud',
 ]
 
-const FLAGS: Record<Lang, string> = { fr: '🇫🇷', en: '🇬🇧' }
+export const FLAGS: Record<Lang, string> = { fr: '🇫🇷', en: '🇬🇧' }
 
 /** A key cap: plain text, or a message key for the ones that change with the language. */
 type Cap = string | { key: MessageKey }

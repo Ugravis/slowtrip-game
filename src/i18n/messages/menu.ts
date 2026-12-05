@@ -1,0 +1,36 @@
+/** Pause menu (Escape) and the site's home page. */
+export const menuEn = {
+  'pause.title': 'Paused',
+  'pause.resume': 'Resume',
+  'pause.settings': 'Settings',
+  'pause.restart': 'Restart',
+  'pause.blueprints': 'Blueprints',
+  'pause.quit': 'Quit',
+  'pause.back': 'Back',
+  'pause.open': 'Pause',
+  'pause.language': 'Language',
+  'pause.confirmRestart': 'Start a new game? Loads, garage fittings and damage are lost.',
+  'pause.confirmQuit': 'Quit the game? The current game is lost.',
+  'pause.confirm': 'Confirm',
+  'pause.cancel': 'Cancel',
+  'home.play': 'Play',
+  'home.wip': 'This page is under development.',
+}
+
+export const menuFr: Record<keyof typeof menuEn, string> = {
+  'pause.title': 'Pause',
+  'pause.resume': 'Reprendre',
+  'pause.settings': 'Paramètres',
+  'pause.restart': 'Recommencer',
+  'pause.blueprints': 'Blueprints',
+  'pause.quit': 'Quitter',
+  'pause.back': 'Retour',
+  'pause.open': 'Pause',
+  'pause.language': 'Langue',
+  'pause.confirmRestart': 'Commencer une nouvelle partie ? Chargements, aménagements du garage et dégâts sont perdus.',
+  'pause.confirmQuit': 'Quitter le jeu ? La partie en cours est perdue.',
+  'pause.confirm': 'Confirmer',
+  'pause.cancel': 'Annuler',
+  'home.play': 'Jouer',
+  'home.wip': 'Cette page est en cours de développement.',
+}

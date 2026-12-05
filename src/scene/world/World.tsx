@@ -17,6 +17,7 @@ import { TrailerFleet } from '@/scene/trailer/TrailerFleet'
 import { WinchLayer } from '@/scene/vehicle/WinchLayer'
 import { useDebugStore } from '@/state/debugStore'
 import { useLabStore } from '@/state/labStore'
+import { usePauseStore } from '@/state/pauseStore'
 import { ParkingSigns } from './ParkingSigns'
 import { SpawnMarker } from './SpawnMarker'
 import { Terrain } from './Terrain'
@@ -34,7 +35,7 @@ interface ActorsProps {
 }
 
 /** Everything that lives on any map: vehicles, walker, input and cameras. */
-const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
+const ActorsBody = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const showInteractions = useDebugStore((s) => s.showInteractionPoints)
   const chassisRefs = useMemo(
@@ -64,6 +65,12 @@ const Actors = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
       {cameraMode === 'map' && <MapCamera size={size} />}
     </>
   )
+}
+
+/** A restart builds every actor anew (fresh bodies at the spawn); the map itself stays. */
+const Actors = (props: ActorsProps) => {
+  const run = usePauseStore((s) => s.run)
+  return <ActorsBody key={run} {...props} />
 }
 
 const TerrainMap = () => {
