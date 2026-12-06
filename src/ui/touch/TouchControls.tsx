@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { inputManager, type InputAction } from '@/game/input'
-import { VEHICLES, slewControlOf, swingRingOf } from '@/game/vehicle'
+import { VEHICLES, hasWorkMode, slewControlOf, swingRingOf } from '@/game/vehicle'
 import { useInteractStore } from '@/state/interactStore'
 import { closeQuickMenu, openQuickMenu, useQuickMenuStore } from '@/state/quickMenuStore'
 import { usePlayerStore } from '@/state/playerStore'
@@ -40,7 +40,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const zonePrompt = useInteractStore((s) => s.prompt)
   const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
-  const slewing = useVehicleStore((s) => swingRingOf(VEHICLES[s.active].spec) !== null)
+  const working = useVehicleStore((s) => hasWorkMode(VEHICLES[s.active].spec))
   const turret = useVehicleStore((s) => {
     const ring = swingRingOf(VEHICLES[s.active].spec)
     return ring !== null && slewControlOf(ring) === 'camera'
@@ -209,8 +209,8 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           <button className={`touch-btn ${cockpit ? 'is-active' : ''}`} onPointerDown={trigger('toggleView')}>
             👁
           </button>
-          {/* Work mode: the steering arrows swing the house. A turret: locks it (it follows the camera). */}
-          {slewing && (
+          {/* Work mode: the steering arrows swing the house, the pedals tip the bed. A turret: locks it (it follows the camera). */}
+          {working && (
             <button className={`touch-btn ${workMode ? 'is-active' : ''}`} onPointerDown={trigger('toggleWorkMode')}>
               {turret ? '🔒' : '🏗'}
             </button>

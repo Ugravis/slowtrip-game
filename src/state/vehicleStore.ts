@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { isDriving } from './playerStore'
+import type { Tipper } from '@/game/mechanism'
 import {
   DEFAULT_DRIVETRAIN,
   FuelTank,
@@ -12,6 +13,8 @@ import {
   VEHICLE_IDS,
   createTelemetry,
   crankTimeFor,
+  createTipper,
+  hasWorkMode,
   swingRingOf,
   totalMass,
   type DrivetrainState,
@@ -30,8 +33,9 @@ export interface VehicleToggles extends DrivetrainState {
   /** Rear axles counter-steer (vehicles with rear steering only), set from the Drivetrain panel. */
   rearSteer: boolean
   /**
-   * A's mode (vehicles with a slewing ring only): the work mode of a `work` ring (the tracks hold, Q / D swing the
-   * house), the lock of a `camera` one (the turret holds instead of following the camera).
+   * A's mode (vehicles with a slewing ring or a dump bed only): the work mode of a `work` ring (the tracks hold, Q / D
+   * swing the house) or of a dump bed (the tracks hold, Z / S tip it), the lock of a `camera` ring (the turret holds
+   * instead of following the camera).
    */
   workMode: boolean
 }
@@ -51,7 +55,7 @@ interface VehicleState {
   teleport: { token: number; x: number; z: number; yaw: number }
   toggleHandbrake: () => void
   toggleLights: () => void
-  /** Driving / work mode of the active vehicle; nothing without a slewing house. */
+  /** Driving / work mode of the active vehicle; nothing without a slewing house or a dump bed. */
   toggleWorkMode: () => void
   setDrivetrain: (patch: Partial<DrivetrainState>) => void
   setTirePressure: (bar: number) => void
@@ -100,7 +104,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
       }
       return { vehicles, litOrder }
     }),
-  toggleWorkMode: () => set((s) => (swingRingOf(VEHICLES[s.active].spec) ? patchActive(s, (v) => ({ workMode: !v.workMode })) : s)),
+  toggleWorkMode: () => set((s) => (hasWorkMode(VEHICLES[s.active].spec) ? patchActive(s, (v) => ({ workMode: !v.workMode })) : s)),
   setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
   setTirePressure: (bar) => set((s) => patchActive(s, () => ({ tirePressure: bar }))),
   setRearSteer: (on) => set((s) => patchActive(s, () => ({ rearSteer: on }))),
@@ -161,6 +165,14 @@ export const vehicleSlew: Record<VehicleId, Slew | null> =
     }),
   ) as Record<VehicleId, Slew | null>)
 if (import.meta.hot) import.meta.hot.data.slew = vehicleSlew
+
+/**
+ * Each vehicle's dump bed, down at start; null without one. Stepped with the physics and read by the renderer every
+ * frame, like the slew. Kept across hot updates.
+ */
+export const vehicleTipper: Record<VehicleId, Tipper | null> =
+  import.meta.hot?.data.tipper ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, createTipper(VEHICLES[id].spec)])) as Record<VehicleId, Tipper | null>)
+if (import.meta.hot) import.meta.hot.data.tipper = vehicleTipper
 
 const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.

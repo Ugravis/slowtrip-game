@@ -135,8 +135,8 @@ const mechanics = (): QuickAction[] => {
   if (ring && slewControlOf(ring) === 'camera') {
     // The turret follows the camera, or holds.
     list.push({ ...shortcut('workMode', 'turretLock', 'A', (t) => t('quick.turretLock'), 'toggleWorkMode', toggles.workMode), group: 'mechanics' })
-  } else if (ring) {
-    // Driving / work mode: Q / D swing the house.
+  } else if (ring || spec.tipper) {
+    // Driving / work mode: Q / D swing the house, Z / S tip the bed.
     list.push({ ...shortcut('workMode', 'workMode', 'A', (t) => t('quick.workMode'), 'toggleWorkMode', toggles.workMode), group: 'mechanics' })
   }
   // Tracks have no tires to inflate.

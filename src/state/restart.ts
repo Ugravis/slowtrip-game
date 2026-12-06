@@ -11,7 +11,7 @@ import { usePlayerStore } from './playerStore'
 import { useQuickMenuStore } from './quickMenuStore'
 import { resetStats } from './statsStore'
 import { towBrakes, trailerCargo, useTrailerStore } from './trailerStore'
-import { vehicleDamage, vehicleFuel, vehicleIgnition, useVehicleStore } from './vehicleStore'
+import { vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTipper, useVehicleStore } from './vehicleStore'
 import { trailerWinches, useWinchStore, vehicleWinches } from './winchStore'
 
 const resetStore = <T,>(store: Pick<StoreApi<T>, 'setState' | 'getInitialState'>): void => store.setState(store.getInitialState(), true)
@@ -32,6 +32,7 @@ export const restartGame = (): void => {
     vehicleFuel[id].setShare(1)
     vehicleIgnition[id].stop()
     vehicleDamage[id].repair()
+    vehicleTipper[id]?.reset()
     Object.assign(towBrakes[id], { brake: 0, handbrake: true, rolling: false })
   }
   resetStats()
