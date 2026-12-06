@@ -12,6 +12,7 @@ import { springAccel } from './suspension'
 import { Steering } from './steering'
 import { add, scale, sub } from './tireContact'
 import { solveTrack } from './trackContact'
+import { trackEnds } from './trackLayout'
 import { NOMINAL_PRESSURE } from './tirePressure'
 import type { TrackedSpec, VehicleTuning } from './vehicleConfig'
 import type { WheelProbeApi } from './wheelProbe'
@@ -93,8 +94,7 @@ const RUN_LIFT = 0.02
 const RUN_OBSTACLE = 0.03
 
 /**
- * An inclined belt run at one end, from the end road wheel's underside up past the idler (front) or
- * the sprocket (rear): its slab, its pitch, and its center relative to the road wheel's hub (chassis y, z).
+ * An inclined belt run at one end, from the end road wheel's underside up past the front or the rear drum: its slab, its pitch, and its center relative to the road wheel's hub (chassis y, z).
  */
 interface EndRun {
   probe: BeltProbe
@@ -165,7 +165,7 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
   /** Each track's solid hull (see `trackHull`). */
   private readonly hulls: Collider[] = []
   private readonly hullWorld: World
-  /** Inclined runs up to the idler (front) and the sprocket (rear). */
+  /** Inclined runs up to the front and the rear drum. */
   private readonly front: EndRun
   private readonly rear: EndRun
   private readonly lastAxle: number
@@ -240,8 +240,9 @@ export class TrackedVehicle extends SprungVehicle<TrackedSpec> {
         normal: { x: 0, y: c, z: -dir * s },
       }
     }
-    this.front = endRun(spec.idler, zs[0]!, -1)
-    this.rear = endRun(spec.sprocket, zs[this.lastAxle]!, 1)
+    const ends = trackEnds(spec)
+    this.front = endRun(ends.front, zs[0]!, -1)
+    this.rear = endRun(ends.rear, zs[this.lastAxle]!, 1)
     this.hullWorld = world
     for (const side of [-1, 1] as const) {
       const hull = trackHull(rapier, spec, side)

@@ -2,7 +2,7 @@ import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type Rapier
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { TrackedVehicle, VEHICLES, volumeOnHouse, type TrackedSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { TrackedVehicle, VEHICLES, onHouse, pivotZOf, volumeOnHouse, type TrackedSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleSlew } from '@/state/vehicleStore'
@@ -33,7 +33,8 @@ interface Props {
 
 /**
  * Tracked vehicle: one chassis body, road wheels sprung from it, belts around them (see TrackedVehicle). With a
- * slewing ring, everything over it (body volumes and their colliders, cab, engine, lamps, tank) turns with the house.
+ * slewing ring, everything over it (body volumes and their colliders, cab, engine, lamps, tank, tow points) turns
+ * with the house; what sits under it stays on the hull (a turret's carrier: cab, engine, lamps).
  */
 export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
   const spec = VEHICLES[id].spec as TrackedSpec
@@ -49,10 +50,22 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
     () => slew && { base: spec.body.filter((v) => !volumeOnHouse(slew.ring, v)), house: spec.body.filter((v) => volumeOnHouse(slew.ring, v)) },
     [spec, slew],
   )
+  // What else rides on the house, each by its height: lamps, fuel filler, driver, tow points.
+  const on = useMemo(() => {
+    const ring = slew?.ring
+    const up = (y: number): boolean => !!ring && onHouse(ring, y)
+    return {
+      lamps: up(spec.lamps?.head.y ?? 0),
+      fuel: up(spec.fuel.filler.y),
+      cockpit: up(spec.cockpit?.hip.y ?? 0),
+      towHouse: spec.towPoints.filter((t) => up(t.mount.y)),
+      towBase: spec.towPoints.filter((t) => !up(t.mount.y)),
+    }
+  }, [spec, slew])
   const colliderRefs = useRef<(RapierCollider | null)[]>([])
   const placedAngle = useRef(0)
 
-  // The house's colliders follow its swing about the chassis' Y axis, before the step that reads them.
+  // The house's colliders follow its swing about the ring's axis, before the step that reads them.
   useBeforePhysicsStep(() => {
     if (!slew || slew.angle === placedAngle.current) return
     placedAngle.current = slew.angle
@@ -63,8 +76,10 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
     spec.body.forEach((v, i) => {
       const c = colliderRefs.current[i]
       if (!c || !volumeOnHouse(slew.ring, v)) return
-      const { x, y, z } = v.center
-      c.setTranslationWrtParent({ x: x * cos + z * sin, y, z: -x * sin + z * cos })
+      const { x, y } = v.center
+      const pivot = pivotZOf(slew.ring)
+      const z = v.center.z - pivot
+      c.setTranslationWrtParent({ x: x * cos + z * sin, y, z: pivot - x * sin + z * cos })
       c.setRotationWrtParent(rotation)
     })
   })
@@ -99,20 +114,29 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
       ))}
       <group ref={chassisRef}>
         {split ? <ShellBoxes volumes={split.base} /> : <BodyShell spec={spec} />}
-        <SlewGroup slew={slew}>
-          {split && <ShellBoxes volumes={split.house} />}
+        <SlewGroup slew={slew}>{split && <ShellBoxes volumes={split.house} />}</SlewGroup>
+        <SlewGroup slew={slew} fixed={!on.lamps}>
           <VehicleHeadlights id={id} spec={spec} on={lights} />
-          <FuelTankView id={id} spec={spec} />
-          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
-          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         </SlewGroup>
+        <SlewGroup slew={slew} fixed={!on.fuel}>
+          <FuelTankView id={id} spec={spec} />
+        </SlewGroup>
+        <SlewGroup slew={slew} fixed={!on.cockpit}>
+          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+        </SlewGroup>
+        {on.towHouse.length > 0 && (
+          <SlewGroup slew={slew}>
+            <TowPointView points={on.towHouse} road={spec.roadLayout !== undefined} />
+          </SlewGroup>
+        )}
+        <TowPointView points={on.towBase} road={spec.roadLayout !== undefined} />
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
         {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} />}
         {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
         <VehicleHitch id={id} />
         <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={slew} />
         {spec.swingRing && (
-          <mesh position={[0, spec.swingRing.y, 0]} material={SWING_RING_MATERIAL}>
+          <mesh position={[0, spec.swingRing.y, pivotZOf(spec.swingRing)]} material={SWING_RING_MATERIAL}>
             <cylinderGeometry args={[spec.swingRing.radius, spec.swingRing.radius, spec.swingRing.height, 32]} />
           </mesh>
         )}

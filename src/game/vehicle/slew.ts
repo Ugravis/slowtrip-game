@@ -21,16 +21,40 @@ export const volumeOnHouse = (ring: SwingRing, v: BodyVolume): boolean => onHous
 export const partOnHouse = (ring: SwingRing, p: TrackDrivePart): boolean =>
   p.shape === 'rod' ? onHouse(ring, Math.min(p.from.y, p.to.y)) : onHouse(ring, p.center.y)
 
-/** `p` (chassis space) swung `angle` about the chassis' Y axis, into `out`: where a point on the house is. */
-export const swingPoint = (angle: number, p: Vec3, out: Vec3): Vec3 => {
+/** How the house is driven: `work`, a work mode (A) where Q / D swing it; `camera`, it follows the camera (A locks it). */
+export type SlewControl = 'work' | 'camera'
+
+export const slewControlOf = (ring: SwingRing): SlewControl => ring.control ?? 'work'
+
+/** The ring's axis: vertical, through (0, `pivotZ`) in chassis space. */
+export const pivotZOf = (ring: SwingRing): number => ring.z ?? 0
+
+/**
+ * `p` (chassis space) swung `angle` about the vertical axis through (0, `pivotZ`), into `out`: where a point on the
+ * house is.
+ */
+export const swingPoint = (angle: number, p: Vec3, out: Vec3, pivotZ = 0): Vec3 => {
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
-  const x = p.x * cos + p.z * sin
-  out.z = -p.x * sin + p.z * cos
+  const z = p.z - pivotZ
+  const x = p.x * cos + z * sin
+  out.z = pivotZ - p.x * sin + z * cos
   out.x = x
   out.y = p.y
   return out
 }
+
+/** `a - b` wrapped within ±π: the shortest turn from `b` to `a`. */
+export const angleDelta = (a: number, b: number): number => {
+  const d = (a - b) % (2 * Math.PI)
+  return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d
+}
+
+/**
+ * The house's heading that faces a chassis-space direction (`x`, `z`): 0 for straight ahead (-Z), positive to
+ * the left, as `Slew.angle`.
+ */
+export const headingToward = (x: number, z: number): number => Math.atan2(-x, -z)
 
 /**
  * The house's swing about the chassis' Y axis. The swing motor ramps up to `ring.rate` at `ring.accel` (ease in);
@@ -57,6 +81,18 @@ export class Slew {
     this.angle += this.rate * dt
     if (this.angle > Math.PI) this.angle -= 2 * Math.PI
     else if (this.angle < -Math.PI) this.angle += 2 * Math.PI
+  }
+
+  /**
+   * Call once per step instead of `step`: swing toward `target` (radians, as `angle`) by the shortest way, as fast
+   * as the ring allows, slowing down in time to stop on it.
+   */
+  track(target: number, powered: boolean, dt: number): void {
+    const error = angleDelta(target, this.angle)
+    // The fastest rate the brake still stops within the error, less this step's travel.
+    const stopRate = Math.max(0, Math.sqrt(2 * this.ring.brake * Math.abs(error)) - this.ring.brake * dt)
+    const want = Math.sign(error) * Math.min(this.ring.rate, stopRate, Math.abs(error) / dt)
+    this.step(want / this.ring.rate, powered, dt)
   }
 
   /** Back facing ahead, at rest. */

@@ -101,7 +101,7 @@ export const buildFrameLayout = (spec: VehicleSpec): FrameLayout => {
   )
   const crossZ = spec.roadLayout
     ? segments.flatMap(([a, b]) => [a + CROSSMEMBER / 2, b - CROSSMEMBER / 2])
-    : [ends[0] + 0.05, ...spec.axles.map((a) => a.z), ends[1] - 0.05]
+    : [ends[0] + 0.05, ...spec.axles.map((a) => a.z).filter((z) => z > ends[0] + 0.1 && z < ends[1] - 0.1), ends[1] - 0.05]
   return { rails, crossmembers: crossZ.map(cross) }
 }
 

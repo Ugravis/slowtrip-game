@@ -70,6 +70,7 @@ const ICONS: Record<QuickIcon, LucideIcon> = {
   next: ArrowRightLeft,
   tires: Gauge,
   workMode: Construction,
+  turretLock: Lock,
 };
 
 type Rect = { left: number; right: number; top: number; bottom: number };

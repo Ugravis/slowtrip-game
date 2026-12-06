@@ -6,7 +6,7 @@ import type { TrackedSpec } from './vehicleConfig'
  * Hydrostatic: a tandem pump on the engine (one section per track), a hose along each side of the frame
  * from the pump's underside to the travel motor in each sprocket's hub (under a slewing house, bundled in
  * one tube down through the ring's axis, split under it). Mechanical: the gearbox behind
- * the engine, the propshaft sloping down to a drop box in the middle, then level to a transfer box between
+ * the engine, the propshaft sloping down (25° at most) to a drop box in the middle, then level to a transfer box between
  * the sprockets (the steering differential inside), a cross shaft from it to each sprocket's final drive.
  */
 export type TrackDrivePart = (
@@ -43,6 +43,8 @@ const GEARBOX: Vec3 = { x: 0.55, y: 0.5, z: 0.6 }
 const DROP: Vec3 = { x: 0.3, y: 0.3, z: 0.3 }
 const TRANSFER: Vec3 = { x: 0.7, y: 0.4, z: 0.45 }
 const PROP_RADIUS = 0.04
+/** Steepest the propshaft's sloping run gets, down from the gearbox to the drop box (rad): the drop box moves back for it. */
+const MAX_PROP_SLOPE = (25 * Math.PI) / 180
 const SHAFT_RADIUS = 0.035
 
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
@@ -126,7 +128,11 @@ export const buildTrackDriveLayout = (spec: TrackedSpec): TrackDrivePart[] => {
   // out of each side to its final drive.
   const output: Vec3 = { x: box.x, y: box.y - GEARBOX.y / 4, z: box.z + (dir * GEARBOX.z) / 2 }
   const mid = (s.z + spec.idler.z) / 2
-  const drop: Vec3 = { x: output.x, y: s.y, z: (dir > 0 ? Math.max : Math.min)(mid, output.z + dir * 2 * DROP.z) }
+  // Far enough for the run to slope at most `MAX_PROP_SLOPE`, but short of the transfer box.
+  const run = Math.max(2 * DROP.z, DROP.z / 2 + (output.y - s.y) / Math.tan(MAX_PROP_SLOPE))
+  const last = s.z - (dir * (TRANSFER.z + DROP.z)) / 2 - dir * DROP.z
+  const far = dir > 0 ? Math.min(output.z + run, last) : Math.max(output.z - run, last)
+  const drop: Vec3 = { x: output.x, y: s.y, z: (dir > 0 ? Math.max : Math.min)(mid, far) }
   parts.push({ shape: 'box', layer: 'transfer', center: drop, size: DROP })
   const transfer: Vec3 = { x: 0, y: s.y, z: s.z }
   parts.push({ shape: 'box', layer: 'transfer', center: transfer, size: TRANSFER })
