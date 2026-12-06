@@ -3,7 +3,7 @@ import { useMemo, useRef, type RefObject } from 'react'
 import { Euler, Quaternion, Vector3, type Group } from 'three'
 import { cockpitEyeAt, createCockpitLook, updateCockpitLook, type CockpitHead } from '@/game/camera/cockpitCamera'
 import { inputManager } from '@/game/input'
-import { EYE_FROM_NECK, VEHICLES, VEHICLE_IDS, cockpitWindowX, neckPivot, type VehicleId } from '@/game/vehicle'
+import { EYE_FROM_NECK, VEHICLES, VEHICLE_IDS, cockpitWindowX, neckPivot, onHouse, pivotZOf, type VehicleId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleSlew, vehicleTelemetry } from '@/state/vehicleStore'
@@ -53,9 +53,14 @@ export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, 
     // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
     chassis.updateWorldMatrix(true, false)
     const e = cockpitEyeAt(HEADS[id], l, tmp.local)
-    // A slewing house carries the cab about the chassis' Y axis.
-    tmp.swing.setFromAxisAngle(tmp.up, vehicleSlew[id]?.angle ?? 0)
-    camera.position.copy(tmp.eye.set(e.x, e.y, e.z).applyQuaternion(tmp.swing).applyMatrix4(chassis.matrixWorld))
+    // A slewing house carries the cab about its ring's axis; a turret leaves it on the hull.
+    const slew = vehicleSlew[id]
+    const angle = slew && onHouse(slew.ring, VEHICLES[id].spec.cockpit?.hip.y ?? 0) ? slew.angle : 0
+    const pivot = slew ? pivotZOf(slew.ring) : 0
+    tmp.swing.setFromAxisAngle(tmp.up, angle)
+    tmp.eye.set(e.x, e.y, e.z - pivot).applyQuaternion(tmp.swing)
+    tmp.eye.z += pivot
+    camera.position.copy(tmp.eye.applyMatrix4(chassis.matrixWorld))
     chassis.getWorldQuaternion(tmp.chassisQuat).multiply(tmp.swing)
     tmp.head.setFromEuler(tmp.euler.set(l.pitch, l.yaw, 0, 'YXZ'))
     camera.quaternion.multiplyQuaternions(tmp.chassisQuat, tmp.head)

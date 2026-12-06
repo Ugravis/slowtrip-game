@@ -1,6 +1,10 @@
-import type { TrackWheel } from './vehicleConfig'
+import type { TrackWheel, TrackedSpec } from './vehicleConfig'
 
-/** Points on each of the sprocket's and the idler's arcs. */
+/** The drums at the belt's ends: `front` ahead (lower z), `rear` behind, whichever of the sprocket and the idler each is. */
+export const trackEnds = (spec: Pick<TrackedSpec, 'sprocket' | 'idler'>): { front: TrackWheel; rear: TrackWheel } =>
+  spec.sprocket.z < spec.idler.z ? { front: spec.sprocket, rear: spec.idler } : { front: spec.idler, rear: spec.sprocket }
+
+/** Points on each end drum's arc. */
 export const ARC_POINTS = 7
 
 /** Points around one belt loop for `roadWheels` road wheels (see `beltLoop`). */
@@ -8,8 +12,8 @@ export const beltPointCount = (roadWheels: number): number => 2 * ARC_POINTS + 2
 
 /**
  * Center line of one belt around its wheels, in the side's (z, y) plane, chassis space, written into
- * `out` as z, y pairs: from the sprocket's top round its back, forward under the road wheels (`hubs`:
- * their hub heights, front to back, at `roadZ`), round the idler, and the first point again: the top
+ * `out` as z, y pairs: from the rear drum's top round its back, forward under the road wheels (`hubs`:
+ * their hub heights, front to back, at `roadZ`), round the front drum, and the first point again: the top
  * run, which also closes the texture seam. Driving forward, the belt runs against this order.
  * `radius`: the road wheels'; `half`: half the belt's thickness. Midway between two road wheels, a point
  * on the straight run, raised where either one's stretch touched the ground in between (`touch`: z, y
@@ -19,8 +23,8 @@ export const beltPointCount = (roadWheels: number): number => 2 * ARC_POINTS + 2
  * Returns the loop's length, in meters, and writes each point's distance along it into `along`.
  */
 export const beltLoop = (
-  idler: TrackWheel,
-  sprocket: TrackWheel,
+  front: TrackWheel,
+  rear: TrackWheel,
   roadZ: readonly number[],
   hubs: ArrayLike<number>,
   radius: number,
@@ -37,11 +41,11 @@ export const beltLoop = (
     out[n * 2 + 1] = y
     n++
   }
-  // Angles in the (z, y) plane from +z (rearward): the sprocket from its top round its back to its bottom.
+  // Angles in the (z, y) plane from +z (rearward): the rear drum from its top round its back to its bottom.
   for (let k = 0; k < ARC_POINTS; k++) {
     const a = Math.PI / 2 - (Math.PI * k) / (ARC_POINTS - 1)
-    const r = sprocket.radius + half
-    put(sprocket.z + r * Math.cos(a), sprocket.y + r * Math.sin(a))
+    const r = rear.radius + half
+    put(rear.z + r * Math.cos(a), rear.y + r * Math.sin(a))
   }
   for (let i = roadZ.length - 1; i >= 0; i--) {
     const z1 = roadZ[i]!
@@ -72,11 +76,11 @@ export const beltLoop = (
     const gz = zm
     put(gz, gy)
   }
-  // The idler from its bottom round its front to its top.
+  // The front drum from its bottom round its front to its top.
   for (let k = 0; k < ARC_POINTS; k++) {
     const a = -Math.PI / 2 - (Math.PI * k) / (ARC_POINTS - 1)
-    const r = idler.radius + half
-    put(idler.z + r * Math.cos(a), idler.y + r * Math.sin(a))
+    const r = front.radius + half
+    put(front.z + r * Math.cos(a), front.y + r * Math.sin(a))
   }
   put(out[0]!, out[1]!)
   let length = 0

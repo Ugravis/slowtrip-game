@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
+import { VEHICLES, slewControlOf, swingRingOf } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import './ModeToast.css'
 
 /** Milliseconds the note stays up after a switch. */
 const SHOW_MS = 1500
 
-/** Driving, top center: a short note each time the driven vehicle switches between driving and work mode. */
+/** Driving, top center: a short note each time the driven vehicle switches between driving and work mode, or locks or frees its turret. */
 export const ModeToast = () => {
   const t = useT()
   const active = useVehicleStore((s) => s.active)
   const workMode = useVehicleStore((s) => s.vehicles[s.active].workMode)
+  const ring = swingRingOf(VEHICLES[active].spec)
+  const turret = ring !== null && slewControlOf(ring) === 'camera'
   const [shown, setShown] = useState<{ vehicle: string; work: boolean } | null>(null)
 
   useEffect(
@@ -32,7 +35,7 @@ export const ModeToast = () => {
   const visible = shown !== null && shown.vehicle === active && shown.work === workMode
   return (
     <div className={`mode-toast ${visible ? 'is-shown' : ''}`} role="status">
-      {t(workMode ? 'mode.work' : 'mode.drive')}
+      {t(turret ? (workMode ? 'mode.turretLocked' : 'mode.turretFree') : workMode ? 'mode.work' : 'mode.drive')}
     </div>
   )
 }

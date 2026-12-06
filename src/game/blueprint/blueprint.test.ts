@@ -1,9 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import { TRAILER_IDS, TRAILERS } from '@/game/trailer'
 import { VEHICLE_IDS, VEHICLES } from '@/game/vehicle'
-import { buildBlueprint, partSpan, trailerTraits, vehicleTraits } from './blueprint'
+import { buildBlueprint, partSpan, trailerTraits, vehicleTraits, type BlueprintPart } from './blueprint'
+
+/** Layers a fuel tank must not cut into: the mechanical parts. */
+const MECHANICAL = new Set(['frame', 'axle', 'suspension', 'wheel', 'halfShaft', 'propshaft', 'differential', 'transfer', 'gearbox', 'hydraulic', 'engine'])
+
+/** Whether `p` reaches into the box `[min, max]` (axis-aligned): a rod sampled along its length, any other part by its bounds. */
+const cuts = (p: BlueprintPart, min: number[], max: number[]): boolean => {
+  const inside = (v: number[], pad: number) => v.every((c, i) => c > min[i]! - pad && c < max[i]! + pad)
+  if (p.shape === 'rod') {
+    for (let k = 0; k <= 40; k++) {
+      const t = k / 40
+      if (inside([0, 1, 2].map((i) => { const a = Object.values(p.from)[i]!; return a + (Object.values(p.to)[i]! - a) * t }), p.radius)) return true
+    }
+    return false
+  }
+  const spans = (['x', 'y', 'z'] as const).map((k) => partSpan(p, k))
+  return spans.every(([a, b], i) => a < max[i]! && b > min[i]!)
+}
 
 describe('vehicle blueprint', () => {
+  it.each(['fastTracked'] as const)('%s: the fuel tanks clear the frame, the running gear and the drive', (id) => {
+    const bp = buildBlueprint(VEHICLES[id])
+    const tanks = bp.parts.filter((p) => p.layer === 'fuel' && p.shape !== 'point')
+    expect(tanks.length).toBeGreaterThan(0)
+    for (const t of tanks) {
+      const span = (['x', 'y', 'z'] as const).map((k) => partSpan(t, k))
+      const hits = bp.parts.filter((p) => MECHANICAL.has(p.layer) && cuts(p, span.map((s) => s[0]), span.map((s) => s[1])))
+      expect(hits.map((p) => p.layer)).toEqual([])
+    }
+  })
+
   it.each([...VEHICLE_IDS.map((id) => VEHICLES[id]), ...TRAILER_IDS.map((id) => TRAILERS[id])].map((d) => [d.spec.name, d] as const))(
     '%s: wheels on the ground, nothing under it',
     (_, def) => {

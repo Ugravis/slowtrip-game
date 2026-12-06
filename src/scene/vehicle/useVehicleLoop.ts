@@ -1,9 +1,11 @@
+import { useThree } from '@react-three/fiber'
 import { useAfterPhysicsStep, useBeforePhysicsStep } from '@react-three/rapier'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { Vector3 } from 'three'
 import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
-import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, onHouse, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, headingToward, onHouse, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
@@ -89,6 +91,9 @@ export const useVehicleLoop = (
   groundAt: (x: number, z: number) => number,
 ): (() => Vec3) => {
   const respawnToken = useDebugStore((s) => s.respawnToken)
+  const camera = useThree((s) => s.camera)
+  /** A turret's aim: the camera's direction, world then chassis space (by the chassis' inverse rotation); the heading it last gave. */
+  const look = useRef({ dir: new Vector3(), inverse: { x: 0, y: 0, z: 0, w: 1 }, local: { x: 0, y: 0, z: 0 }, target: 0 })
   const uprightToken = useVehicleStore((s) => s.uprightToken)
   const handledUpright = useRef(uprightToken)
   const teleport = useVehicleStore((s) => s.teleport)
@@ -185,7 +190,7 @@ export const useVehicleLoop = (
     const swing = vehicleSlew[id]
     vehicleTowPoints[id].forEach((t, i) => {
       const mount = towSpecs[i]!.mount
-      if (swing && t.carrier && onHouse(swing.ring, mount.y)) swingPoint(swing.angle, mount, t.carrier.mount)
+      if (swing && t.carrier && onHouse(swing.ring, mount.y)) swingPoint(swing.angle, mount, t.carrier.mount, pivotZOf(swing.ring))
       placeTowAnchor(t, s.chassis)
     })
     // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.
@@ -225,9 +230,11 @@ export const useVehicleLoop = (
     const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
     // Nobody at the wheel of a vehicle on a cable: a driver steers it along the cable and brakes gently when it slackens.
     let { forward: throttle, strafe: steer } = axes
-    // Work mode: the tracks hold, Q / D swing the house instead (with the engine running, see below).
+    // Work mode: the tracks hold, Q / D swing the house instead (with the engine running, see below). A turret
+    // following the camera leaves the tracks alone; A locks it instead.
     const slew = vehicleSlew[id]
-    const working = slew !== null && vehicles[id].workMode
+    const turret = slew !== null && slewControlOf(slew.ring) === 'camera'
+    const working = slew !== null && !turret && vehicles[id].workMode
     if (working) {
       throttle = 0
       steer = 0
@@ -273,8 +280,21 @@ export const useVehicleLoop = (
       vehicle[id],
       world.timestep,
     )
-    // Q swings left, D right: the house turns counterclockwise seen from above for a negative strafe.
-    slew?.step(working ? -axes.strafe : 0, running, world.timestep)
+    if (turret && driving && !vehicles[id].workMode) {
+      // Toward where the camera looks, level in the chassis' frame.
+      const q = s.chassis.rotation()
+      const l = look.current
+      l.inverse.x = -q.x
+      l.inverse.y = -q.y
+      l.inverse.z = -q.z
+      l.inverse.w = q.w
+      const d = rotateByQuat(l.inverse, camera.getWorldDirection(l.dir), l.local)
+      if (Math.hypot(d.x, d.z) > 1e-3) l.target = headingToward(d.x, d.z)
+      slew!.track(l.target, running, world.timestep)
+    } else {
+      // Q swings left, D right: the house turns counterclockwise seen from above for a negative strafe.
+      slew?.step(working ? -axes.strafe : 0, running, world.timestep)
+    }
     // Y / H drive the winches selected in the menu, this vehicle's or, hooked to the driven one, remote;
     // the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
     const winches = vehicleWinches[id]

@@ -16,7 +16,7 @@ import {
   Vector3,
   type Mesh,
 } from 'three'
-import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, partOnHouse, totalMass, type Ignition, type Slew, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
+import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, onHouse, partOnHouse, totalMass, type Ignition, type Slew, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { BayEdges, paintEngine } from './Driveline'
 import { SlewGroup } from './SlewGroup'
@@ -389,7 +389,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
       const x = (side === 0 ? -1 : 1) * half
       const speed = s.trackSpeed?.[side] ?? 0
       tmp.travel[side]! += speed * delta
-      // Sprocket (rear) and idler (front) turn with their belt.
+      // Sprocket and idler turn with their belt.
       for (const [k, drum] of [
         [0, spec.sprocket],
         [1, spec.idler],
@@ -401,7 +401,8 @@ export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
         drums.setMatrixAt(side * 2 + k, dummy.matrix)
       }
       // The belt's underside on the ground contact, under the road wheels resting on its inside.
-      beltLoop(idlers[side]!, spec.sprocket, hubZ[side]!, hubY[side]!, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along, touch[side], lift[side], 1 - Math.exp(-delta / BELT_EASE))
+      const idlerFront = spec.idler.z < spec.sprocket.z
+      beltLoop(idlerFront ? idlers[side]! : spec.sprocket, idlerFront ? spec.sprocket : idlers[side]!, hubZ[side]!, hubY[side]!, spec.wheelRadius - BELT_THICKNESS, BELT_THICKNESS / 2, loop, along, touch[side], lift[side], 1 - Math.exp(-delta / BELT_EASE))
       const geometry = assets.belts[side]!
       const pos = geometry.getAttribute('position') as BufferAttribute
       const uv = geometry.getAttribute('uv') as BufferAttribute
@@ -448,6 +449,9 @@ export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
           <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} only={(p) => !partOnHouse(slew.ring, p)} />
           <SlewGroup slew={slew}>
             <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} only={(p) => partOnHouse(slew.ring, p)} />
+          </SlewGroup>
+          {/* The engine and its bay ride on the house when over the ring (an excavator's), else stay (under a turret). */}
+          <SlewGroup slew={slew} fixed={!onHouse(slew.ring, e.y)}>
             <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
             <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
           </SlewGroup>

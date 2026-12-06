@@ -29,7 +29,10 @@ export interface VehicleToggles extends DrivetrainState {
   tirePressure: number
   /** Rear axles counter-steer (vehicles with rear steering only), set from the Drivetrain panel. */
   rearSteer: boolean
-  /** Work mode (vehicles with a slewing house only), toggled with A: the tracks hold, Q / D swing the house. */
+  /**
+   * A's mode (vehicles with a slewing ring only): the work mode of a `work` ring (the tracks hold, Q / D swing the
+   * house), the lock of a `camera` one (the turret holds instead of following the camera).
+   */
   workMode: boolean
 }
 
