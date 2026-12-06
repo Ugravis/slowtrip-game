@@ -21,7 +21,7 @@ const cuts = (p: BlueprintPart, min: number[], max: number[]): boolean => {
 }
 
 describe('vehicle blueprint', () => {
-  it.each(['fastTracked'] as const)('%s: the fuel tanks clear the frame, the running gear and the drive', (id) => {
+  it.each(['fastTracked', 'fastBogie'] as const)('%s: the fuel tanks clear the frame, the running gear and the drive', (id) => {
     const bp = buildBlueprint(VEHICLES[id])
     const tanks = bp.parts.filter((p) => p.layer === 'fuel' && p.shape !== 'point')
     expect(tanks.length).toBeGreaterThan(0)
