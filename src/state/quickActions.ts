@@ -13,7 +13,7 @@ import {
   unstrapCoupled,
   useTrailerStore,
 } from './trailerStore'
-import { useVehicleStore, vehicleIgnition } from './vehicleStore'
+import { useVehicleStore, vehicleBeacon, vehicleIgnition } from './vehicleStore'
 
 /** Icon of a quick menu option: the UI maps it to a Lucide icon. */
 export type QuickIcon =
@@ -30,6 +30,7 @@ export type QuickIcon =
   | 'engine'
   | 'handbrake'
   | 'lights'
+  | 'beacon'
   | 'winch'
   | 'view'
   | 'upright'
@@ -44,7 +45,7 @@ export type QuickIcon =
 
 /**
  * One option of the quick menu (X held). mechanics: what the HUD panels offered as clicks. shortcuts:
- * what already has a key, shown smaller. tires: the pressure presets, under the tire slider.
+ * the general actions ("General"), most with a key, shown smaller. tires: the pressure presets, under the tire slider.
  */
 export interface QuickAction {
   id: string
@@ -76,6 +77,7 @@ let ignitionTimer = 0
 
 /** The active vehicle's engine switch: on once the engine has caught. */
 export const activeIgnition = () => vehicleIgnition[useVehicleStore.getState().active]
+export const activeBeacon = () => vehicleBeacon[useVehicleStore.getState().active]
 
 /**
  * The ignition key held from the menu, as long as the button is pressed: cranks until the engine catches
@@ -204,6 +206,9 @@ export const quickActions = (): QuickAction[] => {
     shortcut('handbrake', 'handbrake', 'P', (t) => t('hud.handbrake'), 'toggleHandbrake', vehicles[active].handbrake),
     shortcut('lights', 'lights', 'L', (t) => t('hud.lights'), 'toggleLights', vehicles[active].lights),
   ]
+  // No key: lit with the engine, switched from here only.
+  const beacon = vehicleBeacon[active]
+  if (beacon) list.push({ id: 'beacon', group: 'shortcuts', icon: 'beacon', label: (t) => t('quick.beacon'), on: beacon.on, run: () => beacon.toggle() })
   if (VEHICLES[active].spec.winches?.length) list.push(shortcut('winch', 'winch', 'T', (t) => t('winch.title'), 'toggleWinch'))
   list.push(
     shortcut('view', 'view', 'V', (t) => t('quick.view'), 'toggleView'),

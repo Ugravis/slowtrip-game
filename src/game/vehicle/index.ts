@@ -36,6 +36,7 @@ export {
 export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
 export { BOTTOM_OUT, BREAKING_HIT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_DAMAGE, KNOCK, MAX_HIT, VehicleDamage } from './damage'
 export { Ignition, crankDisplay, crankGlow, crankTimeFor } from './ignition'
+export { BEACON_SPEED, Beacon, beaconFlash } from './beacon'
 export { Slew, angleDelta, headingToward, onHouse, partOnHouse, pivotZOf, slewControlOf, swingPoint, swingRingOf, volumeOnHouse, type SlewControl, type SwingRing } from './slew'
 export { createTipper, hasWorkMode } from './workMode'
 export { Parking } from './parking'

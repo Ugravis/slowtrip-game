@@ -28,7 +28,7 @@ import {
 } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { vehicleOdometers } from '@/state/statsStore'
-import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleSlew, vehicleTelemetry, vehicleTipper } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleSlew, vehicleTelemetry, vehicleTipper } from '@/state/vehicleStore'
 import {
   detachTowsOn,
   isDriven,
@@ -228,6 +228,8 @@ export const useVehicleLoop = (
     const canPark = !isActive && vehicles[id].handbrake && !towLinked(id) && !s.onMovingGround
     // Its trailer's parking brake follows its own, asleep or not.
     towBrakes[id].handbrake = vehicles[id].handbrake
+    // Beacons light as the engine starts and go dark as it stops (leaving stops it): parked ones too.
+    vehicleBeacon[id]?.follow(vehicleIgnition[id].on)
     if (!parking.current.parking.update(canPark, world.timestep)) return
     // Driving keys only reach the active vehicle, and only while its driver sits in it with the camera on.
     const driving = isActive && isDriving()
