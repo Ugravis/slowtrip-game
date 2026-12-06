@@ -27,7 +27,7 @@ import { DOOR_HOSTS, bodyDoors, driverDoors } from '@/state/bodyDoorStore'
 import { useDebugStore } from '@/state/debugStore'
 import { INTERIOR_HOSTS, interiorDoors, interiorOf, type InteriorHost } from '@/state/interiorStore'
 import { trailerViews } from '@/scene/trailer/trailerViews'
-import { flyStart, usePlayerStore, type FootTarget } from '@/state/playerStore'
+import { flyStart, usePlayerStore, walkerMotion, type FootTarget } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 
 const MAX_DT = 0.1
@@ -323,6 +323,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
 
   /** Advances the head motion into `tmp.offset` from the walk state after its move. */
   const stepBob = (s: WalkState, dt: number, grounded = s.grounded): void => {
+    walkerMotion.grounded = grounded
     const v = s.velocity
     // Right is +X rotated by yaw (see `walkIntent`).
     const lateral = v.x * Math.cos(s.yaw) - v.z * Math.sin(s.yaw)

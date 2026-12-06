@@ -11,6 +11,9 @@ export type { VehicleView }
 /** driving: in the active vehicle. onFoot: walking in first person (E toggles), or flying (the fly camera is the walker). */
 export type PlayerMode = 'driving' | 'onFoot'
 
+/** An item held in front of the camera on foot or flying; only the hand lamp so far. */
+export type HeldItem = 'lamp'
+
 /**
  * What the action key (E) does on foot: open or close a vehicle's doorway or one of its body doors (a cab
  * door, a tailgate), turn a fixture on or off inside, or take the wheel from inside.
@@ -47,6 +50,8 @@ interface PlayerState {
   target: FootTarget | null
   /** Crouched on foot (C): lower eye, slower walk. Getting in or taking off stands up. */
   crouched: boolean
+  /** Item in hand (L toggles the lamp), on foot or flying only: put away as soon as the player is neither. */
+  held: HeldItem | null
   setMode: (mode: PlayerMode) => void
   setView: (view: VehicleView) => void
   /** Next driving view; `rear`: the rear view is offered (see `rearViewOffered` in `vehicleViews`). */
@@ -56,6 +61,8 @@ interface PlayerState {
   /** Written only when it changes. */
   setTarget: (target: FootTarget | null) => void
   setCrouched: (crouched: boolean) => void
+  /** Takes the item in hand, or puts it away if it already is. */
+  toggleHeld: (item: HeldItem) => void
 }
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
@@ -65,6 +72,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   aboard: null,
   target: null,
   crouched: false,
+  held: null,
   setMode: (mode) => set({ mode, nearby: null, aboard: null, target: null, crouched: false }),
   setView: (vehicleView) => set({ vehicleView }),
   toggleView: (rear) => set((s) => ({ vehicleView: nextView(s.vehicleView, rear) })),
@@ -74,7 +82,11 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
     if (!sameTarget(get().target, target)) set({ target })
   },
   setCrouched: (crouched) => set({ crouched }),
+  toggleHeld: (item) => set((s) => ({ held: s.held === item ? null : item })),
 }))
+
+/** Walker on the ground (false mid-jump or falling), written each frame on foot (see `Walker`): held items stop swinging in the air. */
+export const walkerMotion = { grounded: true }
 
 /** Where the next flight starts: the walker's eyes, written when the fly view is taken (see `Walker`). */
 export const flyStart = { position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0 }
@@ -83,11 +95,40 @@ export const flyStart = { position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0 }
 export const isDriving = (): boolean =>
   usePlayerStore.getState().mode === 'driving' && useDebugStore.getState().cameraMode === 'player' && !isGarageOpen()
 
+/** Whether the player is walking or flying, out of the map view and the garage: held items apply. */
+export const isAfoot = (): boolean => {
+  const { cameraMode } = useDebugStore.getState()
+  if (cameraMode === 'map' || isGarageOpen()) return false
+  return cameraMode === 'fly' || usePlayerStore.getState().mode === 'onFoot'
+}
+
 const offAction = inputManager.onAction((action) => {
   if (action === 'toggleFly') {
     const { cameraMode, setCameraMode } = useDebugStore.getState()
     setCameraMode(cameraMode === 'fly' ? 'player' : 'fly')
   }
+  // L lights the vehicle from the driver's seat (see `vehicleStore`), the hand lamp otherwise.
+  else if (action === 'toggleLights' && isAfoot()) {
+    watchAfoot()
+    usePlayerStore.getState().toggleHeld('lamp')
+  }
 })
 // A hot update registers a fresh listener: drop this one, or F would toggle twice.
 import.meta.hot?.dispose(offAction)
+
+/** Puts the item in hand away once the player neither walks nor flies (in a vehicle, map view): not back on getting out. */
+const putAwayUnlessAfoot = (): void => {
+  if (!usePlayerStore.getState().held) return
+  const { cameraMode } = useDebugStore.getState()
+  if (cameraMode === 'fly' || (cameraMode === 'player' && usePlayerStore.getState().mode === 'onFoot')) return
+  usePlayerStore.setState({ held: null })
+}
+/**
+ * Watches the stores from the first item taken, not at load: the debug store imports this module (through the vehicle
+ * store), so may not exist yet while it runs.
+ */
+const offStores: (() => void)[] = []
+const watchAfoot = (): void => {
+  if (offStores.length === 0) offStores.push(usePlayerStore.subscribe(putAwayUnlessAfoot), useDebugStore.subscribe(putAwayUnlessAfoot))
+}
+import.meta.hot?.dispose(() => offStores.forEach((off) => off()))

@@ -27,3 +27,4 @@ export {
   type Bounds,
   type VehiclePose,
 } from './vehicleAccess'
+export { DEFAULT_HELD_SWAY, createHeldSway, updateHeldSway, type HeldSwaySettings, type HeldSwayState } from './heldSway'

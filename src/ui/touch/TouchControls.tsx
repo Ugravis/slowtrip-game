@@ -27,7 +27,7 @@ const LOOK_SENSITIVITY = 0.005
 /**
  * Left joystick to move (drive: Y throttle / brake, X steering), drag elsewhere to look.
  * Side buttons: ignition (held) / handbrake / get out / lights / view / upright / fly / switch vehicle / winch when driving,
- * get in / sprint / jump / crouch / fly on foot, get in / boost / altitude / land when flying; the quick menu in every mode.
+ * get in / sprint / jump / crouch / lamp / fly on foot, get in / boost / altitude / lamp / land when flying; the quick menu in every mode.
  */
 export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
@@ -37,6 +37,7 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const nearby = usePlayerStore((s) => s.nearby !== null)
   const footTarget = usePlayerStore((s) => s.target?.kind ?? null)
   const crouched = usePlayerStore((s) => s.crouched)
+  const lamp = usePlayerStore((s) => s.held === 'lamp')
   const zonePrompt = useInteractStore((s) => s.prompt)
   const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
@@ -274,6 +275,9 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           >
             🧎
           </button>
+          <button className={`touch-btn ${lamp ? 'is-active' : ''}`} onPointerDown={trigger('toggleLights')}>
+            🔦
+          </button>
           <button className="touch-btn" onPointerDown={trigger('toggleFly')}>
             ✈
           </button>
@@ -294,6 +298,9 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
           </button>
           <button className="touch-btn" onPointerDown={setVertical(-1)} onPointerUp={setVertical(0)} onPointerCancel={setVertical(0)}>
             ▼
+          </button>
+          <button className={`touch-btn ${lamp ? 'is-active' : ''}`} onPointerDown={trigger('toggleLights')}>
+            🔦
           </button>
           <button className="touch-btn is-active" onPointerDown={trigger('toggleFly')}>
             ✈
