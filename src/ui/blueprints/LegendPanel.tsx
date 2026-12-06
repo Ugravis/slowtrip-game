@@ -16,6 +16,7 @@ const Swatch = ({ layer, mark }: { layer: BlueprintLayer; mark: LayerMark }) => 
     {mark === 'dot' && <circle className="bp-dot" cx={11} cy={6} r={4.5} />}
     {mark === 'spring' && <path className="bp-spring" d="M1 6L3.5 2L6 10L8.5 2L11 10L13.5 2L16 10L18.5 2L21 6" />}
     {mark === 'rod' && <line className="bp-rod" x1={2} y1={6} x2={20} y2={6} strokeWidth={3} />}
+    {mark === 'belt' && <rect className="bp-belt-swatch" x={1.5} y={1.5} width={19} height={9} rx={4.5} />}
     {mark === 'wheel' && (
       <g>
         <circle cx={11} cy={6} r={5.2} />
@@ -24,6 +25,27 @@ const Swatch = ({ layer, mark }: { layer: BlueprintLayer; mark: LayerMark }) => 
     )}
   </svg>
 )
+
+const OPEN_KEY = 'slow-trip:blueprint-legend-open'
+
+/** The legend's last state on the blueprint page, else unfolded on wide screens only. */
+const loadOpen = (): boolean => {
+  try {
+    const stored = localStorage.getItem(OPEN_KEY)
+    if (stored !== null) return stored === '1'
+  } catch {
+    // No storage: the default below.
+  }
+  return typeof window === 'undefined' || !window.matchMedia('(max-width: 640px)').matches
+}
+
+const saveOpen = (open: boolean): void => {
+  try {
+    localStorage.setItem(OPEN_KEY, open ? '1' : '0')
+  } catch {
+    // Not persisted: the state only lives for this session.
+  }
+}
 
 /** Checkbox that shows "some" as indeterminate. */
 const GroupBox = ({ checked, mixed, onChange }: { checked: boolean; mixed: boolean; onChange: () => void }) => {
@@ -48,11 +70,15 @@ export const LegendPanel = ({
   onToggle: (layers: readonly BlueprintLayer[], show: boolean) => void
   /** Shows exactly these layers. */
   onShow: (layers: readonly BlueprintLayer[]) => void
-  /** Opens unfolded; by default only on wide screens. */
+  /** Opens unfolded or folded, not remembered; by default as last left on the blueprint page. */
   startOpen?: boolean
 }) => {
   const t = useT()
-  const [open, setOpen] = useState(() => startOpen ?? (typeof window === 'undefined' || !window.matchMedia('(max-width: 640px)').matches))
+  const [open, setOpen] = useState(() => startOpen ?? loadOpen())
+  const toggle = () => {
+    if (startOpen === undefined) saveOpen(!open)
+    setOpen(!open)
+  }
   const body = useRef<HTMLDivElement>(null)
   // Opens scrolled to the top: the presets first.
   useEffect(() => {
@@ -60,7 +86,7 @@ export const LegendPanel = ({
   }, [open])
   return (
     <aside className={`bp-legend${open ? ' is-open' : ''}`}>
-      <button type="button" className="bp-legend__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="bp-legend__head" aria-expanded={open} onClick={toggle}>
         <span>{t('bp.legend')}</span>
         <span aria-hidden>{open ? '▾' : '▴'}</span>
       </button>

@@ -36,9 +36,12 @@ describe('vehicle blueprint', () => {
     '%s: wheels on the ground, nothing under it',
     (_, def) => {
       const bp = buildBlueprint(def)
+      // Tracks: the sprocket and the idler a side besides the road wheels, the belts under them on the ground.
       const wheels = bp.parts.filter((p) => p.layer === 'wheel')
-      expect(wheels).toHaveLength(def.spec.axles.length * 2)
-      expect(Math.min(...wheels.map((w) => partSpan(w, 'y')[0]))).toBeCloseTo(0, 6)
+      const tracked = def.spec.kind === 'tracked'
+      expect(wheels).toHaveLength(def.spec.axles.length * 2 + (tracked ? 4 : 0))
+      const onGround = bp.parts.filter((p) => p.layer === (tracked ? 'track' : 'wheel'))
+      expect(Math.min(...onGround.map((w) => partSpan(w, 'y')[0]))).toBeCloseTo(0, 6)
       // Stands are drawn lowered, resting on the ground: only the rest must clear it.
       const bottom = Math.min(...bp.parts.filter((p) => p.layer !== 'stand').map((p) => partSpan(p, 'y')[0]))
       expect(bottom).toBeGreaterThanOrEqual(-1e-6)

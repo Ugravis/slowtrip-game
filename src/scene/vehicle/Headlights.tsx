@@ -2,11 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial } from 'three'
 import { FACTORY_HEAD, FACTORY_TAIL, UNLIT_SHADE } from '@/game/garage'
 import type { TrailerId } from '@/game/trailer'
-import { bodyBounds, type VehicleId, type VehicleSpec } from '@/game/vehicle'
+import { HEAD_LAMP, LAMP_X, LAMP_Y, bodyBounds, lampLayout, type VehicleId, type VehicleSpec } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
-
-const LAMP_X = 0.62
-const LAMP_Y = 0.55
 
 /** Head lamp of one side (-1 left, 1 right), in chassis space: flush with the body front, or where `lamps` sets it. */
 export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; y: number; z: number } => {
@@ -32,15 +29,7 @@ export const Headlights = ({
   headColor?: string
   tailColor?: string
 }) => {
-  // Flush with the body ends, or where `lamps` sets them.
-  const { min, max } = bodyBounds(spec)
-  const { lamps } = spec
-  const front = lamps?.head.z ?? min.z
-  const rear = lamps?.tail.z ?? max.z
-  const lampY = lamps?.head.y ?? spec.lampY ?? LAMP_Y
-  const lampX = lamps?.head.x ?? LAMP_X
-  const tail = lamps?.tail ?? spec.tailLamps ?? { x: 0.75, y: lampY }
-  const pillars = spec.tailLampPillars
+  const layout = useMemo(() => lampLayout(spec, tailOnly), [spec, tailOnly])
   const lenses = useMemo(
     () => ({
       head: new MeshBasicMaterial({ color: '#5a5a50' }),
@@ -61,27 +50,20 @@ export const Headlights = ({
 
   return (
     <group>
-      {!tailOnly &&
-        [-1, 1].map((side) => (
-        <mesh key={side} material={lenses.head} position={[side * lampX, lampY, front]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.11, 0.11, 0.06, 14]} />
+      {layout.head.map((p, k) => (
+        <mesh key={k} material={lenses.head} position={[p.x, p.y, p.z]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[HEAD_LAMP.radius, HEAD_LAMP.radius, HEAD_LAMP.depth, 14]} />
         </mesh>
       ))}
-      {[-1, 1].map((side) =>
-        pillars ? (
-          <mesh key={side} material={lenses.tail} position={[side * pillars.x, pillars.y, rear]}>
-            <boxGeometry args={[0.1, pillars.height, 0.05]} />
-          </mesh>
-        ) : (
-          <mesh key={side} material={lenses.tail} position={[side * tail.x, tail.y, rear]}>
-            <boxGeometry args={[0.22, 0.12, 0.05]} />
-          </mesh>
-        ),
-      )}
-      {spec.tailLamps && (
+      {layout.tail.map((b, k) => (
+        <mesh key={k} material={lenses.tail} position={[b.center.x, b.center.y, b.center.z]}>
+          <boxGeometry args={[b.size.x, b.size.y, b.size.z]} />
+        </mesh>
+      ))}
+      {layout.bar && (
         // The bar carrying them across the frame end.
-        <mesh material={lenses.bar} position={[0, tail.y, rear - 0.05]}>
-          <boxGeometry args={[tail.x * 2 + 0.1, 0.06, 0.05]} />
+        <mesh material={lenses.bar} position={[layout.bar.center.x, layout.bar.center.y, layout.bar.center.z]}>
+          <boxGeometry args={[layout.bar.size.x, layout.bar.size.y, layout.bar.size.z]} />
         </mesh>
       )}
     </group>

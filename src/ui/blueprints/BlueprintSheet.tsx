@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { partSpan, type Blueprint, type TrailerTraits, type VehicleTraits } from '@/game/blueprint'
 import type { TrailerDefinition, TrailerId } from '@/game/trailer'
 import type { VehicleDefinition, VehicleId } from '@/game/vehicle'
-import { translate, useLangStore, useT, vehicleName, type Translate } from '@/i18n'
+import { translate, useLangStore, useT, vehicleName, type Lang, type Translate } from '@/i18n'
 import { OrthoView, type GridMode } from './OrthoView'
 
 export type SheetItem =
@@ -10,6 +10,9 @@ export type SheetItem =
   | { kind: 'trailer'; id: TrailerId; def: TrailerDefinition; traits: TrailerTraits; blueprint: Blueprint; length: number }
 
 const m = (v: number): string => `${v.toFixed(2)} m`
+
+/** The item's name in `lang`, as its sheet titles it. */
+export const itemName = (item: SheetItem, lang: Lang): string => (item.kind === 'vehicle' ? vehicleName(lang, item.id) : translate(lang, `trailer.${item.id}`))
 
 /** Figures and tags shared by both kinds, then each kind's own. */
 const describe = (item: SheetItem, t: Translate): { rows: [string, string][]; tags: string[]; badge: string } => {
@@ -79,7 +82,7 @@ export const BlueprintSheet = memo(function BlueprintSheet({ item, grid }: { ite
   const front = item.kind === 'vehicle' ? spec.axles[0]!.z : item.def.spec.coupler.mount.z
   const axleSpan: [number, number] = [front, front + spec.wheelBase]
   const { rows, tags, badge } = describe(item, t)
-  const name = item.kind === 'vehicle' ? vehicleName(lang, item.id) : translate(lang, `trailer.${item.id}`)
+  const name = itemName(item, lang)
 
   return (
     <article className="bp-sheet" id={`${item.kind}-${item.id}`}>
