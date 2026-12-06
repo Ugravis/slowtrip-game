@@ -4,12 +4,13 @@ import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { ArticulatedVehicle, VEHICLES, onFrontFrame, type Ignition, type VehicleDamage, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
-import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { vehicleCargo } from '@/state/cargoStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { ShellBoxes, bodyColliderArgs } from './BodyShell'
 import { CargoBayView } from './CargoBayView'
 import { FuelTankView } from './FuelTankView'
+import { Beacons } from './Beacons'
 import { VehicleHeadlights } from './Headlights'
 import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
@@ -117,6 +118,7 @@ export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
       <group ref={chassisRef}>
         <ArticulatedFrames spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
         <VehicleHeadlights id={id} spec={spec} on={lights} />
+        {spec.beacons && vehicleBeacon[id] && <Beacons points={spec.beacons} beacon={vehicleBeacon[id]} />}
         <FuelTankView id={id} spec={spec} />
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
         <VehicleHitch id={id} />

@@ -7,6 +7,7 @@ import {
   Cog,
   Gauge,
   Lightbulb,
+  Siren,
   Link,
   Link2,
   Lock,
@@ -29,6 +30,7 @@ import { inputManager } from "@/game/input";
 import { usePointerLocked } from "@/hooks/usePointerLocked";
 import { useT } from "@/i18n";
 import {
+  activeBeacon,
   activeIgnition,
   holdKey,
   type QuickAction,
@@ -60,6 +62,7 @@ const ICONS: Record<QuickIcon, LucideIcon> = {
   engine: Power,
   handbrake: CircleParking,
   lights: Lightbulb,
+  beacon: Siren,
   winch: Anchor,
   view: SwitchCamera,
   upright: RotateCcw,
@@ -139,7 +142,7 @@ const QuickMenuGrid = ({ touch }: Props) => {
     keyHeld.current = null;
   };
 
-  // The engine button follows the engine live: filled as the starter cranks, blue once it runs.
+  // The engine button follows the engine live: filled as the starter cranks, blue once it runs. The beacon's too.
   useEffect(() => {
     if (!driving) return;
     let frame = 0;
@@ -148,10 +151,15 @@ const QuickMenuGrid = ({ touch }: Props) => {
       frame = requestAnimationFrame(tick);
       const ignition = activeIgnition();
       if (ignition.on) releaseKey();
-      const shown = useQuickMenuStore
-        .getState()
-        .actions.find((a) => a.id === "engine");
-      if (shown && shown.on !== ignition.on) refreshQuickActions();
+      const { actions } = useQuickMenuStore.getState();
+      const shown = actions.find((a) => a.id === "engine");
+      // The beacon follows the engine a step later: refreshed on its own.
+      const beacon = actions.find((a) => a.id === "beacon");
+      if (
+        (shown && shown.on !== ignition.on) ||
+        (beacon && beacon.on !== activeBeacon()?.on)
+      )
+        refreshQuickActions();
       const fill = ignition.on ? 0 : ignition.progress;
       if (fill === crank) return;
       crank = fill;
@@ -370,7 +378,7 @@ const QuickMenuGrid = ({ touch }: Props) => {
           )}
           {shortcuts.length > 0 && (
             <>
-              <div className="quick-menu__section">{t("quick.shortcuts")}</div>
+              <div className="quick-menu__section">{t("quick.general")}</div>
               <div
                 className="quick-menu__grid quick-menu__grid--small"
                 style={columns(shortcuts.length, 4)}

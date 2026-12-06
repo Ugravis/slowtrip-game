@@ -5,6 +5,7 @@ import type { Tipper } from '@/game/mechanism'
 import {
   DEFAULT_DRIVETRAIN,
   FuelTank,
+  Beacon,
   Ignition,
   Slew,
   VehicleDamage,
@@ -143,6 +144,14 @@ if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
 export const vehicleIgnition: Record<VehicleId, Ignition> =
   import.meta.hot?.data.ignition ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new Ignition(crankTimeFor(totalMass(VEHICLES[id].spec)))])) as Record<VehicleId, Ignition>)
 if (import.meta.hot) import.meta.hot.data.ignition = vehicleIgnition
+
+/**
+ * Each vehicle's beacons, dark at start; null without any. Follow the engine every physics step (see `Beacon`), so kept
+ * out of React state like the ignition; the renderer and the quick menu poll them. Kept across hot updates.
+ */
+export const vehicleBeacon: Record<VehicleId, Beacon | null> =
+  import.meta.hot?.data.beacon ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].spec.beacons?.length ? new Beacon() : null])) as Record<VehicleId, Beacon | null>)
+if (import.meta.hot) import.meta.hot.data.beacon = vehicleBeacon
 
 /**
  * Each vehicle's damage, intact at start. Raised by crashes every physics step, so kept out of React

@@ -6,13 +6,14 @@ import { bedPoint, gatePoint } from '@/game/mechanism'
 import { TrackedVehicle, VEHICLES, onHouse, pivotZOf, volumeOnHouse, type TrackedSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
-import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleSlew, vehicleTipper } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition, vehicleSlew, vehicleTipper } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, ShellBoxes, bodyColliderArgs } from './BodyShell'
 import { CargoBayView } from './CargoBayView'
 import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
+import { Beacons } from './Beacons'
 import { VehicleHeadlights } from './Headlights'
 import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
@@ -46,6 +47,7 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
   useFitStore((s) => s.vehicles[id].layout)
   const slew = vehicleSlew[id]
   const tipper = vehicleTipper[id]
+  const beacon = vehicleBeacon[id]
   // The dump bed's volumes (gate included) are drawn by its view, tipped.
   const tipped = useMemo(() => tippedVolumes(spec), [spec])
   const split = useMemo(() => {
@@ -59,6 +61,7 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
     const up = (y: number): boolean => !!ring && onHouse(ring, y)
     return {
       lamps: up(spec.lamps?.head.y ?? 0),
+      beacons: up(spec.beacons?.[0]?.y ?? 0),
       fuel: up(spec.fuel.filler.y),
       cockpit: up(spec.cockpit?.hip.y ?? 0),
       towHouse: spec.towPoints.filter((t) => up(t.mount.y)),
@@ -137,6 +140,11 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
         <SlewGroup slew={slew} fixed={!on.lamps}>
           <VehicleHeadlights id={id} spec={spec} on={lights} />
         </SlewGroup>
+        {spec.beacons && beacon && (
+          <SlewGroup slew={slew} fixed={!on.beacons}>
+            <Beacons points={spec.beacons} beacon={beacon} />
+          </SlewGroup>
+        )}
         <SlewGroup slew={slew} fixed={!on.fuel}>
           <FuelTankView id={id} spec={spec} />
         </SlewGroup>

@@ -79,6 +79,11 @@ interface VehicleSpecBase {
    */
   lamps?: { head: Vec3; tail: Vec3 }
   /**
+   * Rotating beacons (work vehicles), chassis space: the base of each, on the cab roof. Rendering only;
+   * on a slewing house when above its ring. Lit with the engine, switched from the quick menu.
+   */
+  beacons?: Vec3[]
+  /**
    * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
    * center line, center height and height, chassis space. In place of the usual ones.
    */
@@ -1221,6 +1226,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.45, top: 0.15, front: -2.15, rear: 2.15 },
       // In the deck's ends, outboard.
       lamps: { head: { x: 1.0, y: 0.3, z: -2.6 }, tail: { x: 1.0, y: 0.3, z: 2.6 } },
+      // On the cab roof, at its rear edge.
+      beacons: [{ x: -0.65, y: 2.15, z: -1.25 }],
       body: [
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.3, y: 0.15, z: 2.6 }, center: { x: 0, y: 0.3, z: 0 } },
@@ -1608,6 +1615,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.4, top: 0.15, front: -2.6, rear: 2.6 },
       // In the deck's ends, outboard.
       lamps: { head: { x: 1.1, y: 0.3, z: -3.45 }, tail: { x: 1.2, y: 0.3, z: 3.45 } },
+      // On the cab roof, at its rear edge.
+      beacons: [{ x: -0.8, y: 2.25, z: -1.8 }],
       body: [
         // Deck over the tracks, full width.
         { halfExtents: { x: 1.5, y: 0.15, z: 3.45 }, center: { x: 0, y: 0.3, z: 0 } },
@@ -1831,6 +1840,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.4, top: 0, front: -2.2, rear: 2.9 },
       // Work lamps on the cab roof's front corners; tail lamps on the rear hood's corners.
       lamps: { head: { x: 0.52, y: 2.2, z: -0.42 }, tail: { x: 0.46, y: 1.1, z: 3.0 } },
+      // On the cab roof's rear edge, clear of the roof's work lamps.
+      beacons: [{ x: 0, y: 2.35, z: 1.3 }],
       body: [
         // Hull between the tracks, from the nose ahead of the idlers to the rear end 0.8 m past the sprockets.
         { halfExtents: { x: 0.7, y: 0.425, z: 2.66 }, center: { x: 0, y: 0.025, z: 0.34 } },
@@ -1920,6 +1931,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.45, top: -0.07, front: -1.8, rear: 1.8 },
       // Ahead in the deck's edge; behind, in the counterweight; both well in from the corners.
       lamps: { head: { x: 0.95, y: 0.25, z: -1.12 }, tail: { x: 0.95, y: 1.1, z: 2.87 } },
+      // On the cab roof, at its rear edge (it swings with the house).
+      beacons: [{ x: -0.77, y: 2.0, z: 0.4 }],
       // On the car body, under the house deck. Swings at 6 rpm, about 1 s to get there; let go at full swing,
       // it stops within about 7°.
       swingRing: { y: 0.015, radius: 0.6, height: 0.17, rate: 0.65, accel: 0.65, brake: 1.8 },
@@ -2032,6 +2045,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // Work lamps on the cab's front face, under the roof's corners; tail lamps on the counterweight's rear face,
       // at its top corners.
       lamps: { head: { x: 0.6, y: 2.22, z: -0.18 }, tail: { x: 0.82, y: 0.42, z: 3.19 } },
+      // On the cab roof's rear edge, clear of the roof's work lamps.
+      beacons: [{ x: 0, y: 2.38, z: 0.95 }],
       body: [
         // Rear frame, from behind the hinge to the counterweight.
         { halfExtents: { x: 0.6, y: 0.3, z: 1.3 }, center: { x: 0, y: 0, z: 1.5 } },

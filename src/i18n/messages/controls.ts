@@ -2,7 +2,8 @@
 export const controlsEn = {
   'quick.title': 'Quick actions',
   'quick.mechanics': 'Mechanics',
-  'quick.shortcuts': 'Shortcuts',
+  'quick.general': 'General',
+  'quick.beacon': 'Beacon',
   'quick.open': 'Quick actions',
   'quick.engineStart': 'Start the engine',
   'quick.engineStop': 'Stop the engine',
@@ -35,7 +36,8 @@ export const controlsEn = {
 export const controlsFr: Record<keyof typeof controlsEn, string> = {
   'quick.title': 'Actions rapides',
   'quick.mechanics': 'Mécanique',
-  'quick.shortcuts': 'Raccourcis',
+  'quick.general': 'Général',
+  'quick.beacon': 'Gyrophare',
   'quick.open': 'Actions rapides',
   'quick.engineStart': 'Démarrer le moteur',
   'quick.engineStop': 'Couper le moteur',
