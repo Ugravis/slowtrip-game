@@ -33,6 +33,8 @@ export const coreEn = {
   'hud.lowRange': 'Low range',
   'hud.handbrake': 'Parking brake',
   'quick.workMode': 'Work mode',
+  'mode.drive': 'Driving mode',
+  'mode.work': 'Work mode',
   'hud.engine': 'Engine',
   'hud.lights': 'Headlights',
 
@@ -103,6 +105,8 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'hud.lowRange': 'Gamme courte',
   'hud.handbrake': 'Frein à main',
   'quick.workMode': 'Mode travail',
+  'mode.drive': 'Mode conduite',
+  'mode.work': 'Mode travail',
   'hud.engine': 'Moteur',
   'hud.lights': 'Phares',
 
