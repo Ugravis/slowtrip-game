@@ -32,6 +32,8 @@ export const NEUTRAL_AXES: InputAxes = { forward: 0, strafe: 0, vertical: 0, boo
 export type InputAction =
   | 'toggleHandbrake'
   | 'toggleLights'
+  /** Driving / work mode of a vehicle with a slewing house (A on AZERTY). */
+  | 'toggleWorkMode'
   | 'resetVehicle'
   | 'switchVehicle'
   /** Previous vehicle (Shift+Tab). */

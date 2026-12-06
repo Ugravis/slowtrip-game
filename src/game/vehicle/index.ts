@@ -35,6 +35,7 @@ export {
 export { Gearbox, REVERSE, gearTopSpeed, pickGear, torqueFactor, type GearboxSpec, type GearTuning } from './gearbox'
 export { BOTTOM_OUT, BREAKING_HIT, DAMAGE_PER_ENERGY, DEFAULT_CAPACITY, FAILING_DAMAGE, KNOCK, MAX_HIT, VehicleDamage } from './damage'
 export { Ignition, crankDisplay, crankGlow, crankTimeFor } from './ignition'
+export { Slew, onHouse, partOnHouse, swingPoint, swingRingOf, volumeOnHouse, type SwingRing } from './slew'
 export { Parking } from './parking'
 export { REAR_STEER_LOCK_SPEED, Steering, ackermannAngle, curvatureFor, fixedTurnCenter } from './steering'
 export {

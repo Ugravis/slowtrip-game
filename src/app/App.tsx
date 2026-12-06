@@ -15,6 +15,7 @@ import { TouchControls } from '@/ui/touch/TouchControls'
 import { AttitudePanel } from '@/ui/hud/AttitudePanel'
 import { HudStack } from '@/ui/hud/HudPanel'
 import { DamageToast } from '@/ui/hud/DamageToast'
+import { ModeToast } from '@/ui/hud/ModeToast'
 import { IgnitionPrompt } from '@/ui/hud/IgnitionPrompt'
 import { InteractPrompt } from '@/ui/hud/InteractPrompt'
 import { LabPanel } from '@/ui/hud/LabPanel'
@@ -85,6 +86,7 @@ export const App = () => {
       {driving && <CargoDialog />}
       {driving && <IgnitionPrompt />}
       {driving && <DamageToast />}
+      {driving && <ModeToast />}
       {driving && <WinchPanel touch={isTouch} />}
       {!onFoot && !inGarage && (
         <div className={`vehicle-hud-row ${isTouch ? 'vehicle-hud-row--touch' : ''}`}>

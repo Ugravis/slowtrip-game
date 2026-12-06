@@ -33,7 +33,7 @@ const BINDINGS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   up: ['Space'],
-  // C also gets out of the vehicle: only flying reads it as down.
+  // C also gets out of the vehicle, Q (A on AZERTY) toggles work mode: only flying reads them as down.
   down: ['KeyC', 'KeyQ'],
   // Held on foot.
   crouch: ['KeyC'],
@@ -60,6 +60,8 @@ const ACTION_KEYS: Partial<Record<string, InputAction>> = {
   KeyV: 'toggleView',
   KeyT: 'toggleWinch',
   KeyX: 'quickMenuOpen',
+  // A on AZERTY.
+  KeyQ: 'toggleWorkMode',
 }
 
 /** Held, shows the quick menu; let go, runs the hovered option. Same key on AZERTY. */

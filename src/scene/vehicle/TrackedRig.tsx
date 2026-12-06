@@ -16,9 +16,10 @@ import {
   Vector3,
   type Mesh,
 } from 'three'
-import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, totalMass, type Ignition, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
+import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, partOnHouse, totalMass, type Ignition, type Slew, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
 import { BayEdges, paintEngine } from './Driveline'
+import { SlewGroup } from './SlewGroup'
 import { TrackDriveParts } from './TrackDriveParts'
 import { TIRE_SHADE } from './Wheel'
 import { SPRING_COLOR, ghost, metal } from './materials'
@@ -109,6 +110,8 @@ interface Props {
   sim: RefObject<VehicleSim | null>
   ignition: Ignition
   damage: VehicleDamage
+  /** A slewing house's swing: the engine, its bay and the drive parts over the ring turn with it. */
+  slew: Slew | null
 }
 
 /**
@@ -121,7 +124,7 @@ interface Props {
  * compartment and the engine, lit by the ignition (see `paintEngine`). One draw call per part kind, no per-frame
  * allocation: the belts' vertices are rewritten in place.
  */
-export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
+export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
   const wheels = useMemo(() => buildWheelSpecs(spec), [spec])
   const axleCount = spec.axles.length
   const points = beltPointCount(axleCount)
@@ -440,8 +443,22 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
   return (
     <>
       <ChassisFrame spec={spec} anchors={NO_ANCHORS} />
-      <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} />
-      <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
+      {slew ? (
+        <>
+          <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} only={(p) => !partOnHouse(slew.ring, p)} />
+          <SlewGroup slew={slew}>
+            <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} only={(p) => partOnHouse(slew.ring, p)} />
+            <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
+            <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
+          </SlewGroup>
+        </>
+      ) : (
+        <>
+          <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} />
+          <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
+          <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
+        </>
+      )}
       <instancedMesh ref={bracketsRef} args={[assets.box, assets.bracketMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={wheelsRef} args={[assets.roadWheel, assets.wheelMat, wheels.length]} frustumCulled={false} />
       <instancedMesh ref={drumsRef} args={[assets.drum, assets.drumMat, 4]} frustumCulled={false} />
@@ -452,7 +469,6 @@ export const TrackedRig = ({ spec, sim, ignition, damage }: Props) => {
       {assets.belts.map((g, side) => (
         <mesh key={side} ref={beltRefs[side]} geometry={g} material={assets.beltMats[side]} frustumCulled={false} />
       ))}
-      <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
     </>
   )
 }

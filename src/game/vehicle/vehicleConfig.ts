@@ -215,8 +215,13 @@ export interface TrackedSpec extends VehicleSpecBase {
   suspension: TrackSuspension
   /** Road wheels on bogies, else each on its own spring. Not with a `rigid` suspension. */
   bogies?: BogieSpec
-  /** Slewing ring between the car body and the house, centered on the chassis' Y axis: rendering only. */
-  swingRing?: { y: number; radius: number; height: number }
+  /**
+   * Slewing ring between the car body and the house, centered on the chassis' Y axis. Everything over its
+   * mid-plane `y` turns with the house (see `Slew`): body volumes by their center, cab, engine, lamps, tow points.
+   * `rate`: top swing speed, rad/s; `accel`: how fast the swing motor gets there, rad/s²; `brake`: how fast the
+   * swing brake stops it once let go, rad/s² (stronger: the house stops close to where it was let go).
+   */
+  swingRing?: { y: number; radius: number; height: number; rate: number; accel: number; brake: number }
 }
 
 export type VehicleSpec = IndependentSpec | SolidAxleSpec | TrackedSpec
@@ -1828,8 +1833,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frame: { bottom: -0.45, top: -0.07, front: -1.8, rear: 1.8 },
       // Ahead in the deck's edge; behind, in the counterweight; both well in from the corners.
       lamps: { head: { x: 0.95, y: 0.25, z: -1.12 }, tail: { x: 0.95, y: 1.1, z: 2.87 } },
-      // On the car body, under the house deck.
-      swingRing: { y: 0.015, radius: 0.6, height: 0.17 },
+      // On the car body, under the house deck. Swings at 6 rpm, about 1 s to get there; let go at full swing,
+      // it stops within about 7°.
+      swingRing: { y: 0.015, radius: 0.6, height: 0.17, rate: 0.65, accel: 0.65, brake: 1.8 },
       body: [
         // Car body between the track frames, under the slewing ring.
         { halfExtents: { x: 0.85, y: 0.19, z: 0.9 }, center: { x: 0, y: -0.26, z: 0 } },

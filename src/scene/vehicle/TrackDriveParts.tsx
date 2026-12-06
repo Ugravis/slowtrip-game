@@ -24,10 +24,22 @@ const PROP_RATIO = 1.5
  * A tracked vehicle's drive components (see `buildTrackDriveLayout`), drawn as the wheeled vehicles'
  * same parts: the pump and the travel motors in the engine's own material (they light up with it), blue
  * hoses, the gearbox see-through, the transfer box and final drives blue, the shafts striped and turning
- * with the tracks. Fixed to the chassis: placed once; only the shafts spin.
+ * with the tracks. Fixed to the chassis (or to a slewing house): placed once; only the shafts spin. `only`: draw
+ * just the parts it keeps (a slewing house's, or the rest); keep it stable, it is read once per spec.
  */
-export const TrackDriveParts = ({ spec, sim, engineMat }: { spec: TrackedSpec; sim: RefObject<VehicleSim | null>; engineMat: Material }) => {
-  const parts = useMemo(() => buildTrackDriveLayout(spec), [spec])
+export const TrackDriveParts = ({
+  spec,
+  sim,
+  engineMat,
+  only,
+}: {
+  spec: TrackedSpec
+  sim: RefObject<VehicleSim | null>
+  engineMat: Material
+  only?: (p: TrackDrivePart) => boolean
+}) => {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const parts = useMemo(() => buildTrackDriveLayout(spec).filter((p) => !only || only(p)), [spec])
   const groups = useMemo(() => {
     const g: Record<Group, TrackDrivePart[]> = { engine: [], hose: [], gearbox: [], transfer: [], final: [], shaft: [] }
     for (const p of parts) g[GROUP_OF[p.layer]].push(p)

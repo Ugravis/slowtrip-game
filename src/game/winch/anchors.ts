@@ -159,5 +159,6 @@ export const towAnchor = (vehicle: string, spec: TowPointSpec): Anchor => ({
   kind: 'towPoint',
   position: { ...spec.mount },
   radius: 0,
-  carrier: { vehicle, mount: spec.mount },
+  // A copy: a slewing house moves it (see `swingPoint`).
+  carrier: { vehicle, mount: { ...spec.mount } },
 })

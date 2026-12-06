@@ -17,6 +17,7 @@ import {
   Power,
   Rotate3d,
   RotateCcw,
+  Construction,
   SwitchCamera,
   Turtle,
   Unlink,
@@ -68,6 +69,7 @@ const ICONS: Record<QuickIcon, LucideIcon> = {
   land: PlaneLanding,
   next: ArrowRightLeft,
   tires: Gauge,
+  workMode: Construction,
 };
 
 type Rect = { left: number; right: number; top: number; bottom: number };
