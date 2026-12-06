@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber'
 import { Fragment, useMemo, useRef, type RefObject } from 'react'
 import { Object3D, Vector3, type Group, type SpotLight } from 'three'
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import type { Vec3 } from '@/game/core/math'
+import { VEHICLES, VEHICLE_IDS, onHouse, pivotZOf, swingPoint, type VehicleId } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
-import { MAX_LIT_VEHICLES, useVehicleStore } from '@/state/vehicleStore'
+import { MAX_LIT_VEHICLES, useVehicleStore, vehicleSlew } from '@/state/vehicleStore'
 import { headLampPosition } from './Headlights'
 
 const BEAM_INTENSITY = 90
@@ -12,6 +13,8 @@ const AIM = { y: -1.2, z: -16 }
 const SIDES = [-1, 1] as const
 
 const tmp = new Vector3()
+const swung: Vec3 = { x: 0, y: 0, z: 0 }
+const aim: Vec3 = { x: 0, y: 0, z: 0 }
 /** Head lamps of each vehicle, left then right, in chassis space. */
 const LAMPS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, SIDES.map((side) => headLampPosition(VEHICLES[id].spec, side))])) as Record<
   VehicleId,
@@ -23,7 +26,7 @@ const LAMPS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, SIDES.map((side) =
  * even dark, and a change in the light count recompiles every material. One pair always stays
  * (dark when no vehicle is lit), so lighting a single vehicle, or switching vehicles, costs no
  * recompile; a pair is added only while a second or third vehicle is lit (`MAX_LIT_VEHICLES`).
- * Each frame a pair follows its vehicle's interpolated chassis.
+ * Each frame a pair follows its vehicle's interpolated chassis, and its slewing house when the lamps ride on it.
  */
 export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
   const pairs = useVehicleStore((s) => Math.max(1, s.litOrder.length))
@@ -40,6 +43,10 @@ export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId,
       // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
       const chassis = id ? chassisRefs[id].current : null
       chassis?.updateWorldMatrix(true, false)
+      // Lamps on a slewing house turn with it about its ring's axis, as their lenses do (see `SlewGroup`).
+      const slew = id ? vehicleSlew[id] : null
+      const swing = slew && onHouse(slew.ring, LAMPS[id!][0]!.y) ? slew.angle : 0
+      const pivot = slew ? pivotZOf(slew.ring) : 0
       for (let i = 0; i < SIDES.length; i++) {
         const k = slot * SIDES.length + i
         const beam = beams.current[k]
@@ -49,9 +56,14 @@ export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId,
           continue
         }
         const lamp = LAMPS[id][i]!
-        beam.position.copy(tmp.set(lamp.x, lamp.y, lamp.z).applyMatrix4(chassis.matrixWorld))
+        swingPoint(swing, lamp, swung, pivot)
+        beam.position.copy(tmp.set(swung.x, swung.y, swung.z).applyMatrix4(chassis.matrixWorld))
         const target = targets[k]!
-        target.position.copy(tmp.set(lamp.x, lamp.y + AIM.y, lamp.z + AIM.z).applyMatrix4(chassis.matrixWorld))
+        aim.x = lamp.x
+        aim.y = lamp.y + AIM.y
+        aim.z = lamp.z + AIM.z
+        swingPoint(swing, aim, swung, pivot)
+        target.position.copy(tmp.set(swung.x, swung.y, swung.z).applyMatrix4(chassis.matrixWorld))
         target.updateMatrixWorld()
         beam.intensity = BEAM_INTENSITY
         const color = fits[id].headColor
