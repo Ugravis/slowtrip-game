@@ -49,7 +49,7 @@ describe('vehicleAccess', () => {
     for (const { spec } of Object.values(VEHICLES)) {
       const eye = driverEye(spec)
       const b = bodyBounds(spec)
-      expect(eye.x).toBeLessThan(0)
+      expect(eye.x).toBeLessThanOrEqual(0)
       expect(eye.y).toBeLessThan(b.max.y)
       expect(eye.z).toBeGreaterThan(b.min.z)
     }

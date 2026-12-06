@@ -26,7 +26,10 @@ const span = (b: Box, k: 0 | 1 | 2): [number, number] => {
 }
 
 describe('engine placement', () => {
-  it.each(VEHICLE_IDS)('%s: the engine fills its compartment, inside the body, ahead of any load bay', (id) => {
+  // Articulated vehicles draw their engine and driveline themselves (see `ArticulatedRig`), not from this layout.
+  const laidOut = VEHICLE_IDS.filter((id) => !(VEHICLES[id].spec.kind === 'independent' && VEHICLES[id].spec.articulation))
+
+  it.each(laidOut)('%s: the engine fills its compartment, inside the body, ahead of any load bay', (id) => {
     const spec = VEHICLES[id].spec
     const { engine, sump, bay } = buildDrivelineLayout(spec)
     const { min, max } = bodyBounds(spec)
@@ -44,7 +47,7 @@ describe('engine placement', () => {
   })
 
   // Tracks have no axles nor propshafts: hydraulic lines run to the track motors.
-  const ladderFrames = VEHICLE_IDS.filter((id) => !VEHICLES[id].spec.roadLayout && VEHICLES[id].spec.kind !== 'tracked')
+  const ladderFrames = laidOut.filter((id) => !VEHICLES[id].spec.roadLayout && VEHICLES[id].spec.kind !== 'tracked')
 
   it.each(ladderFrames)('%s at rest: the driveline clears the axles under it, the propshafts run within 12°', (id) => {
     const spec = VEHICLES[id].spec

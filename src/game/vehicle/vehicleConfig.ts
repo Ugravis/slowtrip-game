@@ -138,6 +138,26 @@ export interface IndependentSpec extends VehicleSpecBase {
    * down from there (parallel arms, motion ratio 1): spring length = hub drop below the mount.
    */
   mountHeight: number
+  /** Articulated steering (a wheel loader's): the front axle on a front frame hinged to the rear one, if any. */
+  articulation?: ArticulationSpec
+}
+
+/**
+ * Articulated steering: a front frame carrying the front axle, hinged to the rear frame (cab, engine, rear axle) on a
+ * vertical pin at `pivotZ` (chassis z, on the center line). The frames fold up to the tuning's `maxSteer` either way,
+ * the hinge's angle following the steering command at its rate: the front wheels point along the front frame,
+ * never steered on it. Everything ahead of the pin (body volumes by their center, axles) swings with the front frame.
+ * The front axle is bolted to its frame, no springs: only its tires give, at `frontTire`'s rate and damping (per kg of
+ * the body, as the tuning's) and over `squash` m, and it leaves the ground rather than droop. The rear axle is a rigid beam on coil springs
+ * (the tuning's), `springSpacing` apart (see `ArticulatedVehicle`). `front`: the front frame's share of `mass` (frame, axle, wheels) and its center with the
+ * frames in line, chassis space: the vehicle's center of mass follows it as it swings. `ram`: the left steering ram (the right one mirrored), drawn only: `base` its barrel's
+ * pin on the rear frame, `rod` its rod's pin on the front frame with the frames in line, chassis space.
+ */
+export interface ArticulationSpec {
+  pivotZ: number
+  frontTire: { stiffness: number; damping: number; squash: number }
+  front: { mass: number; center: Vec3 }
+  ram: { base: Vec3; rod: Vec3; radius: number }
 }
 
 /** Solid axles: each axle is a rigid body hinged to the chassis, carrying both wheels. */
@@ -350,6 +370,7 @@ export type VehicleId =
   | 'fastBogie'
   | 'crawler'
   | 'excavator'
+  | 'loader'
 
 /**
  * The solid-axle 4x4: a full-size crew-cab pick-up with an 8 ft bed, after a Ford F-250: 6.6 m long,
@@ -1961,6 +1982,129 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       frictionSlip: 1,
       maxSpeed: 1.55,
       lowRangeRatio: 1.7,
+    },
+  },
+  loader: {
+    category: 'truck',
+    spec: {
+      kind: 'independent',
+      name: 'Wheel loader',
+      // A 13 t class articulated wheel loader (Cat 930G proportions) without its lift arms, linkage and bucket:
+      // 5.5 m long, 2.45 m wide over the tires, 3.2 m to the cab roof; 20.5R25 tires (1.6 m) on a 2.9 m wheelbase.
+      // The front frame (axle, loader towers) hinges on the rear one (cab, engine, counterweight, rear axle)
+      // halfway between the axles, so both axles run in the same track. Ground at rest about 0.8 m under the
+      // chassis origin, the hubs at its height.
+      // About 13 t in working order, less some 2.5 t of arms, linkage and bucket.
+      mass: 10500,
+      damageCapacity: 3000,
+      // Rear axle driven alone in 2WD; all-wheel drive engaged from the factory, as on every loader. Locking
+      // differentials front and rear.
+      driveline: { allWheelDrive: true, diffLock: true, allWheelDriveAtStart: true },
+      // 112 kW diesel six, a torque converter and a four-speed powershift: about 7, 12.5, 22 and 37 km/h.
+      gearbox: { ratios: [5.3, 2.95, 1.68, 1], idleRpm: 800, peakRpm: 1400, maxRpm: 2200, lowRange: true, converterRatio: 2.5 },
+      // About 1 m off the ground, well behind the hinge: without its arms and bucket, the counterweight puts
+      // two thirds of the weight on the rear axle.
+      centerOfMass: { x: 0, y: 0.2, z: 0.45 },
+      articulation: {
+        pivotZ: 0,
+        // The front tires squash about 2.5 cm at rest; their carcass soaks up the hits (damping ratio ≈ 0.8). Up to
+        // 15 cm, then the frame takes it (the bump stop, which never springs back).
+        frontTire: { stiffness: 100, damping: 8, squash: 0.15 },
+        // Frame, towers, axle and wheels: about 3.2 t, centered just behind the front axle.
+        front: { mass: 3200, center: { x: 0, y: -0.05, z: -1.25 } },
+        // Either side of the hinge, the barrel on the rear frame, the rod on the front frame: one ram pushes
+        // while the other pulls.
+        ram: { base: { x: -0.45, y: 0.1, z: 0.75 }, rod: { x: -0.45, y: 0.1, z: -0.35 }, radius: 0.06 },
+      },
+      // Drawbar pin in the counterweight; recovery points on the front frame's nose (it swings with it) and on
+      // the counterweight. None on the sides.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.05, z: 3.18 } },
+      towPoints: [
+        { label: 'front', mount: { x: 0, y: 0, z: -2.37 } },
+        { label: 'rear', mount: { x: 0, y: 0.35, z: 3.17 } },
+      ],
+      // Diesel six lengthwise under the rear hood, ahead of the counterweight, over the rear axle's differential.
+      engine: {
+        center: { x: 0, y: 0.75, z: 1.95 },
+        size: { x: 0.8, y: 0.9, z: 1.15 },
+        bay: { center: { x: 0, y: 0.92, z: 1.95 }, size: { x: 1.25, y: 1.2, z: 1.65 } },
+      },
+      // Work lamps on the cab's front face, under the roof's corners; tail lamps on the counterweight's rear face,
+      // at its top corners.
+      lamps: { head: { x: 0.6, y: 2.22, z: -0.18 }, tail: { x: 0.82, y: 0.42, z: 3.19 } },
+      body: [
+        // Rear frame, from behind the hinge to the counterweight.
+        { halfExtents: { x: 0.6, y: 0.3, z: 1.3 }, center: { x: 0, y: 0, z: 1.5 } },
+        // Platform under the cab, over the rear frame.
+        { halfExtents: { x: 0.75, y: 0.3, z: 0.5 }, center: { x: 0, y: 0.6, z: 0.55 } },
+        // Cab, its floor 1.7 m up, its front over the hinge.
+        { halfExtents: { x: 0.75, y: 0.74, z: 0.65 }, center: { x: 0, y: 1.64, z: 0.5 } },
+        // Engine hood behind the cab.
+        { halfExtents: { x: 0.65, y: 0.62, z: 0.85 }, center: { x: 0, y: 0.92, z: 1.95 } },
+        // Counterweight across the back, as wide as the rear fenders.
+        { halfExtents: { x: 1.0, y: 0.32, z: 0.18 }, center: { x: 0, y: 0.22, z: 2.98 } },
+        // Front frame, from the hinge to its nose ahead of the front axle (swings).
+        { halfExtents: { x: 0.5, y: 0.3, z: 1.05 }, center: { x: 0, y: 0, z: -1.3 } },
+        // Loader towers on the front frame, where the lift arms would pivot (swing).
+        { halfExtents: { x: 0.45, y: 0.5, z: 0.275 }, center: { x: 0, y: 0.85, z: -0.575 } },
+      ],
+      // Upright seat in the middle of the cab, the steering column ahead.
+      cockpit: {
+        hip: { x: 0, y: 1.32, z: 0.6 },
+        recline: 0.2,
+        heel: { y: 0.92, z: 0.05 },
+        wheel: { center: { x: 0, y: 1.72, z: 0.12 }, radius: 0.19, tilt: 0.75, ratio: 16 },
+      },
+      wheelBase: 2.9,
+      // Rigid axles: the front one bolted to the front frame (it steers with it), the rear one on coil springs.
+      axles: [
+        { z: -1.45, steer: 1, driven: false },
+        { z: 1.45, steer: 0, driven: true },
+      ],
+      track: 1.93,
+      wheelRadius: 0.8,
+      wheelWidth: 0.52,
+      // The rear coil springs, on the rear frame's sides.
+      springSpacing: 0.6,
+      // Rear spring tops, on the rear frame; the hubs at the chassis origin's height at rest.
+      mountHeight: 0.3,
+      fuel: {
+        capacity: 230,
+        idleFlow: 2,
+        fullFlow: 30,
+        fillRate: 60,
+        // In the rear frame, ahead of the counterweight; the filler on the hood's left flank.
+        tanks: [{ shape: 'box', center: { x: 0, y: -0.05, z: 2.5 }, size: { x: 1.1, y: 0.45, z: 0.5 } }],
+        filler: { x: -0.65, y: 0.6, z: 2.45 },
+      },
+    },
+    tuning: {
+      ...SHARED_DRIVE,
+      // Rear coil springs: about 7 cm of sag at rest, damping ratio ≈ 0.45 / 0.65; ±20 cm of travel.
+      stiffness: 35,
+      compression: 2.6,
+      relaxation: 3.8,
+      restLength: 0.37,
+      maxTravel: 0.2,
+      // No bar: the beam's springs and the front tires hold the roll.
+      antiRoll: 0,
+      rollCenter: 0.6,
+      frictionSlip: 1,
+      sideFriction: 1,
+      // 30 kN in 1st, 75 kN at stall through the converter (0.7 g): enough to spin the rear tires in 2WD.
+      engineForce: 7500,
+      maxSpeed: 10.3,
+      reverseRatio: 0.9,
+      reverseSpeed: 6.7,
+      lowRangeRatio: 2,
+      brake: 220,
+      handbrake: 500,
+      coastBrake: 25,
+      // ±40° at the hinge, in about 2 s lock to lock; a little less at speed.
+      maxSteer: 0.7,
+      highSpeedSteer: 0.45,
+      steerFadeSpeed: 10,
+      steerRate: 0.7,
     },
   },
   military: {

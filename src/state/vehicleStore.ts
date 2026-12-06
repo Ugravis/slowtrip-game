@@ -84,7 +84,7 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
   active: 'solidAxle',
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, workMode: false, ...DEFAULT_DRIVETRAIN }])) as Record<
+  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, workMode: false, ...DEFAULT_DRIVETRAIN, allWheelDrive: VEHICLES[id].spec.driveline.allWheelDriveAtStart === true }])) as Record<
     VehicleId,
     VehicleToggles
   >,

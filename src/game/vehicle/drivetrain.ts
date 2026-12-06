@@ -18,6 +18,8 @@ export interface DrivelineSpec {
   allWheelDrive: boolean
   /** Lockable cross-axle differentials. */
   diffLock: boolean
+  /** All-wheel drive engaged when the vehicle leaves the factory (the driver may still take it out). */
+  allWheelDriveAtStart?: boolean
 }
 
 /** Off-road driveline: all-wheel drive and lockers. */

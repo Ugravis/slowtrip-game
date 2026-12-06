@@ -2,7 +2,8 @@ import RAPIER, { type RigidBody, type World } from '@dimforge/rapier3d-compat'
 import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { attitudeOf, dot, rotate } from './attitude'
 import type { DriveInput } from './driveLogic'
-import { IndependentVehicle } from './independentVehicle'
+import type { IndependentVehicle } from './independentVehicle'
+import { createIndependentSim } from './articulatedVehicle'
 import { TrackedVehicle } from './trackedVehicle'
 import { SolidAxleVehicle } from './solidAxleVehicle'
 import type { VehicleSim } from './types'
@@ -151,7 +152,7 @@ export const createIndependent = (
 ): IndependentVehicle => {
   const { spec } = VEHICLES[id]
   if (spec.kind !== 'independent') throw new Error('spec')
-  return new IndependentVehicle(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
+  return createIndependentSim(world, RAPIER, createChassis(world, y, id), spec, tuning ?? VEHICLES[id].tuning)
 }
 
 /** A tracked vehicle (the carrier by default): one chassis body, road wheels sprung from it; `spec` overrides its own. */

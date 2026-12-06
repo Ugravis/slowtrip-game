@@ -245,16 +245,19 @@ describe('the tow driver of a vehicle nobody drives', () => {
 
 describe('tow points', () => {
   for (const id of VEHICLE_IDS)
-    it(`${id}: front and rear (centered) and both sides, each just outside its face of the body`, () => {
+    it(`${id}: front and rear (centered) and both sides or none, each just outside its face of the body`, () => {
       const { spec } = VEHICLES[id]
       const { min, max } = bodyBounds(spec)
       const at = (label: string) => spec.towPoints.find((t) => t.label === label)!.mount
-      expect(spec.towPoints.map((t) => t.label).sort()).toEqual(['front', 'left', 'rear', 'right'])
+      const labels = spec.towPoints.map((t) => t.label).sort()
+      // The wheel loader has none on its sides.
+      expect([['front', 'left', 'rear', 'right'], ['front', 'rear']]).toContainEqual(labels)
       expect(at('front').x).toBe(0)
       expect(at('rear').x).toBe(0)
       const near = (v: number, face: number) => expect(Math.abs(v - face)).toBeLessThan(0.1)
       near(at('front').z, min.z)
       near(at('rear').z, max.z)
+      if (labels.length === 2) return
       near(at('left').x, min.x)
       near(at('right').x, max.x)
     })
@@ -279,6 +282,7 @@ describe('tow points', () => {
     fastBogie: [1.1, 1.8],
     excavator: [0.9, 1.45],
     crawler: [0.75, 1.3],
+    loader: [0.6, 1.3],
   }
   for (const id of VEHICLE_IDS)
     it(`${id}: tow points ${HEIGHT[id][0]}-${HEIGHT[id][1]} m above the ground`, () => {

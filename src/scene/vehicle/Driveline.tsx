@@ -29,12 +29,12 @@ import { placeBetween } from './suspensionLayout'
 
 export const BLUE = '#2a6fdb'
 /** Engine output reaching this part. Shafts: white keeps the blue/white stripes as they are. */
-const DRIVEN_SHAFT = new Color('#ffffff')
-const DRIVEN_PART = new Color(BLUE)
+export const DRIVEN_SHAFT = new Color('#ffffff')
+export const DRIVEN_PART = new Color(BLUE)
 /** Disconnected from the engine (2WD front axle, etc.): dimmed, and the shafts stop. */
-const IDLE = new Color('#6b7076')
+export const IDLE = new Color('#6b7076')
 /** Differential locked. */
-const LOCKED = new Color('#d23c2c')
+export const LOCKED = new Color('#d23c2c')
 /** Engine block: stopped, cranking (pulses brighter as it nears starting), running, broken. */
 const ENGINE_OFF = new Color('#2a2f34')
 const ENGINE_CRANK = new Color('#f0a030')

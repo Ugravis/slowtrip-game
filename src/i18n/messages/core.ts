@@ -17,6 +17,7 @@ export const coreEn = {
   'vehicle.fastBogie': 'Fast bogie carrier',
   'vehicle.excavator': 'Medium excavator',
   'vehicle.crawler': 'Track loader',
+  'vehicle.loader': 'Wheel loader',
 
   'controls.driving':
     '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [A] work mode, [Q] / [D] swing (excavator), [Z] / [S] raise / lower the bed (tracked carrier) · [A] lock the turret (light tracked carrier) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
@@ -44,7 +45,7 @@ export const coreEn = {
   'welcome.title': 'Slow Trip',
   'welcome.subtitle': 'Off-road driving sandbox, early prototype.',
   'welcome.featuresTitle': 'What is in place',
-  'welcome.feature.fleet': '17 vehicles, from the GT3 to the 10x10 military truck and 6 tracked vehicles. 9 trailers, from the tank transporter to the tanker trailer (4 hitches: ball, hook, fifth-wheel, gooseneck, + 2 combined).',
+  'welcome.feature.fleet': '18 vehicles, from the GT3 to the 10x10 military truck and 6 tracked vehicles. 9 trailers, from the tank transporter to the tanker trailer (4 hitches: ball, hook, fifth-wheel, gooseneck, + 2 combined).',
   'welcome.feature.physics': 'Mechanics: suspension, tire grip and pressure, gearbox, all-wheel drive, diff lock, engine on/off, fuel and damage.',
   'welcome.feature.jobs': 'Winch, fuel station, repair workshop, vehicle storage management to deliver goods.',
   'welcome.feature.onFoot': 'Fitted-out, interactive vehicles, cockpit view with steering wheel and driver, third person, rear view and free flight.',
@@ -90,6 +91,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.fastBogie': 'Porteur rapide à bogies',
   'vehicle.excavator': 'Pelle mécanique moyenne',
   'vehicle.crawler': 'Chargeuse',
+  'vehicle.loader': 'Chargeuse sur pneus',
   'vehicle.van': 'Fourgon',
   'vehicle.van4x4': 'Fourgon 4x4',
 
@@ -119,7 +121,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'welcome.title': 'Slow Trip',
   'welcome.subtitle': 'Bac à sable de conduite tout-terrain, prototype.',
   'welcome.featuresTitle': 'Ce qui est en place',
-  'welcome.feature.fleet': '17 véhicules, de la GT3 au militaire 10x10 et 6 engins à chenilles. 9 remorques, du porte-chars à la remorque citerne (4 attelages différents : boule, crochet, sellette, col de cygne, + 2 combinés).',
+  'welcome.feature.fleet': '18 véhicules, de la GT3 au militaire 10x10 et 6 engins à chenilles. 9 remorques, du porte-chars à la remorque citerne (4 attelages différents : boule, crochet, sellette, col de cygne, + 2 combinés).',
   'welcome.feature.physics': 'Mécanique : suspensions, adhérence et pression des pneus, boîte, transmission intégrale, blocage de différentiel, allumer/éteindre le moteur, carburant et dégâts.',
   'welcome.feature.jobs': 'Treuil, station essence, atelier de réparation, gestion du stockage des véhicules pour livrer des marchandises.',
   'welcome.feature.onFoot': 'Véhicules aménagés et interactifs, vue cockpit avec volant et personnage, 3ème personne, vue arrière et vol libre.',
