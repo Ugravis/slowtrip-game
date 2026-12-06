@@ -7,6 +7,7 @@ import type { VehicleId } from '@/game/vehicle'
 import { fittedHitches, useFitStore } from '@/state/fitStore'
 import { useCargoStore } from '@/state/cargoStore'
 import { trailerOf } from '@/state/trailerStore'
+import { FIFTH_WHEEL, KitPart, WithKit, hitchPart } from '@/scene/parts/partsKit'
 import { metal } from './materials'
 
 const BALL_RADIUS = 0.025
@@ -39,18 +40,22 @@ const ballParts = (): BufferGeometry[] => [
   box(0.09, 0.045, 0.1, 0, -0.095, 0),
 ]
 
+/** A fifth wheel's riser under its plate: an adjustable one's rises by its step unless lowered. */
+const riserHeight = (kind: HitchSpec['kind'], lowered: boolean): number =>
+  kind === 'fifthCombined' ? (lowered ? 0.04 : FIFTH_WHEEL_STEP + 0.04) : 0.18
+
 /** Hitch geometry around its coupling point (origin), chassis axes. */
 const hitchGeometry = (kind: HitchSpec['kind'], lowered: boolean): BufferGeometry => {
   if (isFifthWheel(kind)) {
     // Saddle plate, its top on the coupling point; on an adjustable one, the riser under it.
     const plate = new CylinderGeometry(SADDLE_RADIUS, SADDLE_RADIUS, SADDLE_THICKNESS, 20).translate(0, -SADDLE_THICKNESS / 2, 0)
-    const riserHeight = kind === 'fifthCombined' ? (lowered ? 0.04 : FIFTH_WHEEL_STEP + 0.04) : 0.18
-    const riser = new BoxGeometry(0.7, riserHeight, 0.5).translate(0, -SADDLE_THICKNESS - riserHeight / 2, 0)
+    const riserH = riserHeight(kind, lowered)
+    const riser = new BoxGeometry(0.7, riserH, 0.5).translate(0, -SADDLE_THICKNESS - riserH / 2, 0)
     return merge([plate, riser])
   }
   if (kind === 'hook') return merge(hookParts({ x: 0, y: 0, z: 0 }))
-  // Gooseneck: a large ball standing on a plate bolted flush with the bed floor.
-  if (kind === 'gooseneck') return merge([new SphereGeometry(0.04, 10, 8), new CylinderGeometry(0.025, 0.03, 0.03, 8).translate(0, -0.035, 0), box(0.3, 0.015, 0.3, 0, -0.05, 0)])
+  // Gooseneck: a large ball on its neck, standing on a plate bolted on the bed floor (7 cm under the ball's center).
+  if (kind === 'gooseneck') return merge([new SphereGeometry(0.04, 10, 8), new CylinderGeometry(0.025, 0.03, 0.03, 8).translate(0, -0.045, 0), box(0.3, 0.008, 0.3, 0, -0.064, 0)])
   if (kind === 'ball') return merge([...ballParts(), box(0.06, 0.06, 0.25, 0, -0.1, -0.15)])
   // Combined, like a pintle hook with a ball: the ball on the jaw's outer end, the throat above it and
   // toward the vehicle (`COMBINED_HOOK_OFFSET`); a web joins the ball's seat to the jaw.
@@ -62,20 +67,38 @@ const hitchGeometry = (kind: HitchSpec['kind'], lowered: boolean): BufferGeometr
  * The vehicle's trailer hitch at its coupling point. `lowered`: an adjustable fifth wheel set to its
  * low level (a low semitrailer coupled), drawn that much lower.
  */
-export const HitchView = ({ hitch, lowered = false }: { hitch: HitchSpec; lowered?: boolean }) => {
+export const HitchView = ({ hitch, lowered = false, kit = false }: { hitch: HitchSpec; lowered?: boolean; kit?: boolean }) => {
   const material = useMemo(() => metal(isFifthWheel(hitch.kind) ? '#3b3f45' : '#c9ccd1', 0.45), [hitch.kind])
   const geometry = useMemo(() => hitchGeometry(hitch.kind, lowered), [hitch.kind, lowered])
   useEffect(() => () => material.dispose(), [material])
   useEffect(() => () => geometry.dispose(), [geometry])
   const { x, y, z } = hitch.mount
-  return <mesh geometry={geometry} material={material} position={[x, y - (lowered ? FIFTH_WHEEL_STEP : 0), z]} />
+  const position = [x, y - (lowered ? FIFTH_WHEEL_STEP : 0), z] as const
+  const drawn = <mesh geometry={geometry} material={material} position={position} />
+  if (isFifthWheel(hitch.kind)) {
+    // The kit's plate on the coupling point, its riser fitted under it (the drawn one's box).
+    const riser = riserHeight(hitch.kind, lowered)
+    return (
+      <WithKit use={kit} fallback={drawn}>
+        <group position={position}>
+          <KitPart name={FIFTH_WHEEL.plate} fallback={drawn} />
+          <KitPart name={FIFTH_WHEEL.riser} position={[0, -SADDLE_THICKNESS - riser / 2, 0]} scale={[0.7, riser, 0.5]} />
+        </group>
+      </WithKit>
+    )
+  }
+  return (
+    <WithKit use={kit} fallback={drawn}>
+      <KitPart name={hitchPart(hitch.kind)} position={position} fallback={drawn} />
+    </WithKit>
+  )
 }
 
 /**
  * A vehicle's hitches, if it has any (the rear one, a gooseneck ball in the bed); an adjustable fifth
  * wheel drops while a low semitrailer is coupled.
  */
-export const VehicleHitch = ({ id }: { id: VehicleId }) => {
+export const VehicleHitch = ({ id, kit = false }: { id: VehicleId; kit?: boolean }) => {
   // Re-rendered when the garage changes the fit.
   useFitStore((s) => s.vehicles[id])
   const { hitch, gooseneck } = fittedHitches[id]
@@ -85,8 +108,8 @@ export const VehicleHitch = ({ id }: { id: VehicleId }) => {
   const lowered = hitch?.kind === 'fifthCombined' && trailer !== null && TRAILERS[trailer].spec.coupler.kind === 'fifthLow'
   return (
     <>
-      {hitch && <HitchView hitch={hitch} lowered={lowered} />}
-      {gooseneck && <HitchView hitch={gooseneck} />}
+      {hitch && <HitchView hitch={hitch} lowered={lowered} kit={kit} />}
+      {gooseneck && <HitchView hitch={gooseneck} kit={kit} />}
     </>
   )
 }

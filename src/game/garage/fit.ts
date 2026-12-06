@@ -46,6 +46,7 @@ export const HITCH_OPTIONS: Record<VehicleId, { rear: readonly (HitchKind | null
   independent: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: false },
   van4x4: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: false },
   solidAxle: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: true },
+  pickup: { rear: [null, 'ball', 'hook', 'combined'], gooseneck: true },
   truck: { rear: [null, 'hook', 'combined'], gooseneck: false },
   rigidTruck: { rear: [null, 'hook', 'combined'], gooseneck: false },
   military: { rear: [null, 'hook', 'combined'], gooseneck: false },

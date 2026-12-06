@@ -1,7 +1,7 @@
 import { useMemo, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { VEHICLES, VEHICLE_IDS, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
+import { VEHICLES, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
 import { ArticulatedVehicleBody } from './ArticulatedVehicleBody'
@@ -27,15 +27,16 @@ const centeredSpawn = (id: VehicleId, spawn: Vec3): Vec3 => {
   return { x: spawn.x - chassis.x, y: spawn.y, z: spawn.z - chassis.z - (print.minZ + print.maxZ) / 2 }
 }
 
-/** Every drivable vehicle, or only the active one (`solo`); the active one is chosen in the vehicle store (Tab). */
+/** The open map's vehicles, or only the active one (`solo`); the active one is chosen in the vehicle store (Tab). */
 export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Props) => {
   const active = useVehicleStore((s) => s.active)
+  const fleet = useVehicleStore((s) => s.fleet)
   const only = solo ? active : null
   const at = useMemo(() => (only ? centeredSpawn(only, spawn) : spawn), [only, spawn])
   const show = (id: VehicleId) => only === null || only === id
   return (
     <>
-      {VEHICLE_IDS.filter(show).map((id) => {
+      {fleet.filter(show).map((id) => {
         const { spec } = VEHICLES[id]
         const kind = spec.kind
         const Body =

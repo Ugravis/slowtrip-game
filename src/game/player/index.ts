@@ -16,10 +16,12 @@ export {
   type WalkState,
 } from './walkController'
 export {
+  DOOR_REACH,
   ENTER_REACH,
   distanceToBody,
   driverEye,
   exitSpots,
+  nearestDoor,
   nearestInReach,
   toWorld,
   type Bounds,

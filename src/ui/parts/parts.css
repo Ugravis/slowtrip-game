@@ -1,0 +1,63 @@
+.parts-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #2a2d33;
+  color: #e8eaed;
+  font: 13px system-ui, sans-serif;
+}
+
+.parts-page header {
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.parts-page header span {
+  margin-left: 8px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.parts-page canvas {
+  flex: 1;
+  touch-action: none;
+}
+
+.parts-label {
+  font: 11px ui-monospace, monospace;
+  color: #e8eaed;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.parts-page nav {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 16px;
+}
+
+.parts-page nav button {
+  padding: 4px 10px;
+  border: 1px solid #4a4e55;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.parts-page nav button.on {
+  background: #2a6fdb;
+  border-color: #2a6fdb;
+}
+
+/* Example tabs: whole mechanisms, set apart from the families. */
+.parts-page nav button.example {
+  border-style: dashed;
+}
+
+.parts-page nav button.example:first-of-type,
+.parts-page nav button:not(.example) + button.example {
+  margin-left: 12px;
+}

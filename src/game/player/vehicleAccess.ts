@@ -15,6 +15,8 @@ export interface Bounds {
 
 /** Horizontal distance from the body's outline within which E gets in, in meters. */
 export const ENTER_REACH = 1.6
+/** Horizontal distance from a door's handle within which the walker swings it, in meters. */
+export const DOOR_REACH = 1
 /** Gap left between the body and the walker when getting out, in meters. */
 const EXIT_GAP = 0.55
 
@@ -55,6 +57,25 @@ export const nearestInReach = <Id>(
     const d = distanceToBody(c.pose, c.bounds, x, z)
     if (d <= bestDistance) {
       best = c.id
+      bestDistance = d
+    }
+  }
+  return best
+}
+
+/**
+ * The door whose handle (chassis space, where it is now: see `DoorSet.handle`) is closest to a world XZ
+ * point, within `reach`: its index, or null.
+ */
+export const nearestDoor = (pose: VehiclePose, handles: readonly Vec3[], x: number, z: number, reach = DOOR_REACH): number | null => {
+  const l = toLocal(pose, x, z)
+  let best: number | null = null
+  let bestDistance = reach
+  for (let i = 0; i < handles.length; i++) {
+    const h = handles[i]!
+    const d = Math.hypot(h.x - l.x, h.z - l.z)
+    if (d <= bestDistance) {
+      best = i
       bestDistance = d
     }
   }

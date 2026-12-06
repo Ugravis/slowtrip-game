@@ -11,6 +11,40 @@ export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; 
   return head ? { x: side * head.x, y: head.y, z: head.z } : { x: side * LAMP_X, y: spec.lampY ?? LAMP_Y, z: bodyBounds(spec).min.z }
 }
 
+/** Lens materials (head, tail, the tail lamps' bar), in the fitted colors; unlit, a darker shade of them. */
+export interface LampLenses {
+  head: MeshBasicMaterial
+  tail: MeshBasicMaterial
+  bar: MeshBasicMaterial
+}
+
+export const useLampLenses = (on: boolean, headColor: string = FACTORY_HEAD, tailColor: string = FACTORY_TAIL): LampLenses => {
+  const lenses = useMemo(
+    () => ({
+      head: new MeshBasicMaterial({ color: '#5a5a50' }),
+      tail: new MeshBasicMaterial({ color: '#4a1010' }),
+      bar: new MeshBasicMaterial({ color: '#2b2e33' }),
+    }),
+    [],
+  )
+  useEffect(() => () => Object.values(lenses).forEach((m) => m.dispose()), [lenses])
+  useEffect(() => {
+    lenses.head.color.set(headColor)
+    lenses.tail.color.set(tailColor)
+    if (!on) {
+      lenses.head.color.multiplyScalar(UNLIT_SHADE)
+      lenses.tail.color.multiplyScalar(UNLIT_SHADE)
+    }
+  }, [on, lenses, headColor, tailColor])
+  return lenses
+}
+
+/** A vehicle's lens materials in the colors the garage fitted: a drawn model lights its own lamp parts with them. */
+export const useVehicleLenses = (id: VehicleId, on: boolean): LampLenses => {
+  const fit = useFitStore((s) => s.vehicles[id])
+  return useLampLenses(on, fit.headColor, fit.tailColor)
+}
+
 /**
  * Emissive head and tail lenses; the beams are cast by the shared pool (see `HeadlightBeams`). Tail
  * lenses only (`tailOnly`) on a trailer, lit with its towing vehicle's lights: no light cast either way.
@@ -30,29 +64,17 @@ export const Headlights = ({
   tailColor?: string
 }) => {
   const layout = useMemo(() => lampLayout(spec, tailOnly), [spec, tailOnly])
-  const lenses = useMemo(
-    () => ({
-      head: new MeshBasicMaterial({ color: '#5a5a50' }),
-      tail: new MeshBasicMaterial({ color: '#4a1010' }),
-      bar: new MeshBasicMaterial({ color: '#2b2e33' }),
-    }),
-    [],
-  )
-  useEffect(() => () => Object.values(lenses).forEach((m) => m.dispose()), [lenses])
-  useEffect(() => {
-    lenses.head.color.set(headColor)
-    lenses.tail.color.set(tailColor)
-    if (!on) {
-      lenses.head.color.multiplyScalar(UNLIT_SHADE)
-      lenses.tail.color.multiplyScalar(UNLIT_SHADE)
-    }
-  }, [on, lenses, headColor, tailColor])
+  const lenses = useLampLenses(on, headColor, tailColor)
 
   return (
     <group>
       {layout.head.map((p, k) => (
-        <mesh key={k} material={lenses.head} position={[p.x, p.y, p.z]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[HEAD_LAMP.radius, HEAD_LAMP.radius, HEAD_LAMP.depth, 14]} />
+        <mesh key={k} material={lenses.head} position={[p.x, p.y, p.z]} rotation-x={layout.headSize ? 0 : Math.PI / 2}>
+          {layout.headSize ? (
+            <boxGeometry args={[layout.headSize.x, layout.headSize.y, layout.headSize.z]} />
+          ) : (
+            <cylinderGeometry args={[HEAD_LAMP.radius, HEAD_LAMP.radius, HEAD_LAMP.depth, 14]} />
+          )}
         </mesh>
       ))}
       {layout.tail.map((b, k) => (

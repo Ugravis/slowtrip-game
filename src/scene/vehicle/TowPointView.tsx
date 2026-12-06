@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { BoxGeometry, CylinderGeometry, TorusGeometry, type BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { TowPointSpec } from '@/game/winch'
+import { KitPart, WithKit, towPointPart } from '@/scene/parts/partsKit'
 import { metal } from './materials'
 
 /** Recovery point: a red D-ring in a steel bracket. Tow eye: a steel ring on a short stem, screwed into the bumper. */
@@ -33,17 +34,24 @@ const towPointGeometry = (style: Style, { label, mount }: TowPointSpec): BufferG
 }
 
 /** The vehicle's tow points (see `VehicleSpecBase.towPoints`): one mesh each. Road cars get tow eyes. */
-export const TowPointView = ({ points, road }: { points: readonly TowPointSpec[]; road: boolean }) => {
+export const TowPointView = ({ points, road, kit = false }: { points: readonly TowPointSpec[]; road: boolean; kit?: boolean }) => {
   const style: Style = road ? 'eye' : 'recovery'
   const material = useMemo(() => metal(STYLES[style].color, 0.5), [style])
   const geometries = useMemo(() => points.map((p) => towPointGeometry(style, p)), [points, style])
   useEffect(() => () => material.dispose(), [material])
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries])
-  return (
+  const drawn = (
     <>
       {geometries.map((g, i) => (
         <mesh key={points[i]!.label} geometry={g} material={material} />
       ))}
     </>
+  )
+  return (
+    <WithKit use={kit} fallback={drawn}>
+      {points.map((p) => (
+        <KitPart key={p.label} name={towPointPart(road)} position={[p.mount.x, p.mount.y, p.mount.z]} rotation={[0, FACING[p.label], 0]} />
+      ))}
+    </WithKit>
   )
 }

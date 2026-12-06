@@ -269,6 +269,7 @@ describe('tow points', () => {
     sedan: [0.2, 0.45],
     independent: [0.6, 0.95],
     solidAxle: [0.55, 0.9],
+    pickup: [0.55, 0.9],
     van: [0.35, 0.75],
     van4x4: [0.5, 0.95],
     truck: [0.45, 0.9],
