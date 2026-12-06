@@ -1798,10 +1798,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     category: 'truck',
     spec: {
       kind: 'tracked',
-      name: 'Crawler tractor',
-      // A crawler loader's chassis without its arms and bucket: 4.6 m long, 2.6 m wide, 2.9 m tall; the
-      // engine at the back as a counterweight, the cab ahead of it; steel tracks on rigid frames. Ground at
-      // rest about 1 m under the chassis origin.
+      name: 'Track loader',
+      // A track loader's chassis (Cat 963 proportions) without its arms and bucket: 5.3 m long, 2.6 m wide,
+      // 3.35 m tall; no bodywork over the tracks, the hull between them; the cab just behind the middle, the
+      // engine under the hood behind it as a counterweight. Steel tracks on rigid frames. Ground at rest about
+      // 1 m under the chassis origin.
       mass: 18000,
       damageCapacity: 3200,
       driveline: { allWheelDrive: false, diffLock: false },
@@ -1809,37 +1810,39 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // 180 kW diesel, about 160 kW at the sprockets; 10 km/h, 5 km/h with twice the pull in low range.
       transmission: { kind: 'hydrostatic', power: 160000, maxForce: 170000, maxSpeed: 2.8, lowRangeRatio: 2 },
       centerOfMass: { x: 0, y: 0, z: 0.25 },
-      // Drawbar under the engine's counterweight.
-      hitch: { kind: 'hook', mount: { x: 0, y: -0.35, z: 2.25 } },
+      // Drawbar under the engine's counterweight, its back plate on the hull's rear face.
+      hitch: { kind: 'hook', mount: { x: 0, y: -0.3, z: 3.14 } },
       towPoints: [
-        { label: 'front', mount: { x: 0, y: -0.2, z: -2.25 } },
-        { label: 'rear', mount: { x: 0, y: -0.15, z: 2.22 } },
-        { label: 'left', mount: { x: -1.3, y: 0.1, z: 0 } },
-        { label: 'right', mount: { x: 1.3, y: 0.1, z: 0 } },
+        { label: 'front', mount: { x: 0, y: -0.2, z: -2.41 } },
+        { label: 'rear', mount: { x: 0, y: -0.1, z: 3.09 } },
+        { label: 'left', mount: { x: -0.81, y: 0.25, z: 0 } },
+        { label: 'right', mount: { x: 0.81, y: 0.25, z: 0 } },
       ],
-      // Diesel under the hood behind the cab, its tandem pump on its front.
+      // Diesel low in the rear hood, over the sprockets, the radiator behind it; its tandem pump on its front.
       engine: {
-        center: { x: 0, y: 0.65, z: 1.3 },
-        size: { x: 0.9, y: 0.8, z: 1.2 },
-        bay: { center: { x: 0, y: 0.72, z: 1.15 }, size: { x: 1.15, y: 0.95, z: 1.7 } },
+        center: { x: 0, y: 0.55, z: 2.05 },
+        size: { x: 0.9, y: 0.9, z: 1.0 },
+        bay: { center: { x: 0, y: 0.65, z: 2.05 }, size: { x: 1.2, y: 1.2, z: 1.1 } },
       },
-      frame: { bottom: -0.5, top: 0, front: -1.95, rear: 1.95 },
-      // In the fenders' ends.
-      lamps: { head: { x: 1.0, y: 0.12, z: -2.2 }, tail: { x: 1.0, y: 0.12, z: 2.2 } },
+      frame: { bottom: -0.4, top: 0, front: -2.2, rear: 2.9 },
+      // Work lamps on the cab roof's front corners; tail lamps on the rear hood's corners.
+      lamps: { head: { x: 0.52, y: 2.2, z: -0.42 }, tail: { x: 0.46, y: 1.1, z: 3.0 } },
       body: [
-        // Fenders and floor plate over the tracks.
-        { halfExtents: { x: 1.3, y: 0.12, z: 2.2 }, center: { x: 0, y: 0.12, z: 0 } },
-        // Cab, ahead.
-        { halfExtents: { x: 0.9, y: 0.95, z: 0.8 }, center: { x: 0, y: 1.19, z: -0.55 } },
-        // Engine hood, behind.
-        { halfExtents: { x: 0.6, y: 0.5, z: 0.85 }, center: { x: 0, y: 0.74, z: 1.15 } },
+        // Hull between the tracks, from the nose ahead of the idlers to the rear end 0.8 m past the sprockets.
+        { halfExtents: { x: 0.7, y: 0.425, z: 2.66 }, center: { x: 0, y: 0.025, z: 0.34 } },
+        // Front cowl over the hull, ahead of the cab (the loader towers' base, no arms).
+        { halfExtents: { x: 0.7, y: 0.2, z: 0.6 }, center: { x: 0, y: 0.65, z: -1.0 } },
+        // Cab, just behind the middle, as wide as the hull.
+        { halfExtents: { x: 0.72, y: 0.95, z: 0.94 }, center: { x: 0, y: 1.4, z: 0.54 } },
+        // Engine hood behind the cab, down to the rear end.
+        { halfExtents: { x: 0.64, y: 0.425, z: 0.76 }, center: { x: 0, y: 0.875, z: 2.24 } },
       ],
       // Upright seat left of the cab's middle, the controls ahead.
       cockpit: {
-        hip: { x: -0.35, y: 0.74, z: -0.45 },
+        hip: { x: -0.35, y: 0.95, z: 0.5 },
         recline: 0.2,
-        heel: { y: 0.29, z: -1.0 },
-        wheel: { center: { x: -0.35, y: 1.09, z: -0.87 }, radius: 0.17, tilt: 0.8, ratio: 18 },
+        heel: { y: 0.5, z: -0.05 },
+        wheel: { center: { x: -0.35, y: 1.3, z: 0.08 }, radius: 0.17, tilt: 0.8, ratio: 18 },
       },
       wheelBase: 2.52,
       // Seven track rollers a side, 0.42 m apart, on each rigid track frame.
@@ -1858,9 +1861,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         idleFlow: 3,
         fullFlow: 50,
         fillRate: 100,
-        // Under the cab, between the hoses.
-        tanks: [{ shape: 'box', center: { x: 0, y: -0.25, z: -0.4 }, size: { x: 0.46, y: 0.5, z: 1.8 } }],
-        filler: { x: -0.9, y: 0.24, z: -0.4 },
+        // At the front of the chassis, just under the cab's floor.
+        tanks: [{ shape: 'box', center: { x: 0, y: 0.2, z: 0.05 }, size: { x: 1.2, y: 0.4, z: 0.84 } }],
+        filler: { x: -0.72, y: 0.3, z: 0.4 },
       },
     },
     tuning: {
