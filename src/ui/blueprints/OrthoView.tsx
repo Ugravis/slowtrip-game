@@ -1,6 +1,7 @@
-import { memo, type ReactNode } from 'react'
-import { BLUEPRINT_LAYERS, boxCorners, partSpan, type Blueprint, type BlueprintPart } from '@/game/blueprint'
+import { memo, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
+import { BLUEPRINT_LAYERS, boxCorners, cylinderPoints, partSpan, type Blueprint, type BlueprintLayer, type BlueprintPart } from '@/game/blueprint'
 import type { Vec3 } from '@/game/core/math'
+import { useT } from '@/i18n'
 
 export type ViewId = 'side' | 'front' | 'top'
 export type GridMode = 'off' | 'm' | 'sub'
@@ -23,6 +24,17 @@ const DIM_ROOM = 0.45
 const HEIGHT_ROOM = 0.7
 const MARKER = 0.07
 const MINOR = 0.25
+/** Hover label: text size, padding, gap over the parts, in meters; the font is monospaced, each glyph this wide. */
+const TIP_FONT = 0.15
+const TIP_PAD = 0.05
+const TIP_GAP = 0.08
+const TIP_GLYPH = 0.6
+
+/** The layer of the part under the pointer, if any. */
+const layerAt = (e: PointerEvent): BlueprintLayer | null => {
+  const g = (e.target as Element).closest('[data-layer]')
+  return g ? (g.getAttribute('data-layer') as BlueprintLayer) : null
+}
 
 type Range = [number, number]
 
@@ -93,6 +105,10 @@ const Part = ({ axes, part }: { axes: Axes; part: BlueprintPart }) => {
       return <polygon points={pts.map((q) => q.join(',')).join(' ')} />
     }
     case 'cylinder': {
+      if (part.tiltX) {
+        const pts = hull(cylinderPoints(part).map((c) => project(axes, c)))
+        return <polygon points={pts.map((q) => q.join(',')).join(' ')} />
+      }
       if (part.axis !== depth) return rect()
       const [cx, cy] = project(axes, part.center)
       if (part.layer !== 'wheel') return <circle cx={cx} cy={cy} r={part.radius} />
@@ -112,6 +128,12 @@ const Part = ({ axes, part }: { axes: Axes; part: BlueprintPart }) => {
         return <path d={springPath(a, b, part.radius)} className="bp-spring" />
       }
       return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeWidth={part.radius * 2} className="bp-rod" />
+    }
+    case 'belt': {
+      // Seen from the side, its loop; otherwise the strip it covers.
+      if (depth !== 'x') return rect()
+      const d = part.path.map((q, i) => `${i ? 'L' : 'M'}${project(axes, { x: part.x, ...q }).join(' ')}`).join('')
+      return <path d={`${d}Z`} style={{ strokeWidth: part.thickness }} className="bp-belt" />
     }
     case 'point': {
       const [x, y] = project(axes, part.at)
@@ -185,9 +207,36 @@ const grow = (box: [Range, Range], size: { width: number; height: number }, midU
   return [around(box[0], size.width, midU), around(box[1], size.height, (box[1][0] + box[1][1]) / 2)]
 }
 
+/** The part's name over every part of its layer in the view, centered, kept inside the view. */
+const HoverTip = ({ axes, parts, text, box }: { axes: Axes; parts: BlueprintPart[]; text: string; box: [Range, Range] }) => {
+  const { u, v } = axes
+  let u0 = Infinity
+  let u1 = -Infinity
+  let top = Infinity
+  for (const p of parts) {
+    const su = signed(partSpan(p, u[0]), u[1])
+    u0 = Math.min(u0, su[0])
+    u1 = Math.max(u1, su[1])
+    top = Math.min(top, signed(partSpan(p, v[0]), v[1])[0])
+  }
+  const width = text.length * TIP_FONT * TIP_GLYPH + TIP_PAD * 2
+  const height = TIP_FONT + TIP_PAD * 2
+  const x = Math.min(Math.max((u0 + u1) / 2 - width / 2, box[0][0]), box[0][1] - width)
+  const y = Math.max(top - TIP_GAP - height, box[1][0])
+  return (
+    <g className="bp-tip" aria-hidden>
+      <rect x={x} y={y} width={width} height={height} rx={0.04} />
+      <text x={x + width / 2} y={y + height / 2} textAnchor="middle" dominantBaseline="central">
+        {text}
+      </text>
+    </g>
+  )
+}
+
 /**
  * One orthographic view of a blueprint, in meters (viewBox), drawn at `PX_PER_M`. Each layer is a group
- * classed `bp-l-<layer>`: the page's stylesheet colors and dims them.
+ * classed `bp-l-<layer>`: the page's stylesheet colors and dims them. Hovered (tapped on touch), a part's
+ * layer stands out, the others fade, its name over it.
  */
 export const OrthoView = memo(function OrthoView({
   view,
@@ -220,7 +269,23 @@ export const OrthoView = memo(function OrthoView({
   const box = frame ? grow(natural, frame, (us[0] + us[1]) / 2) : natural
   const width = box[0][1] - box[0][0]
   const height = box[1][1] - box[1][0]
-  const byLayer = BLUEPRINT_LAYERS.map((layer) => ({ layer, parts: blueprint.parts.filter((p) => p.layer === layer) })).filter((l) => l.parts.length)
+  const t = useT()
+  const [hover, setHover] = useState<BlueprintLayer | null>(null)
+  const byLayer = useMemo(
+    () => BLUEPRINT_LAYERS.map((layer) => ({ layer, parts: blueprint.parts.filter((p) => p.layer === layer) })).filter((l) => l.parts.length),
+    [blueprint],
+  )
+  // Drawn once per blueprint and view (`axes` follows them): a hover only switches classes.
+  const drawn = useMemo(
+    () =>
+      byLayer.map(({ layer, parts }) => ({
+        layer,
+        parts,
+        node: parts.map((p, i) => <Part key={i} axes={axes} part={p} />),
+      })),
+    [byLayer, view, facing],
+  )
+  const hovered = hover ? drawn.find((l) => l.layer === hover) : undefined
   const below = vs[1] + DIM_ROOM * 0.7
 
   return (
@@ -230,6 +295,11 @@ export const OrthoView = memo(function OrthoView({
         style={{ width: width * PX_PER_M }}
         role="img"
         aria-label={title}
+        data-hover={hovered ? '' : undefined}
+        onPointerOver={(e) => e.pointerType !== 'touch' && setHover(layerAt(e))}
+        onPointerLeave={(e) => e.pointerType !== 'touch' && setHover(null)}
+        // Touch: a tap shows the part, a tap beside it hides it.
+        onPointerDown={(e) => e.pointerType === 'touch' && setHover(layerAt(e))}
       >
         {grid !== 'off' && (
           <g className="bp-grid">
@@ -240,11 +310,9 @@ export const OrthoView = memo(function OrthoView({
         {/* Ground line (side, front) or center line (top, front). */}
         {view !== 'top' && <path className="bp-ground" d={`M${box[0][0]} 0H${box[0][1]}`} />}
         {view !== 'side' && <path className="bp-axis" d={view === 'top' ? `M${box[0][0]} 0H${box[0][1]}` : `M0 ${box[1][0]}V${box[1][1]}`} />}
-        {byLayer.map(({ layer, parts }) => (
-          <g key={layer} className={`bp-l bp-l-${layer}`}>
-            {parts.map((p, i) => (
-              <Part key={i} axes={axes} part={p} />
-            ))}
+        {drawn.map(({ layer, node }) => (
+          <g key={layer} className={`bp-l bp-l-${layer}${layer === hover ? ' is-hot' : ''}`} data-layer={layer}>
+            {node}
           </g>
         ))}
         {view === 'side' && <Dim a={[us[0], below]} b={[us[1], below]} value={us[1] - us[0]} />}
@@ -256,6 +324,7 @@ export const OrthoView = memo(function OrthoView({
         <text className="bp-view-title" x={box[0][0] + 0.1} y={box[1][0] + 0.22}>
           {title}
         </text>
+        {hovered && <HoverTip axes={axes} parts={hovered.parts} text={t(`bp.layer.${hovered.layer}`)} box={box} />}
       </svg>
     </figure>
   )

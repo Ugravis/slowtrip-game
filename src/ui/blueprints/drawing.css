@@ -15,6 +15,16 @@
   background: var(--bp-pill-on);
   border-color: var(--bp-accent);
 }
+/* Excluded: red, struck through. */
+.bp-pill.is-off {
+  background: rgb(210 60 44 / 0.18);
+  border-color: var(--bp-back);
+  text-decoration: line-through;
+}
+.bp-pill__icon {
+  vertical-align: -2px;
+  margin-right: 5px;
+}
 
 .bp-view {
   margin: 0;
@@ -56,8 +66,43 @@
 }
 
 /* Parts: each layer sets --c (color) and --fo (fill strength); dashed layers get their dashes from `layerCss`. */
+/* Faded by the legend (--dim, see `layerCss`) and by a hover on another layer (--hov). */
 .bp-l {
-  transition: opacity 0.15s;
+  opacity: calc(var(--dim, 1) * var(--hov, 1));
+  transition: opacity 0.2s ease;
+}
+svg[data-hover] .bp-l {
+  --hov: 0.18;
+}
+svg[data-hover] .bp-l.is-hot {
+  --hov: 1;
+}
+.bp-tip {
+  pointer-events: none;
+  animation: bp-tip-in 0.15s ease-out;
+}
+@keyframes bp-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-l {
+    transition: none;
+  }
+  .bp-tip {
+    animation: none;
+  }
+}
+.bp-tip rect {
+  fill: var(--bp-sheet);
+  stroke: var(--bp-line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.bp-tip text {
+  fill: var(--bp-text);
+  font: 0.15px var(--bp-font);
 }
 .bp-l rect,
 .bp-l circle,
@@ -79,6 +124,17 @@
 .bp-l .bp-rod {
   stroke: var(--c);
   stroke-linecap: round;
+}
+.bp-l .bp-belt-swatch {
+  fill: none;
+  stroke-width: 2.4;
+}
+/* Track belt seen from the side: a band as thick as the belt, in meters. */
+.bp-l .bp-belt {
+  fill: none;
+  vector-effect: none;
+  stroke-linejoin: round;
+  stroke-opacity: 0.8;
 }
 .bp-l .bp-spring {
   fill: none;

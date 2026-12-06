@@ -2,10 +2,13 @@ import type { Vec3 } from '@/game/core/math'
 import { rampPose, slideDepth, stepRampBox, type CouplerKind, type HitchKind, type TrailerDefinition, type TrailerLook, type TrailerSpec } from '@/game/trailer'
 import {
   DIFF_DROP,
+  HEAD_LAMP,
   buildDrivelineLayout,
   buildFrameLayout,
   buildTrackDriveLayout,
   buildWheelSpecs,
+  lampLayout,
+  seatBoxes,
   totalMass,
   type Box,
   type VehicleCategory,
@@ -13,6 +16,7 @@ import {
   type TrackedSpec,
   type VehicleSpec,
   type VehicleTuning,
+  type VehicleUse,
 } from '@/game/vehicle'
 
 /**
@@ -27,21 +31,29 @@ export const BLUEPRINT_LAYERS = [
   'bay',
   'cargo',
   'fitout',
+  'seat',
   'frame',
+  'hinge',
+  'slewRing',
   'stand',
   'ramp',
   'fuel',
   'axle',
   'suspension',
+  'damper',
   'wheel',
+  'track',
   'halfShaft',
   'propshaft',
   'differential',
   'transfer',
   'gearbox',
   'hydraulic',
+  'ram',
   'engine',
   'winch',
+  'beacon',
+  'lamp',
   'hitch',
   'coupler',
   'towPoint',
@@ -52,8 +64,13 @@ export type BlueprintLayer = (typeof BLUEPRINT_LAYERS)[number]
 export type BlueprintShape =
   /** A box, tilted `tiltX` radians about +X (positive points +Z down) when given. */
   | { shape: 'box'; center: Vec3; size: Vec3; tiltX?: number }
-  /** A cylinder lying along X (wheels, axle tubes) or Z (saddle tanks). */
-  | { shape: 'cylinder'; axis: 'x' | 'z'; center: Vec3; radius: number; length: number }
+  /**
+   * A cylinder along X (wheels, axle tubes), Y (slewing rings) or Z (saddle tanks, steering wheels), tilted
+   * `tiltX` radians about +X like a box when given.
+   */
+  | { shape: 'cylinder'; axis: 'x' | 'y' | 'z'; center: Vec3; radius: number; length: number; tiltX?: number }
+  /** A track belt round its wheels at `x`: its center line in the side's (z, y) plane, closed. */
+  | { shape: 'belt'; x: number; width: number; thickness: number; path: { y: number; z: number }[] }
   /** A shaft or a coil-over, between two points. */
   | { shape: 'rod'; from: Vec3; to: Vec3; radius: number }
   /** A mounting point (tow eye, fairlead, hitch, filler, center of mass): drawn as a marker. */
@@ -68,7 +85,7 @@ export interface Blueprint {
   max: Vec3
   /** Chassis origin height above the ground at rest. */
   rideHeight: number
-  /** Lowest point of anything but the wheels and stands, above the ground. */
+  /** Lowest point of anything but the wheels, tracks and stands, above the ground. */
   groundClearance: number
 }
 
@@ -79,6 +96,16 @@ const SPRING_RADIUS = 0.085
 /** Torsion arms and bars, bogie beams, rigid track frames. */
 const ARM_RADIUS = 0.05
 const DIFF_SIZE = 0.22
+/** Track belt thickness, as `TrackedRig` draws it: the road wheels' radius includes it. */
+const BELT_THICKNESS = 0.06
+/** Dampers on tracks' torsion arms, as `TrackedRig` draws them: radius, share of the way down the arm, bracket over the hub. */
+const DAMPER_RADIUS = 0.045
+const DAMPER_AT = 0.6
+const DAMPER_RISE = 0.35
+/** Belt arcs' points round each wheel. */
+const BELT_SEGMENTS = 48
+/** Steering wheel rim's thickness. */
+const STEERING_WHEEL_DEPTH = 0.05
 
 type Definition = VehicleDefinition | TrailerDefinition
 
@@ -125,6 +152,24 @@ export const boxCorners = (center: Vec3, size: Vec3, tiltX = 0): Vec3[] => {
   return out
 }
 
+/** Points round both end faces of a cylinder, tilted: its outline in any view is their hull. */
+export const cylinderPoints = (p: Extract<BlueprintShape, { shape: 'cylinder' }>, segments = 16): Vec3[] => {
+  const c = Math.cos(p.tiltX ?? 0)
+  const s = Math.sin(p.tiltX ?? 0)
+  const [a, b] = p.axis === 'x' ? (['y', 'z'] as const) : p.axis === 'y' ? (['x', 'z'] as const) : (['x', 'y'] as const)
+  const out: Vec3[] = []
+  for (const end of [-1, 1])
+    for (let k = 0; k < segments; k++) {
+      const t = (k / segments) * Math.PI * 2
+      const l = { x: 0, y: 0, z: 0 }
+      l[p.axis] = (end * p.length) / 2
+      l[a] = Math.cos(t) * p.radius
+      l[b] = Math.sin(t) * p.radius
+      out.push({ x: p.center.x + l.x, y: p.center.y + l.y * c - l.z * s, z: p.center.z + l.y * s + l.z * c })
+    }
+  return out
+}
+
 /** The part's extent along one axis. */
 export const partSpan = (p: BlueprintShape, k: 'x' | 'y' | 'z'): [number, number] => {
   switch (p.shape) {
@@ -134,6 +179,10 @@ export const partSpan = (p: BlueprintShape, k: 'x' | 'y' | 'z'): [number, number
       return [Math.min(...v), Math.max(...v)]
     }
     case 'cylinder': {
+      if (p.tiltX) {
+        const v = cylinderPoints(p).map((c) => c[k])
+        return [Math.min(...v), Math.max(...v)]
+      }
       const half = k === p.axis ? p.length / 2 : p.radius
       return [p.center[k] - half, p.center[k] + half]
     }
@@ -141,6 +190,11 @@ export const partSpan = (p: BlueprintShape, k: 'x' | 'y' | 'z'): [number, number
       return [Math.min(p.from[k], p.to[k]) - p.radius, Math.max(p.from[k], p.to[k]) + p.radius]
     case 'point':
       return [p.at[k], p.at[k]]
+    case 'belt': {
+      if (k === 'x') return [p.x - p.width / 2, p.x + p.width / 2]
+      const v = p.path.map((q) => q[k])
+      return [Math.min(...v) - p.thickness / 2, Math.max(...v) + p.thickness / 2]
+    }
   }
 }
 
@@ -153,6 +207,8 @@ const moved = (p: BlueprintPart, dy: number): BlueprintPart => {
       return { ...p, from: shift(p.from, dy), to: shift(p.to, dy) }
     case 'point':
       return { ...p, at: shift(p.at, dy) }
+    case 'belt':
+      return { ...p, path: p.path.map((q) => ({ y: q.y + dy, z: q.z })) }
   }
 }
 
@@ -184,10 +240,14 @@ const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart)
       const seat = spec.kind !== 'solidAxle' ? y : y + spec.seatY
       if (spec.kind !== 'tracked' || (spec.suspension.kind === 'coil' && !spec.bogies))
         add({ layer: 'suspension', shape: 'rod', from: { x: side * spec.springSpacing, y: top, z: axle.z }, to: { x: side * spec.springSpacing, y: seat, z: axle.z }, radius: SPRING_RADIUS })
-      add({ layer: 'wheel', shape: 'cylinder', axis: 'x', center: { x: side * halfTrack, y, z: axle.z }, radius: spec.wheelRadius, length: spec.wheelWidth })
+      const radius = spec.kind === 'tracked' ? spec.wheelRadius - BELT_THICKNESS : spec.wheelRadius
+      add({ layer: 'wheel', shape: 'cylinder', axis: 'x', center: { x: side * halfTrack, y, z: axle.z }, radius, length: spec.wheelWidth })
     }
   })
-  if (spec.kind === 'tracked') runningGearParts(spec, hubY, add)
+  if (spec.kind === 'tracked') {
+    runningGearParts(spec, hubY, add)
+    beltParts(spec, hubY, add)
+  }
   for (const w of spec.winches ?? []) add({ layer: 'winch', shape: 'point', at: { ...w.mount } })
   for (const t of spec.towPoints) add({ layer: 'towPoint', shape: 'point', at: { ...t.mount } })
 }
@@ -199,7 +259,15 @@ const chassisParts = (spec: VehicleSpec, hubY: number[], add: (p: BlueprintPart)
 const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintPart) => void): void => {
   const susp = spec.suspension
   const zs = spec.axles.map((a) => a.z)
-  const rod = (layer: 'axle' | 'suspension', from: Vec3, to: Vec3, radius: number): void => add({ layer, shape: 'rod', from, to, radius })
+  const rod = (layer: 'axle' | 'suspension' | 'damper', from: Vec3, to: Vec3, radius: number): void => add({ layer, shape: 'rod', from, to, radius })
+  // From the arm, part way to the hub (or the beam's middle), up to a bracket on the hull.
+  const damper = (x: number, pivot: Vec3, end: { y: number; z: number }, restY: number): void =>
+    rod(
+      'damper',
+      { x, y: pivot.y + (end.y - pivot.y) * DAMPER_AT, z: pivot.z + (end.z - pivot.z) * DAMPER_AT },
+      { x, y: restY + DAMPER_RISE, z: pivot.z + (end.z - pivot.z) * DAMPER_AT },
+      DAMPER_RADIUS,
+    )
   for (const side of [-1, 1]) {
     const x = side * spec.springSpacing
     if (susp.kind === 'torsion' && !spec.bogies) {
@@ -209,6 +277,7 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
         const pivot = { x, y: hubY[a]! + sn * susp.armLength, z: z - c * susp.armLength }
         rod('axle', pivot, { x, y: hubY[a]!, z }, ARM_RADIUS)
         if (side < 0) rod('axle', pivot, { ...pivot, x: -x }, ARM_RADIUS)
+        if (susp.damped.includes(a)) damper(x, pivot, { y: hubY[a]!, z }, hubY[a]!)
       })
     }
     if (spec.bogies)
@@ -220,6 +289,7 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
           const pivot = { x, y: mid.y + Math.sin(susp.armAngle) * susp.armLength, z: mid.z - Math.cos(susp.armAngle) * susp.armLength }
           rod('axle', pivot, mid, ARM_RADIUS)
           if (side < 0) rod('axle', pivot, { ...pivot, x: -x }, ARM_RADIUS)
+          if (susp.damped.includes(a)) damper(x, pivot, mid, mid.y)
         } else rod('suspension', { ...mid, y: spec.mountHeight }, mid, SPRING_RADIUS)
       }
     // Rigid frames: oscillating ones reach back to their hinge, welded ones span the road wheels only.
@@ -231,6 +301,80 @@ const runningGearParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintP
     // Oscillating: the equalizer bar across the noses and the pivot shaft at the back. Welded: two cross beams.
     const across = susp.maxAngle > 0 ? [zs[0]!, susp.pivotZ] : [zs[0]! + 0.6, zs[zs.length - 1]! - 0.6]
     for (const z of across) rod('axle', { x: -x, y, z }, { x, y, z }, ARM_RADIUS)
+  }
+}
+
+/** Convex hull of (z, y) points, counterclockwise (monotone chain). */
+const hull2 = (pts: { y: number; z: number }[]): { y: number; z: number }[] => {
+  const p = [...pts].sort((a, b) => a.z - b.z || a.y - b.y)
+  const cross = (o: { y: number; z: number }, a: { y: number; z: number }, b: { y: number; z: number }) => (a.z - o.z) * (b.y - o.y) - (a.y - o.y) * (b.z - o.z)
+  const half = (list: { y: number; z: number }[]) => {
+    const out: { y: number; z: number }[] = []
+    for (const q of list) {
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, q) <= 0) out.pop()
+      out.push(q)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(p), ...half([...p].reverse())]
+}
+
+/**
+ * Sprocket and idler at the belt's ends, and the belt round them and the road wheels, at rest on flat ground:
+ * taut, the hull of the wheels grown by half its thickness (smooth arcs, straight runs tangent to them).
+ */
+const beltParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintPart) => void): void => {
+  const half = BELT_THICKNESS / 2
+  const wheels = [
+    ...[spec.sprocket, spec.idler].map((w) => ({ y: w.y, z: w.z, r: w.radius + half })),
+    ...spec.axles.map((a, i) => ({ y: hubY[i]!, z: a.z, r: spec.wheelRadius - half })),
+  ]
+  const path = hull2(
+    wheels.flatMap((w) =>
+      Array.from({ length: BELT_SEGMENTS }, (_, k) => {
+        const t = (k / BELT_SEGMENTS) * Math.PI * 2
+        return { z: w.z + Math.cos(t) * w.r, y: w.y + Math.sin(t) * w.r }
+      }),
+    ),
+  )
+  for (const side of [-1, 1]) {
+    const x = (side * spec.track) / 2
+    for (const w of [spec.sprocket, spec.idler]) add({ layer: 'wheel', shape: 'cylinder', axis: 'x', center: { x, y: w.y, z: w.z }, radius: w.radius, length: spec.wheelWidth })
+    add({ layer: 'track', shape: 'belt', x, width: spec.wheelWidth, thickness: BELT_THICKNESS, path })
+  }
+}
+
+/** Head and tail lamps (see `lampLayout`): a trailer's tail lamps only. */
+const lampParts = (spec: VehicleSpec, tailOnly: boolean, add: (p: BlueprintPart) => void): void => {
+  const lamps = lampLayout(spec, tailOnly)
+  for (const h of lamps.head) add({ layer: 'lamp', shape: 'cylinder', axis: 'z', center: { ...h }, radius: HEAD_LAMP.radius, length: HEAD_LAMP.depth })
+  for (const b of [...lamps.tail, ...(lamps.bar ? [lamps.bar] : [])]) add({ layer: 'lamp', shape: 'box', center: { ...b.center }, size: { ...b.size } })
+}
+
+/** Driver's seat and steering wheel, as `CockpitView` draws them; beacons; slewing ring; rams at rest. */
+const equipmentParts = (spec: VehicleSpec, add: (p: BlueprintPart) => void): void => {
+  if (spec.cockpit) {
+    for (const b of seatBoxes(spec.cockpit)) add({ layer: 'seat', shape: 'box', center: { ...b.center }, size: { ...b.size }, tiltX: b.tilt || undefined })
+    const w = spec.cockpit.wheel
+    add({ layer: 'seat', shape: 'cylinder', axis: 'z', center: { ...w.center }, radius: w.radius, length: STEERING_WHEEL_DEPTH, tiltX: -w.tilt })
+  }
+  for (const b of spec.beacons ?? []) add({ layer: 'beacon', shape: 'point', at: { ...b } })
+  if (spec.kind === 'tracked' && spec.swingRing) {
+    const r = spec.swingRing
+    add({ layer: 'slewRing', shape: 'cylinder', axis: 'y', center: { x: 0, y: r.y, z: r.z ?? 0 }, radius: r.radius, length: r.height })
+  }
+  if (spec.tipper) {
+    const { ram, hinge, gate, body } = spec.tipper
+    add({ layer: 'ram', shape: 'rod', from: { ...ram.base }, to: { ...ram.rod }, radius: ram.radius })
+    // The bed's hinge pin across the frame's rear, and the tailgate's along its top, both as wide as the bed.
+    const width = Math.max(...body.map((i) => spec.body[i]!.halfExtents.x)) * 2
+    for (const h of [hinge, ...(gate ? [gate.hinge] : [])]) add({ layer: 'hinge', shape: 'cylinder', axis: 'x', center: { x: 0, y: h.y, z: h.z }, radius: Math.max(h.radius, 0.04), length: width })
+  }
+  // Steering rams either side of the hinge.
+  if (spec.kind === 'independent' && spec.articulation) {
+    const { base, rod, radius } = spec.articulation.ram
+    for (const side of [-1, 1]) add({ layer: 'ram', shape: 'rod', from: { ...base, x: side * Math.abs(base.x) }, to: { ...rod, x: side * Math.abs(rod.x) }, radius })
   }
 }
 
@@ -309,8 +453,12 @@ export const buildBlueprint = ({ spec, tuning }: Definition): Blueprint => {
   const add = (p: BlueprintPart): void => void parts.push(p)
   const hubY = restHubY(spec, tuning)
   chassisParts(spec, hubY, add)
+  lampParts(spec, isTrailer(spec), add)
   if (isTrailer(spec)) trailerParts(spec, add)
-  else drivelineParts(spec, hubY, add)
+  else {
+    drivelineParts(spec, hubY, add)
+    equipmentParts(spec, add)
+  }
   add({ layer: 'centerOfMass', shape: 'point', at: { ...spec.centerOfMass } })
 
   // Wheels on the ground: the lowest hub decides.
@@ -325,7 +473,7 @@ export const buildBlueprint = ({ spec, tuning }: Definition): Blueprint => {
       lo[k] = Math.min(lo[k], a)
       hi[k] = Math.max(hi[k], b)
     }
-    if (p.layer !== 'wheel' && p.layer !== 'stand' && p.shape !== 'point') groundClearance = Math.min(groundClearance, partSpan(p, 'y')[0])
+    if (p.layer !== 'wheel' && p.layer !== 'track' && p.layer !== 'stand' && p.shape !== 'point') groundClearance = Math.min(groundClearance, partSpan(p, 'y')[0])
   }
   return { parts: placed, min: lo, max: hi, rideHeight, groundClearance }
 }
@@ -339,11 +487,17 @@ const suspensionOf = (spec: VehicleSpec): Suspension => {
   return spec.suspension.kind === 'torsion' ? 'tracksTorsion' : spec.suspension.kind === 'rigid' ? 'tracksRigid' : 'tracksCoil'
 }
 
+/** The config's category, but tracks and an articulated frame first. */
+export type VehicleClass = VehicleCategory | 'tracked' | 'articulated'
+
 /** What the blueprint page filters vehicles on, all read from the configs. */
 export interface VehicleTraits {
   kind: 'vehicle'
-  category: VehicleCategory
+  category: VehicleClass
+  use: VehicleUse | null
   suspension: Suspension
+  /** Hydrostatic travel motors, or a gearbox and shafts. */
+  transmission: 'mechanical' | 'hydrostatic'
   /** Wheels, then driven wheels in two-wheel drive or all of them with all-wheel drive: "6x4". */
   formula: string
   axleCount: number
@@ -360,6 +514,11 @@ export interface VehicleTraits {
   /** A room fitted out inside (see `InteriorSpec`). */
   fitout: boolean
   rearSteer: boolean
+  /** Hydraulic rams: a tipper's, an articulated frame's steering. */
+  rams: boolean
+  beacons: boolean
+  /** Road wheels paired on bogies. */
+  bogies: boolean
   totalMass: number
 }
 
@@ -369,8 +528,10 @@ export const vehicleTraits = (def: VehicleDefinition): VehicleTraits => {
   const driven = spec.driveline.allWheelDrive ? wheels : spec.axles.filter((a) => a.driven).length * 2
   return {
     kind: 'vehicle',
-    category: def.category,
+    category: spec.kind === 'tracked' ? 'tracked' : spec.kind === 'independent' && spec.articulation ? 'articulated' : def.category,
+    use: def.use ?? null,
     suspension: suspensionOf(spec),
+    transmission: spec.kind === 'tracked' && spec.transmission.kind === 'hydrostatic' ? 'hydrostatic' : 'mechanical',
     formula: `${wheels}x${driven}`,
     axleCount: spec.axles.length,
     allWheelDrive: spec.driveline.allWheelDrive,
@@ -383,6 +544,9 @@ export const vehicleTraits = (def: VehicleDefinition): VehicleTraits => {
     cargo: spec.cargo !== undefined,
     fitout: spec.interior !== undefined,
     rearSteer: spec.rearSteerCenter !== undefined && spec.axles.some((a) => a.rearSteer),
+    rams: spec.tipper !== undefined || (spec.kind === 'independent' && spec.articulation !== undefined),
+    beacons: (spec.beacons?.length ?? 0) > 0,
+    bogies: spec.kind === 'tracked' && spec.bogies !== undefined,
     totalMass: totalMass(spec),
   }
 }

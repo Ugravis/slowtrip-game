@@ -1,6 +1,7 @@
 export {
   BLUEPRINT_LAYERS,
   boxCorners,
+  cylinderPoints,
   buildBlueprint,
   isTrailer,
   partSpan,
@@ -10,6 +11,8 @@ export {
   type BlueprintLayer,
   type BlueprintPart,
   type TrailerTraits,
+  type Suspension,
   type TrailerUse,
+  type VehicleClass,
   type VehicleTraits,
 } from './blueprint'

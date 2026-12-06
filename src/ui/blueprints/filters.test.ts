@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { trailerTraits, vehicleTraits } from '@/game/blueprint'
 import { TRAILER_IDS, TRAILERS } from '@/game/trailer'
 import { VEHICLE_IDS, VEHICLES } from '@/game/vehicle'
-import { buildFilterGroups, matches, sortItems, togglePill, type KindFilter, type Selection } from './filters'
+import { buildFilterGroups, dropPill, matches, sortItems, togglePill, type KindFilter, type MatchMode, type Selection } from './filters'
 
 const fleet = [
   ...VEHICLE_IDS.map((id) => ({ id: id as string, traits: vehicleTraits(VEHICLES[id]), length: 0 })),
   ...TRAILER_IDS.map((id) => ({ id: id as string, traits: trailerTraits(TRAILERS[id]), length: 0 })),
 ]
 const groups = buildFilterGroups(fleet.map((v) => v.traits))
-const pick = (selection: Selection, kind: KindFilter = 'all') => fleet.filter((v) => matches(groups, selection, kind, v.traits)).map((v) => v.id)
+const pick = (selection: Selection, kind: KindFilter = 'all', exclude: Selection = {}, mode: MatchMode = 'any') =>
+  fleet.filter((v) => matches(groups, selection, exclude, mode, kind, v.traits)).map((v) => v.id)
 
 describe('blueprint filters', () => {
   it('keeps everything with nothing selected, one kind with its pill', () => {
@@ -25,6 +26,37 @@ describe('blueprint filters', () => {
   it('a vehicle pill hides the trailers, a trailer pill the vehicles', () => {
     expect(pick({ category: ['car'] })).toEqual(['gt3', 'sedan'])
     expect(pick({ use: ['liquid'] })).toEqual(['highSemi'])
+  })
+
+  it('sorts tracks and articulated frames apart, uses across both kinds', () => {
+    expect(pick({ category: ['articulated'] })).toEqual(['loader'])
+    expect(pick({ category: ['tracked'] })).not.toContain('loader')
+    expect(pick({ category: ['truck'] }).some((id) => pick({ category: ['tracked'] }).includes(id))).toBe(false)
+    expect(pick({ use: ['military'] }).sort()).toEqual(['fastTracked', 'military'])
+    expect(pick({ suspension: ['none'] })).toEqual(expect.arrayContaining(['crawler', 'excavator']))
+  })
+
+  it('one pill for five axles and more, vehicles and trailers alike', () => {
+    const axles = groups.find((g) => g.id === 'axles')!
+    expect(axles.options.at(-1)!.id).toBe('5+')
+    expect(pick({ axles: ['5+'] })).toContain('military')
+    expect(pick({ axles: ['1'] }).length).toBeGreaterThan(0)
+  })
+
+  it('excluded pills hide what passes them', () => {
+    const tracked = pick({ category: ['tracked'] })
+    expect(pick({}, 'vehicle', { category: ['tracked'] }).some((id) => tracked.includes(id))).toBe(false)
+    expect(pick({ category: ['tracked'] }, 'all', { use: ['military'] })).not.toContain('fastTracked')
+  })
+
+  it('all: every pressed pill, none when they rule each other out', () => {
+    expect(pick({ category: ['tracked'], use: ['military'] }, 'all', {}, 'all')).toEqual(['fastTracked'])
+    expect(pick({ equipment: ['rams', 'beacons'] }, 'all', {}, 'all').sort()).toEqual(['carrier', 'loader'])
+    expect(pick({ category: ['car', 'van'] }, 'all', {}, 'all')).toEqual([])
+  })
+
+  it('drops a pill from a selection', () => {
+    expect(dropPill({ category: ['car', 'van'] }, 'category', 'car')).toEqual({ category: ['van'] })
   })
 
   it('single picks unless cumulative', () => {

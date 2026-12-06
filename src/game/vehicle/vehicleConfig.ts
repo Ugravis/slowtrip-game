@@ -548,8 +548,12 @@ const RANGER_DRIVE = {
 /** What a vehicle is for, shown on the blueprint page: road car, off-roader, van or truck. */
 export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
 
+/** What a work or service vehicle is for: a building site's machines, the army's. */
+export type VehicleUse = 'work' | 'military'
+
 export interface VehicleDefinition {
   category: VehicleCategory
+  use?: VehicleUse
   spec: VehicleSpec & { cockpit: CockpitSpec }
   tuning: VehicleTuning
 }
@@ -1197,6 +1201,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   bogieCarrier: {
     category: 'truck',
+    use: 'work',
     spec: {
       kind: 'tracked',
       name: 'Bogie tracked carrier',
@@ -1583,6 +1588,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   carrier: {
     category: 'truck',
+    use: 'work',
     spec: {
       kind: 'tracked',
       name: 'Tracked carrier',
@@ -1698,6 +1704,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   fastTracked: {
     category: 'truck',
+    use: 'military',
     spec: {
       kind: 'tracked',
       name: 'Light tracked carrier',
@@ -1808,6 +1815,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   crawler: {
     category: 'truck',
+    use: 'work',
     spec: {
       kind: 'tracked',
       name: 'Track loader',
@@ -1899,6 +1907,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   excavator: {
     category: 'truck',
+    use: 'work',
     spec: {
       kind: 'tracked',
       name: 'Medium excavator',
@@ -1999,6 +2008,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   loader: {
     category: 'truck',
+    use: 'work',
     spec: {
       kind: 'independent',
       name: 'Wheel loader',
@@ -2124,6 +2134,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
   },
   military: {
     category: 'truck',
+    use: 'military',
     spec: {
       kind: 'solidAxle',
       name: 'Military 10x10',

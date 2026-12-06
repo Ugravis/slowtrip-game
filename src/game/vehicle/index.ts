@@ -19,8 +19,10 @@ export {
   type VehicleId,
   type VehicleSpec,
   type VehicleTuning,
+  type VehicleUse,
   type WheelSpec,
 } from './vehicleConfig'
+export { HEAD_LAMP, LAMP_X, LAMP_Y, lampLayout, type LampBox, type LampLayout } from './lampLayout'
 export { DIFF_DROP, RAIL_X, armPivotY, buildDrivelineLayout, buildFrameLayout, frameRails, type Box, type DrivelineLayout, type FrameLayout } from './drivelineLayout'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
 export { factorySpringScales } from './suspension'
