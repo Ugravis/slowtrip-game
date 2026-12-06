@@ -149,6 +149,25 @@ describe('TrackedVehicle', () => {
     expect(Math.abs(headingOf(sim.chassis.rotation()) - h0)).toBeLessThan(0.03)
   })
 
+  it('keeps turning the same way when the throttle is let go backing up', () => {
+    const world = createFlatWorld()
+    const sim = createTracked(world)
+    run(world, sim, T, 1)
+    run(world, sim, T, 4, drive(-1, 1))
+    // Backing up, the nose swings away from the steer: counter-clockwise seen from above.
+    expect(sim.chassis.angvel().y).toBeGreaterThan(0)
+    run(world, sim, T, 0.3, drive(0, 1))
+    expect(sim.forwardSpeed()).toBeLessThan(-0.2)
+    expect(sim.chassis.angvel().y).toBeGreaterThan(0)
+    // Stopped, still the same way until the steer is let go; then a fresh pivot turns toward it.
+    run(world, sim, T, 4, drive(0, 1))
+    expect(Math.abs(sim.forwardSpeed())).toBeLessThan(0.2)
+    expect(sim.chassis.angvel().y).toBeGreaterThan(0)
+    run(world, sim, T, 1, IDLE)
+    run(world, sim, T, 2, drive(0, 1))
+    expect(sim.chassis.angvel().y).toBeLessThan(0)
+  })
+
   it('turns the cab wheel with the steer', () => {
     const world = createFlatWorld()
     const sim = createTracked(world)

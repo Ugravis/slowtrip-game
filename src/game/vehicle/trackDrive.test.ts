@@ -63,6 +63,21 @@ describe('mechanical track drive', () => {
     expect(Math.abs(yaw)).toBeGreaterThan(0.2)
     expect(Math.hypot(sim.chassis.translation().x, sim.chassis.translation().z)).toBeLessThan(1)
   })
+
+  it('keeps turning the same way, backing up then stopped, until the steer is let go', () => {
+    const world = createFlatWorld()
+    const sim = createTracked(world, 1.1, undefined, 'fastTracked')
+    run(world, sim, T, 1)
+    run(world, sim, T, 4, drive(-1, 1))
+    // Backing up, the nose swings away from the steer: counter-clockwise seen from above.
+    expect(sim.chassis.angvel().y).toBeGreaterThan(0)
+    run(world, sim, T, 16, drive(0, 1))
+    expect(Math.abs(sim.forwardSpeed())).toBeLessThan(0.3)
+    expect(sim.chassis.angvel().y).toBeGreaterThan(0)
+    run(world, sim, T, 1, drive(0))
+    run(world, sim, T, 2, drive(0, 1))
+    expect(sim.chassis.angvel().y).toBeLessThan(0)
+  })
 })
 
 describe('obstacles', () => {
