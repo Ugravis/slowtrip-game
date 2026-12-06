@@ -15,7 +15,7 @@ export const coreEn = {
   'vehicle.bogieCarrier': 'Bogie tracked carrier',
   'vehicle.fastTracked': 'Fast tracked carrier',
   'vehicle.fastBogie': 'Fast bogie carrier',
-  'vehicle.excavator': 'Excavator undercarriage',
+  'vehicle.excavator': 'Medium excavator',
   'vehicle.crawler': 'Track loader',
 
   'controls.driving':
@@ -82,7 +82,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.bogieCarrier': 'Porteur à bogies',
   'vehicle.fastTracked': 'Chenillé rapide',
   'vehicle.fastBogie': 'Porteur rapide à bogies',
-  'vehicle.excavator': 'Châssis de pelle',
+  'vehicle.excavator': 'Pelle mécanique moyenne',
   'vehicle.crawler': 'Chargeuse',
   'vehicle.van': 'Fourgon',
   'vehicle.van4x4': 'Fourgon 4x4',

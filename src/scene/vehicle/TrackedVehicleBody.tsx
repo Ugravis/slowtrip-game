@@ -18,6 +18,9 @@ import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
 import { TrackedRig } from './TrackedRig'
 import { CockpitView } from './CockpitView'
+import { metal } from './materials'
+
+const SWING_RING_MATERIAL = metal('#3a3f45', 0.6)
 
 interface Props {
   id: VehicleId
@@ -68,6 +71,11 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
         <VehicleHitch id={id} />
         <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
         <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+        {spec.swingRing && (
+          <mesh position={[0, spec.swingRing.y, 0]} material={SWING_RING_MATERIAL}>
+            <cylinderGeometry args={[spec.swingRing.radius, spec.swingRing.radius, spec.swingRing.height, 32]} />
+          </mesh>
+        )}
       </group>
     </RigidBody>
   )

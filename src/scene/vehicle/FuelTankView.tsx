@@ -37,7 +37,11 @@ export const FuelTankView = ({ id, spec }: { id: VehicleId; spec: VehicleSpec })
       neckMid: cap.clone().add(top).multiplyScalar(0.5),
       // The cylinder stands along +Y: turn it onto the cap-to-tank direction.
       neckQuat: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), top.clone().sub(cap).normalize()),
-      cap: new CylinderGeometry(0.05, 0.05, 0.04, 12).rotateZ(Math.PI / 2),
+      // On a flank, facing sideways; over the tank's top (within its width), lying flat.
+      cap:
+        Math.abs(cap.x - top.x) < tanks[0]!.size.x / 2 && cap.y >= top.y
+          ? new CylinderGeometry(0.05, 0.05, 0.04, 12)
+          : new CylinderGeometry(0.05, 0.05, 0.04, 12).rotateZ(Math.PI / 2),
       shellMat: ghost('#c8d2da'),
       fuelMat: ghost(FUEL_COLOR),
       capMat: metal(FUEL_COLOR, 0.4),
