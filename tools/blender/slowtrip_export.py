@@ -13,6 +13,10 @@ DOORS = ('frontLeft', 'frontRight', 'rearLeft', 'rearRight', 'tailgate')
 PARTS = ('lamp_head', 'lamp_tail', 'flap_fuel')
 
 def run():
+    # A missing palette image exports a texture-less, all white model: stop instead.
+    img = next((n.image for n in PAL_M.node_tree.nodes if n.type == 'TEX_IMAGE'), None) if PAL_M.use_nodes else None
+    if img is None or not (img.packed_file or os.path.exists(bpy.path.abspath(img.filepath))):
+        raise RuntimeError(f"palette image not found: {img.filepath if img else 'none'} (keep it beside the .blend)")
     s = bpy.context.scene
     for k in list(s.keys()):
         if k.startswith('door_'): s[k] = 0.0
