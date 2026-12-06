@@ -4,6 +4,7 @@ import type { Vec3 } from '@/game/core/math'
 import { VEHICLES, VEHICLE_IDS, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
+import { ArticulatedVehicleBody } from './ArticulatedVehicleBody'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
 import { TrackedVehicleBody } from './TrackedVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
@@ -35,8 +36,10 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Pro
   return (
     <>
       {VEHICLE_IDS.filter(show).map((id) => {
-        const kind = VEHICLES[id].spec.kind
-        const Body = kind === 'independent' ? IndependentVehicleBody : kind === 'tracked' ? TrackedVehicleBody : SolidAxleVehicleBody
+        const { spec } = VEHICLES[id]
+        const kind = spec.kind
+        const Body =
+          kind === 'independent' ? (spec.articulation ? ArticulatedVehicleBody : IndependentVehicleBody) : kind === 'tracked' ? TrackedVehicleBody : SolidAxleVehicleBody
         return <Body key={id} id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
       })}
       <HeadlightBeams chassisRefs={chassisRefs} />

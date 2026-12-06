@@ -40,6 +40,7 @@ const MAKERS: Record<VehicleId, (w: RAPIER.World) => ReturnType<typeof createInd
   fastBogie: (w) => createTracked(w, 1.1, undefined, 'fastBogie'),
   excavator: (w) => createTracked(w, 1.1, undefined, 'excavator'),
   crawler: (w) => createTracked(w, 1.1, undefined, 'crawler'),
+  loader: (w) => createIndependent(w, 1.0, undefined, 'loader'),
 }
 
 const TRACTORS: VehicleId[] = ['tractor', 'heavyTractor', 'rigidTruck']

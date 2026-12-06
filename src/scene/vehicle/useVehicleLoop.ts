@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
-import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, headingToward, onHouse, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, headingToward, isArticulated, onFrontFrame, onHouse, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
@@ -187,12 +187,14 @@ export const useVehicleLoop = (
     // Tow points follow the chassis, asleep or not: other winches pick and pull them.
     vehicleChassis[id] = s.chassis
     vehicleSims[id] = s
-    // Those on a slewing house swing with it.
+    // Those on a slewing house swing with it, those on an articulated front frame with it.
     const towSpecs = VEHICLES[id].spec.towPoints
     const swing = vehicleSlew[id]
+    const art = isArticulated(s) ? s : null
     vehicleTowPoints[id].forEach((t, i) => {
       const mount = towSpecs[i]!.mount
       if (swing && t.carrier && onHouse(swing.ring, mount.y)) swingPoint(swing.angle, mount, t.carrier.mount, pivotZOf(swing.ring))
+      else if (art && t.carrier && onFrontFrame(art.articulationSpec, mount.z)) swingPoint(art.angle, mount, t.carrier.mount, art.articulationSpec.pivotZ)
       placeTowAnchor(t, s.chassis)
     })
     // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.

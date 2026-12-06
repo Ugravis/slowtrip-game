@@ -5,6 +5,7 @@ export {
   bodyBounds,
   buildWheelSpecs,
   totalMass,
+  type ArticulationSpec,
   type AxleLayout,
   type BodyVolume,
   type IndependentSpec,
@@ -57,6 +58,7 @@ export {
 } from './cockpit'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
+export { ArticulatedVehicle, createIndependentSim, isArticulated, onFrontFrame } from './articulatedVehicle'
 export { TrackedVehicle } from './trackedVehicle'
 export { HydrostaticDrive, mixTracks, type HydrostaticSpec } from './hydrostatic'
 export { buildTrackDriveLayout, type TrackDriveLayer, type TrackDrivePart } from './trackDriveLayout'

@@ -54,11 +54,11 @@ describe('driver seat, every vehicle', () => {
     const pose = updateDriverPose(c, 0, createDriverPose())
     const eye = cockpitEye(c)
 
-    it(`${id}: eyes in the cab, the head under its roof, the driver on the left`, () => {
+    it(`${id}: eyes in the cab, the head under its roof, the driver on the left or in the middle`, () => {
       const cab = spec.body.find((v) => inside(eye, v))
       expect(cab, id).toBeDefined()
       expect(eye.y + 0.13, id).toBeLessThan(cab!.center.y + cab!.halfExtents.y)
-      expect(c.hip.x).toBeLessThan(0)
+      expect(c.hip.x).toBeLessThanOrEqual(0)
       // Outer shoulder inside the cab's side (an offset cab beside the engine included).
       expect(c.hip.x - BODY.shoulderHalfWidth - 0.06, id).toBeGreaterThan(cab!.center.x - cab!.halfExtents.x)
     })

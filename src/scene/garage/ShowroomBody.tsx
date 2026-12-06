@@ -16,6 +16,8 @@ import { FuelTankView } from '@/scene/vehicle/FuelTankView'
 import { TrailerTailLights, VehicleHeadlights } from '@/scene/vehicle/Headlights'
 import { VehicleHitch } from '@/scene/vehicle/HitchView'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
+import type { ArticulatedSpec } from '@/scene/vehicle/ArticulatedRig'
+import { ArticulatedFrames } from '@/scene/vehicle/ArticulatedVehicleBody'
 import { TrackedRig } from '@/scene/vehicle/TrackedRig'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from '@/scene/vehicle/SolidAxleRig'
 import { InteriorModel } from '@/scene/vehicle/InteriorView'
@@ -74,6 +76,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const spec = VEHICLES[id].spec
   useHotspots(poses[0], spec.interior)
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
+  const articulated = spec.kind === 'independent' && spec.articulation ? (spec as ArticulatedSpec) : null
   const axleRefs = useMemo(() => spec.axles.map(() => ({ current: null }) as RefObject<Group | null>), [spec])
   const springTops = useMemo(() => (solid ? springAnchors(solid).map((a) => a.top) : []), [solid])
   // A dump bed draws its own volumes, tipped as it stands.
@@ -88,7 +91,13 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
       <Placed pose={poses[0]} groupRef={chassisRef}>
         {/* Faint while the fit-out is the subject; the room and the load bay stay as they are. */}
         <DimGroup dim={dim} again={lights}>
-          {fixed ? <ShellBoxes volumes={fixed} /> : <BodyShell spec={spec} />}
+          {articulated ? (
+            <ArticulatedFrames spec={articulated} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          ) : fixed ? (
+            <ShellBoxes volumes={fixed} />
+          ) : (
+            <BodyShell spec={spec} />
+          )}
           {tipper && (
             <TipperView spec={spec} tipper={tipper}>
               <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
@@ -99,11 +108,11 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
           <VehicleHeadlights id={id} spec={spec} on={lights} />
           <FuelTankView id={id} spec={spec} />
           {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
-          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
+          {!articulated && <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />}
           <VehicleHitch id={id} />
-          {spec.kind === 'independent' && <IndependentRig spec={spec} sim={sim} />}
+          {spec.kind === 'independent' && !articulated && <IndependentRig spec={spec} sim={sim} />}
           <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
-          {spec.kind === 'tracked' ? (
+          {articulated ? null : spec.kind === 'tracked' ? (
             <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={null} />
           ) : (
             <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
