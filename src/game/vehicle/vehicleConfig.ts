@@ -10,6 +10,7 @@ import { CAMPER_FITOUT, CAMPER_GARAGE } from '@/game/interior/camperFitout'
 import type { InteriorSpec } from '@/game/interior/interiorSpec'
 import type { HitchSpec } from '@/game/trailer/hitch'
 import type { CockpitSpec } from './cockpit'
+import type { TipperSpec } from '@/game/mechanism'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -93,6 +94,8 @@ interface VehicleSpecBase {
   winches?: WinchSpec[]
   /** Load bay, if the vehicle has room to haul goods: the race car has none. */
   cargo?: CargoBaySpec
+  /** A dump bed tipped back in work mode (A, then Z / S), its load bay in it; with a gate swinging from its top, if any. */
+  tipper?: TipperSpec
   /** A room the walker can step into through its doors (a camper fit-out), if any. */
   interior?: InteriorSpec
   /**
@@ -1591,6 +1594,15 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         { halfExtents: { x: 0.7, y: 0.9, z: 0.9 }, center: { x: -0.8, y: 1.35, z: -2.5 } },
         // Engine hood, front right.
         { halfExtents: { x: 0.7, y: 0.5, z: 1.15 }, center: { x: 0.8, y: 0.95, z: -2.25 } },
+        // Dump bed behind the cab and the engine (see `tipper`): floor, sides, headboard, its two sills resting on
+        // the deck (the ram lies between them, under the floor), gate.
+        { halfExtents: { x: 1.45, y: 0.05, z: 2.05 }, center: { x: 0, y: 0.8, z: 1.35 } },
+        { halfExtents: { x: 0.03, y: 0.39, z: 2.05 }, center: { x: -1.42, y: 1.24, z: 1.35 } },
+        { halfExtents: { x: 0.03, y: 0.39, z: 2.05 }, center: { x: 1.42, y: 1.24, z: 1.35 } },
+        { halfExtents: { x: 1.39, y: 0.44, z: 0.03 }, center: { x: 0, y: 1.29, z: -0.67 } },
+        { halfExtents: { x: 0.08, y: 0.14, z: 2.05 }, center: { x: -0.7, y: 0.61, z: 1.35 } },
+        { halfExtents: { x: 0.08, y: 0.14, z: 2.05 }, center: { x: 0.7, y: 0.61, z: 1.35 } },
+        { halfExtents: { x: 1.39, y: 0.37, z: 0.03 }, center: { x: 0, y: 1.23, z: 3.37 } },
       ],
       // Upright seat in the cab, the controls ahead.
       cockpit: {
@@ -1599,8 +1611,21 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         heel: { y: 0.5, z: -2.95 },
         wheel: { center: { x: -0.8, y: 1.3, z: -2.82 }, radius: 0.17, tilt: 0.8, ratio: 18 },
       },
-      // Flat deck behind the cab and the engine.
-      cargo: { center: { x: 0, y: 0.85, z: 1.3 }, halfExtents: { x: 1.45, y: 0.4, z: 2.05 }, maxMass: 12000, maxVolume: 14 },
+      // Inside the dump bed, up to its sides' top: about 8.6 m³, 8 usable.
+      cargo: { center: { x: 0, y: 1.24, z: 1.35 }, halfExtents: { x: 1.38, y: 0.39, z: 1.99 }, maxMass: 12000, maxVolume: 8 },
+      // Rear tipper: hinged under the floor's back edge, 50° in about 12 s up and 9 s down. Underbody lift: one
+      // single-stage ram lying between the sills, from a bracket on the deck to a lug under the floor. The gate
+      // hangs from the sides' tops: latched with the bed down, free once it lifts.
+      tipper: {
+        body: [3, 4, 5, 6, 7, 8],
+        hinge: { y: 0.75, z: 3.4, radius: 0.05 },
+        maxAngle: 0.87,
+        raiseRate: 0.075,
+        lowerRate: 0.1,
+        accel: 0.15,
+        ram: { base: { x: 0, y: 0.56, z: 0.6 }, rod: { x: 0, y: 0.63, z: 2.0 }, stages: 2, radius: 0.09, step: 0.035 },
+        gate: { body: 9, hinge: { y: 1.63, z: 3.37, radius: 0.035 }, maxOpen: 1.2, latchAngle: 0.05 },
+      },
       // First to last road wheel.
       wheelBase: 3.5,
       // Six road wheels a side, 0.7 m apart, none steered, all driven through the belt.

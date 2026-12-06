@@ -28,7 +28,7 @@ import {
 } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { vehicleOdometers } from '@/state/statsStore'
-import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleSlew, vehicleTelemetry } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleSlew, vehicleTelemetry, vehicleTipper } from '@/state/vehicleStore'
 import {
   detachTowsOn,
   isDriven,
@@ -94,6 +94,8 @@ export const useVehicleLoop = (
   const camera = useThree((s) => s.camera)
   /** A turret's aim: the camera's direction, world then chassis space (by the chassis' inverse rotation); the heading it last gave. */
   const look = useRef({ dir: new Vector3(), inverse: { x: 0, y: 0, z: 0, w: 1 }, local: { x: 0, y: 0, z: 0 }, target: 0 })
+  // Gravity's direction in chassis space, for a dump bed's swinging gate.
+  const down = useRef({ inverse: { x: 0, y: 0, z: 0, w: 1 }, local: { x: 0, y: 0, z: 0 } })
   const uprightToken = useVehicleStore((s) => s.uprightToken)
   const handledUpright = useRef(uprightToken)
   const teleport = useVehicleStore((s) => s.teleport)
@@ -230,11 +232,13 @@ export const useVehicleLoop = (
     const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
     // Nobody at the wheel of a vehicle on a cable: a driver steers it along the cable and brakes gently when it slackens.
     let { forward: throttle, strafe: steer } = axes
-    // Work mode: the tracks hold, Q / D swing the house instead (with the engine running, see below). A turret
-    // following the camera leaves the tracks alone; A locks it instead.
+    // Work mode: the tracks hold, Q / D swing the house instead, Z / S tip the dump bed (with the engine running, see
+    // below). A turret following the camera leaves the tracks alone; A locks it instead.
     const slew = vehicleSlew[id]
     const turret = slew !== null && slewControlOf(slew.ring) === 'camera'
-    const working = slew !== null && !turret && vehicles[id].workMode
+    const tipper = vehicleTipper[id]
+    const swinging = slew !== null && !turret && vehicles[id].workMode
+    const working = swinging || (tipper !== null && vehicles[id].workMode)
     if (working) {
       throttle = 0
       steer = 0
@@ -293,7 +297,24 @@ export const useVehicleLoop = (
       slew!.track(l.target, running, world.timestep)
     } else {
       // Q swings left, D right: the house turns counterclockwise seen from above for a negative strafe.
-      slew?.step(working ? -axes.strafe : 0, running, world.timestep)
+      slew?.step(swinging ? -axes.strafe : 0, running, world.timestep)
+    }
+    if (tipper) {
+      // Z raises the bed, S lowers it; its gate swings under gravity, as the chassis leans.
+      tipper.step(working ? axes.forward : 0, running, world.timestep)
+      if (tipper.gate) {
+        const q = s.chassis.rotation()
+        const d = down.current
+        d.inverse.x = -q.x
+        d.inverse.y = -q.y
+        d.inverse.z = -q.z
+        d.inverse.w = q.w
+        d.local.x = 0
+        d.local.y = -1
+        d.local.z = 0
+        rotateByQuat(d.inverse, d.local, d.local)
+        tipper.gate.step(tipper.angle, d.local.y, d.local.z, world.timestep)
+      }
     }
     // Y / H drive the winches selected in the menu, this vehicle's or, hooked to the driven one, remote;
     // the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
@@ -314,8 +335,8 @@ export const useVehicleLoop = (
     else fuel.consume(0, world.timestep)
     vehicleOdometers[id].step(s.forwardSpeed(), running, world.timestep)
     if (!isActive) return
-    // Work mode: Q / D swing the house, Z / S do nothing.
-    const pedal = Math.abs(working ? axes.strafe : axes.forward) > THROTTLE_DEADZONE
+    // Work mode: Q / D swing the house, Z / S tip the bed; neither drives.
+    const pedal = (working ? Math.max(swinging ? Math.abs(axes.strafe) : 0, tipper ? Math.abs(axes.forward) : 0) : Math.abs(axes.forward)) > THROTTLE_DEADZONE
     writeTelemetry(vehicleTelemetry, id, s, !working && handbrake && pedal, fuel, running)
     vehicleTelemetry.crank = ignition.progress
     vehicleTelemetry.crankFailed = ignition.failed

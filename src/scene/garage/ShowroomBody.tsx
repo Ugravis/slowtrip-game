@@ -5,7 +5,9 @@ import type { InteriorSpec } from '@/game/interior'
 import { toWorld } from '@/game/vehicle/attitude'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
-import { BodyShell } from '@/scene/vehicle/BodyShell'
+import { BodyShell, ShellBoxes } from '@/scene/vehicle/BodyShell'
+import { SwingRingView } from '@/scene/vehicle/SlewGroup'
+import { TipperView, tippedVolumes } from '@/scene/vehicle/TipperView'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
 import { ChassisFrame } from '@/scene/vehicle/ChassisFrame'
 import { CockpitView } from '@/scene/vehicle/CockpitView'
@@ -26,7 +28,7 @@ import { vehicleCargo } from '@/state/cargoStore'
 import { trailerCargo, trailers, vehicleSims } from '@/state/trailerStore'
 import { useFitStore } from '@/state/fitStore'
 import { garageView, showroomDoors, useGarageStore } from '@/state/garageStore'
-import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleTipper } from '@/state/vehicleStore'
 
 /**
  * A frozen simulation that never says it sleeps: the rigs skip a sleeping body's frame, and the
@@ -74,13 +76,25 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
   const axleRefs = useMemo(() => spec.axles.map(() => ({ current: null }) as RefObject<Group | null>), [spec])
   const springTops = useMemo(() => (solid ? springAnchors(solid).map((a) => a.top) : []), [solid])
+  // A dump bed draws its own volumes, tipped as it stands.
+  const tipper = vehicleTipper[id]
+  const fixed = useMemo(() => {
+    const tipped = tippedVolumes(spec)
+    return tipped.size > 0 ? spec.body.filter((_, i) => !tipped.has(i)) : null
+  }, [spec])
   if (!live || !poses[0]) return null
   return (
     <>
       <Placed pose={poses[0]} groupRef={chassisRef}>
         {/* Faint while the fit-out is the subject; the room and the load bay stay as they are. */}
         <DimGroup dim={dim} again={lights}>
-          <BodyShell spec={spec} />
+          {fixed ? <ShellBoxes volumes={fixed} /> : <BodyShell spec={spec} />}
+          {tipper && (
+            <TipperView spec={spec} tipper={tipper}>
+              <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+            </TipperView>
+          )}
+          {spec.kind === 'tracked' && spec.swingRing && <SwingRingView ring={spec.swingRing} />}
           {solid && <ChassisFrame spec={spec} anchors={springTops} />}
           <VehicleHeadlights id={id} spec={spec} on={lights} />
           <FuelTankView id={id} spec={spec} />
@@ -95,7 +109,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
             <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
           )}
         </DimGroup>
-        <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+        {!tipper && <CargoBayView hold={vehicleCargo[id]} vehicle={id} />}
         {spec.interior && <InteriorModel spec={spec.interior} doors={showroomDoors(spec.interior)} woodColor={furniture} key={layout} />}
       </Placed>
       {solid && (
