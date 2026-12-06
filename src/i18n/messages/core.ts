@@ -15,8 +15,8 @@ export const coreEn = {
   'vehicle.bogieCarrier': 'Bogie tracked carrier',
   'vehicle.fastTracked': 'Fast tracked carrier',
   'vehicle.fastBogie': 'Fast bogie carrier',
-  'vehicle.excavator': 'Excavator undercarriage',
-  'vehicle.crawler': 'Crawler tractor',
+  'vehicle.excavator': 'Medium excavator',
+  'vehicle.crawler': 'Track loader',
 
   'controls.driving':
     '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
@@ -82,8 +82,8 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.bogieCarrier': 'Porteur à bogies',
   'vehicle.fastTracked': 'Chenillé rapide',
   'vehicle.fastBogie': 'Porteur rapide à bogies',
-  'vehicle.excavator': 'Châssis de pelle',
-  'vehicle.crawler': 'Tracteur à chenilles',
+  'vehicle.excavator': 'Pelle mécanique moyenne',
+  'vehicle.crawler': 'Chargeuse',
   'vehicle.van': 'Fourgon',
   'vehicle.van4x4': 'Fourgon 4x4',
 

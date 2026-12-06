@@ -4,7 +4,8 @@ import type { TrackedSpec } from './vehicleConfig'
 /**
  * Where a tracked vehicle's drive components sit, chassis space, as the game and the blueprint draw them.
  * Hydrostatic: a tandem pump on the engine (one section per track), a hose along each side of the frame
- * from the pump's underside to the travel motor in each sprocket's hub. Mechanical: the gearbox behind
+ * from the pump's underside to the travel motor in each sprocket's hub (under a slewing house, bundled in
+ * one tube down through the ring's axis, split under it). Mechanical: the gearbox behind
  * the engine, the propshaft sloping down to a drop box in the middle, then level to a transfer box between
  * the sprockets (the steering differential inside), a cross shaft from it to each sprocket's final drive.
  */
@@ -29,6 +30,9 @@ const HOSE_X = 0.3
 /** The pump's two ports, either side of its middle underneath; how deep a hose's end goes into a port. */
 const PORT_SPREAD = 0.06
 const PORT_DEPTH = 0.02
+/** Under a slewing ring: the tube bundling both lines (radius), and how far it reaches under the ring. */
+const BUNDLE_RADIUS = 0.05
+const BUNDLE_OVERHANG = 0.1
 /** Travel motor (in the sprocket's hub, inboard) and final drive: radius and length. */
 const HUB_RADIUS = 0.18
 const HUB_LENGTH = 0.24
@@ -58,6 +62,39 @@ export const buildTrackDriveLayout = (spec: TrackedSpec): TrackDrivePart[] => {
     // Inner face of each travel motor; its port high on it.
     const face = hubX - HUB_LENGTH / 2
     const portY = s.y + HUB_RADIUS / 2
+    const ring = spec.swingRing
+    if (ring) {
+      // A slewing house: both lines bundled in one tube from the pump's underside, just over the ring across to
+      // its axis, down through it, split at its mid-plane (upper half turns with the house), out a little
+      // under it; there the two hoses part, out to their runs and on to the motors as without a ring.
+      const bottom = ring.y - ring.height / 2
+      const over = ring.y + ring.height / 2 + BUNDLE_RADIUS
+      const end: Vec3 = { x: 0, y: bottom - BUNDLE_OVERHANG, z: 0 }
+      const upper: Vec3[] = [
+        { x: pump.x, y: pump.y - PUMP_RADIUS + PORT_DEPTH, z: pump.z },
+        { x: pump.x, y: over, z: pump.z },
+        { x: 0, y: over, z: pump.z },
+        { x: 0, y: over, z: 0 },
+        { x: 0, y: ring.y, z: 0 },
+      ]
+      for (let i = 1; i < upper.length; i++) if (dist(upper[i - 1]!, upper[i]!) > 1e-3) parts.push({ shape: 'rod', layer: 'hydraulic', from: upper[i - 1]!, to: upper[i]!, radius: BUNDLE_RADIUS })
+      parts.push({ shape: 'rod', layer: 'hydraulic', from: { x: 0, y: ring.y, z: 0 }, to: end, radius: BUNDLE_RADIUS })
+      const under = end.y - 2 * HOSE_RADIUS
+      for (const side of [-1, 1]) {
+        parts.push({ shape: 'cylinder', layer: 'engine', axis: 'x', center: hub(side), radius: HUB_RADIUS, length: HUB_LENGTH })
+        const x = side * HOSE_X
+        const path: Vec3[] = [
+          { x: side * PORT_SPREAD, y: end.y + PORT_DEPTH, z: 0 },
+          { x: side * PORT_SPREAD, y: under, z: 0 },
+          { x, y: under, z: 0 },
+          { x, y: portY, z: 0 },
+          { x, y: portY, z: s.z },
+          { x: side * (face + PORT_DEPTH), y: portY, z: s.z },
+        ]
+        for (let i = 1; i < path.length; i++) if (dist(path[i - 1]!, path[i]!) > 1e-3) parts.push({ shape: 'rod', layer: 'hydraulic', from: path[i - 1]!, to: path[i]!, radius: HOSE_RADIUS })
+      }
+      return parts
+    }
     for (const side of [-1, 1]) {
       parts.push({ shape: 'cylinder', layer: 'engine', axis: 'x', center: hub(side), radius: HUB_RADIUS, length: HUB_LENGTH })
       // Out of the pump's underside (both side by side), just under it across to the hose's run inboard

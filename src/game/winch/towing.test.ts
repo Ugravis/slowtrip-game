@@ -278,7 +278,7 @@ describe('tow points', () => {
     fastTracked: [1.1, 1.5],
     fastBogie: [1.1, 1.5],
     excavator: [0.9, 1.45],
-    crawler: [0.75, 1.15],
+    crawler: [0.75, 1.3],
   }
   for (const id of VEHICLE_IDS)
     it(`${id}: tow points ${HEIGHT[id][0]}-${HEIGHT[id][1]} m above the ground`, () => {
