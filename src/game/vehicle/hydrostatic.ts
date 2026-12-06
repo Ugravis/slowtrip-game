@@ -134,6 +134,8 @@ export class HydrostaticDrive implements TrackDrive {
   private diff = 0
   /** Steering stick as the cab's wheel shows it, -1..1, ramped. */
   steer = 0
+  /** Steering as backing up (nose away from the steer) until the steer is let go: see `update`. */
+  private steerBack = false
   private grip = 0
   /** Ground speed per track, smoothed (see `DISPLACEMENT_TAU`), in m/s. */
   private readonly actual: [number, number] = [0, 0]
@@ -170,7 +172,11 @@ export class HydrostaticDrive implements TrackDrive {
     const top = this.spec.maxSpeed / this.rangeRatio
     const steer = idle ? 0 : clamp(input.steer, -1, 1)
     this.steer += clamp(steer - this.steer, -WHEEL_RATE * dt, WHEEL_RATE * dt)
-    mixTracks(idle ? 0 : input.throttle, steer, this.stroke)
+    const throttle = idle ? 0 : clamp(input.throttle, -1, 1)
+    // Coasting backwards off the stick, the nose still swings away from the steer, like a car's, and
+    // keeps doing so once stopped until the steer is let go: the pivot mix would turn it the other way.
+    this.steerBack = throttle < 0 || (throttle === 0 && steer !== 0 && (this.steerBack || this.mean < -HOLD_COMMAND))
+    mixTracks(throttle, throttle === 0 && this.steerBack ? -steer : steer, this.stroke)
     // The mean speed ramps like the vehicle's, the difference (the turn) on its own, quicker ramp.
     const mean = ((this.stroke[0] + this.stroke[1]) / 2) * top
     // Fast, the turn widens: the tracks would otherwise skid sideways (see `turnDiffCap`).
@@ -229,6 +235,7 @@ export class HydrostaticDrive implements TrackDrive {
   reset(): void {
     this.belt[0] = this.belt[1] = 0
     this.mean = this.diff = this.steer = 0
+    this.steerBack = false
     this.actual[0] = this.actual[1] = 0
     this.sidePowerUsed[0] = this.sidePowerUsed[1] = 0
     this.load = 0

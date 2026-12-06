@@ -95,6 +95,8 @@ export class MechanicalTrackDrive implements TrackDrive {
   load = 0
   limit: DriveLimit = null
   steer = 0
+  /** Steering as backing up (nose away from the steer) until the steer is let go: see `update`. */
+  private steerBack = false
   readonly gearbox: Gearbox
   private readonly effective: DrivetrainState = { allWheelDrive: true, diffLock: false, lowRange: false }
   /** Ramped belt speed difference (each track ± it), in m/s. */
@@ -143,9 +145,11 @@ export class MechanicalTrackDrive implements TrackDrive {
     const pivot = running && steer !== 0 ? e.idleRpm + (e.maxRpm - e.idleRpm) * PIVOT_REV * Math.abs(steer) : 0
     this.pivotRpm += (pivot - this.pivotRpm) * (1 - Math.exp(-dt / PIVOT_TAU))
     gearbox.rpm = Math.max(gearbox.rpm, this.pivotRpm)
-    // Backing up, the nose swings away from the steer, like a car's; a pivot always turns toward it
-    // (reverse still selected from the last manoeuvre does not count).
-    const dir = throttle < 0 || (throttle === 0 && forwardSpeed < -HOLD_SPEED) ? -1 : 1
+    // Backing up, the nose swings away from the steer, like a car's, and keeps doing so once stopped
+    // until the steer is let go; a fresh pivot always turns toward it (reverse still selected from the
+    // last manoeuvre does not count).
+    this.steerBack = throttle < 0 || (throttle === 0 && steer !== 0 && (this.steerBack || forwardSpeed < -HOLD_SPEED))
+    const dir = this.steerBack ? -1 : 1
     let diff = dir * steer * spec.steerSpeed * Math.min(1, gearbox.rpm / e.maxRpm) / 2
     const cap = turnDiffCap(this.mean, this.track)
     diff = clamp(diff, -cap, cap)
@@ -196,6 +200,7 @@ export class MechanicalTrackDrive implements TrackDrive {
     this.belt[0] = this.belt[1] = 0
     this.push[0] = this.push[1] = 0
     this.diff = this.mean = this.steer = this.pivotRpm = this.accel = this.launch = 0
+    this.steerBack = false
     this.speed = null
     this.load = this.grip = 0
     this.limit = null
