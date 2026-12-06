@@ -2,10 +2,11 @@ import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type Rapier
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
+import { bedPoint, gatePoint } from '@/game/mechanism'
 import { TrackedVehicle, VEHICLES, onHouse, pivotZOf, volumeOnHouse, type TrackedSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
-import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleSlew } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleSlew, vehicleTipper } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
 import { BodyShell, ShellBoxes, bodyColliderArgs } from './BodyShell'
 import { CargoBayView } from './CargoBayView'
@@ -18,10 +19,8 @@ import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
 import { TrackedRig } from './TrackedRig'
 import { CockpitView } from './CockpitView'
-import { SlewGroup } from './SlewGroup'
-import { metal } from './materials'
-
-const SWING_RING_MATERIAL = metal('#3a3f45', 0.6)
+import { SlewGroup, SwingRingView } from './SlewGroup'
+import { TipperView, tippedVolumes } from './TipperView'
 
 interface Props {
   id: VehicleId
@@ -46,10 +45,14 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
   // A garage layout swaps `spec.interior`: redraw with it.
   useFitStore((s) => s.vehicles[id].layout)
   const slew = vehicleSlew[id]
-  const split = useMemo(
-    () => slew && { base: spec.body.filter((v) => !volumeOnHouse(slew.ring, v)), house: spec.body.filter((v) => volumeOnHouse(slew.ring, v)) },
-    [spec, slew],
-  )
+  const tipper = vehicleTipper[id]
+  // The dump bed's volumes (gate included) are drawn by its view, tipped.
+  const tipped = useMemo(() => tippedVolumes(spec), [spec])
+  const split = useMemo(() => {
+    const fixed = spec.body.filter((_, i) => !tipped.has(i))
+    if (!slew) return tipped.size > 0 ? { base: fixed, house: [] } : null
+    return { base: fixed.filter((v) => !volumeOnHouse(slew.ring, v)), house: fixed.filter((v) => volumeOnHouse(slew.ring, v)) }
+  }, [spec, slew, tipped])
   // What else rides on the house, each by its height: lamps, fuel filler, driver, tow points.
   const on = useMemo(() => {
     const ring = slew?.ring
@@ -64,9 +67,25 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
   }, [spec, slew])
   const colliderRefs = useRef<(RapierCollider | null)[]>([])
   const placedAngle = useRef(0)
+  const placedTip = useRef({ bed: 0, gate: 0, center: { x: 0, y: 0, z: 0 } })
 
   // The house's colliders follow its swing about the ring's axis, before the step that reads them.
   useBeforePhysicsStep(() => {
+    // The dump bed's colliders follow its tilt, its gate's its swing too.
+    const tip = tipper && placedTip.current
+    if (tip && (tipper.angle !== tip.bed || (tipper.gate?.angle ?? 0) !== tip.gate)) {
+      const bed = (tip.bed = tipper.angle)
+      const gate = (tip.gate = tipper.gate?.angle ?? 0)
+      const t = tipper.spec
+      const place = (i: number, tilt: number, at: Vec3) => {
+        const c = colliderRefs.current[i]
+        if (!c) return
+        c.setTranslationWrtParent(at)
+        c.setRotationWrtParent({ x: Math.sin(tilt / 2), y: 0, z: 0, w: Math.cos(tilt / 2) })
+      }
+      for (const i of t.body) place(i, bed, bedPoint(t, bed, spec.body[i]!.center, tip.center))
+      if (t.gate) place(t.gate.body, bed - gate, gatePoint(t, bed, gate, spec.body[t.gate.body]!.center, tip.center))
+    }
     if (!slew || slew.angle === placedAngle.current) return
     placedAngle.current = slew.angle
     const cos = Math.cos(slew.angle)
@@ -130,16 +149,18 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
           </SlewGroup>
         )}
         <TowPointView points={on.towBase} road={spec.roadLayout !== undefined} />
-        <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+        {tipper ? (
+          <TipperView spec={spec} tipper={tipper}>
+            <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+          </TipperView>
+        ) : (
+          <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
+        )}
         {spec.interior && <InteriorView id={id} spec={spec.interior} body={bodyRef} />}
         {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
         <VehicleHitch id={id} />
         <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={slew} />
-        {spec.swingRing && (
-          <mesh position={[0, spec.swingRing.y, pivotZOf(spec.swingRing)]} material={SWING_RING_MATERIAL}>
-            <cylinderGeometry args={[spec.swingRing.radius, spec.swingRing.radius, spec.swingRing.height, 32]} />
-          </mesh>
-        )}
+        {spec.swingRing && <SwingRingView ring={spec.swingRing} />}
       </group>
     </RigidBody>
   )
