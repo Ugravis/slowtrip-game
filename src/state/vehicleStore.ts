@@ -5,12 +5,14 @@ import {
   DEFAULT_DRIVETRAIN,
   FuelTank,
   Ignition,
+  Slew,
   VehicleDamage,
   NOMINAL_PRESSURE,
   VEHICLES,
   VEHICLE_IDS,
   createTelemetry,
   crankTimeFor,
+  swingRingOf,
   totalMass,
   type DrivetrainState,
   type VehicleId,
@@ -27,6 +29,8 @@ export interface VehicleToggles extends DrivetrainState {
   tirePressure: number
   /** Rear axles counter-steer (vehicles with rear steering only), set from the Drivetrain panel. */
   rearSteer: boolean
+  /** Work mode (vehicles with a slewing house only), toggled with A: the tracks hold, Q / D swing the house. */
+  workMode: boolean
 }
 
 /** Headlights stay on when the driver leaves; past this many lit vehicles, the oldest one goes dark (each casts two spot lights). */
@@ -44,6 +48,8 @@ interface VehicleState {
   teleport: { token: number; x: number; z: number; yaw: number }
   toggleHandbrake: () => void
   toggleLights: () => void
+  /** Driving / work mode of the active vehicle; nothing without a slewing house. */
+  toggleWorkMode: () => void
   setDrivetrain: (patch: Partial<DrivetrainState>) => void
   setTirePressure: (bar: number) => void
   setRearSteer: (on: boolean) => void
@@ -71,7 +77,7 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
   active: 'solidAxle',
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, ...DEFAULT_DRIVETRAIN }])) as Record<
+  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, workMode: false, ...DEFAULT_DRIVETRAIN }])) as Record<
     VehicleId,
     VehicleToggles
   >,
@@ -91,6 +97,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
       }
       return { vehicles, litOrder }
     }),
+  toggleWorkMode: () => set((s) => (swingRingOf(VEHICLES[s.active].spec) ? patchActive(s, (v) => ({ workMode: !v.workMode })) : s)),
   setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
   setTirePressure: (bar) => set((s) => patchActive(s, () => ({ tirePressure: bar }))),
   setRearSteer: (on) => set((s) => patchActive(s, () => ({ rearSteer: on }))),
@@ -138,12 +145,27 @@ export const vehicleDamage: Record<VehicleId, VehicleDamage> =
   import.meta.hot?.data.damage ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new VehicleDamage(VEHICLES[id].spec.damageCapacity)])) as Record<VehicleId, VehicleDamage>)
 if (import.meta.hot) import.meta.hot.data.damage = vehicleDamage
 
+/**
+ * Each slewing vehicle's house swing, facing ahead at start; null without a slewing ring. Stepped with the physics
+ * and read by the renderer every frame, so kept out of React state like the fuel. Kept across hot updates.
+ */
+export const vehicleSlew: Record<VehicleId, Slew | null> =
+  import.meta.hot?.data.slew ??
+  (Object.fromEntries(
+    VEHICLE_IDS.map((id) => {
+      const ring = swingRingOf(VEHICLES[id].spec)
+      return [id, ring && new Slew(ring)]
+    }),
+  ) as Record<VehicleId, Slew | null>)
+if (import.meta.hot) import.meta.hot.data.slew = vehicleSlew
+
 const offAction = inputManager.onAction((action) => {
   // Vehicle keys only work from the driver's seat.
   if (!isDriving()) return
   const s = useVehicleStore.getState()
   if (action === 'toggleHandbrake') s.toggleHandbrake()
   else if (action === 'toggleLights') s.toggleLights()
+  else if (action === 'toggleWorkMode') s.toggleWorkMode()
   else if (action === 'switchVehicle') s.switchVehicle()
   else if (action === 'previousVehicle') s.switchVehicle(-1)
   else if (action === 'resetVehicle') s.requestUpright()

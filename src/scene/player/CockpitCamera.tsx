@@ -6,7 +6,7 @@ import { inputManager } from '@/game/input'
 import { EYE_FROM_NECK, VEHICLES, VEHICLE_IDS, cockpitWindowX, neckPivot, type VehicleId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
-import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleSlew, vehicleTelemetry } from '@/state/vehicleStore'
 
 const MAX_DT = 0.1
 /** The seated mannequin's head in each vehicle: the eyes swing about its neck (see `cockpitEyeAt`). */
@@ -23,7 +23,7 @@ const COCKPIT_NEAR = 0.05
 export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
   const camera = useThree((s) => s.camera)
   const look = useRef(createCockpitLook())
-  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleId | null }), [])
+  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), swing: new Quaternion(), up: new Vector3(0, 1, 0), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleId | null }), [])
 
   useFrame((_, delta) => {
     const { mode, vehicleView } = usePlayerStore.getState()
@@ -53,8 +53,10 @@ export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, 
     // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
     chassis.updateWorldMatrix(true, false)
     const e = cockpitEyeAt(HEADS[id], l, tmp.local)
-    camera.position.copy(tmp.eye.set(e.x, e.y, e.z).applyMatrix4(chassis.matrixWorld))
-    chassis.getWorldQuaternion(tmp.chassisQuat)
+    // A slewing house carries the cab about the chassis' Y axis.
+    tmp.swing.setFromAxisAngle(tmp.up, vehicleSlew[id]?.angle ?? 0)
+    camera.position.copy(tmp.eye.set(e.x, e.y, e.z).applyQuaternion(tmp.swing).applyMatrix4(chassis.matrixWorld))
+    chassis.getWorldQuaternion(tmp.chassisQuat).multiply(tmp.swing)
     tmp.head.setFromEuler(tmp.euler.set(l.pitch, l.yaw, 0, 'YXZ'))
     camera.quaternion.multiplyQuaternions(tmp.chassisQuat, tmp.head)
   })

@@ -1,6 +1,6 @@
 import { NEUTRAL_AXES, inputManager, type InputAction } from '@/game/input'
 import { TRAILERS } from '@/game/trailer'
-import { PRESSURE_PRESETS, VEHICLES } from '@/game/vehicle'
+import { PRESSURE_PRESETS, VEHICLES, swingRingOf } from '@/game/vehicle'
 import type { MessageKey, Translate } from '@/i18n'
 import { useDebugStore } from './debugStore'
 import { usePlayerStore } from './playerStore'
@@ -39,6 +39,7 @@ export type QuickIcon =
   | 'land'
   | 'next'
   | 'tires'
+  | 'workMode'
 
 /**
  * One option of the quick menu (X held). mechanics: what the HUD panels offered as clicks. shortcuts:
@@ -128,6 +129,10 @@ const mechanics = (): QuickAction[] => {
   }
   if (spec.rearSteerCenter !== undefined) {
     list.push({ id: 'rearSteer', group: 'mechanics', icon: 'rearSteer', label: (t) => t('drivetrain.rearSteer'), on: toggles.rearSteer, run: () => setRearSteer(!toggles.rearSteer) })
+  }
+  if (swingRingOf(spec)) {
+    // Driving / work mode: Q / D swing the house.
+    list.push({ ...shortcut('workMode', 'workMode', 'A', (t) => t('quick.workMode'), 'toggleWorkMode', toggles.workMode), group: 'mechanics' })
   }
   // Tracks have no tires to inflate.
   for (const p of spec.kind === 'tracked' ? [] : PRESSURE_PRESETS) {

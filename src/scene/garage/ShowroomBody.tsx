@@ -90,7 +90,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
           {spec.kind === 'independent' && <IndependentRig spec={spec} sim={sim} />}
           <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
           {spec.kind === 'tracked' ? (
-            <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+            <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={null} />
           ) : (
             <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
           )}

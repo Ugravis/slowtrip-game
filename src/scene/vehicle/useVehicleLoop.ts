@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
-import { NO_HITCH_LOAD, Parking, burnFuel, headingOf, spawnSlot, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, onHouse, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
@@ -26,7 +26,7 @@ import {
 } from '@/state/trailerStore'
 import { isDriving, usePlayerStore } from '@/state/playerStore'
 import { vehicleOdometers } from '@/state/statsStore'
-import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleTelemetry } from '@/state/vehicleStore'
+import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition, vehicleSlew, vehicleTelemetry } from '@/state/vehicleStore'
 import {
   detachTowsOn,
   isDriven,
@@ -180,7 +180,14 @@ export const useVehicleLoop = (
     // Tow points follow the chassis, asleep or not: other winches pick and pull them.
     vehicleChassis[id] = s.chassis
     vehicleSims[id] = s
-    for (const t of vehicleTowPoints[id]) placeTowAnchor(t, s.chassis)
+    // Those on a slewing house swing with it.
+    const towSpecs = VEHICLES[id].spec.towPoints
+    const swing = vehicleSlew[id]
+    vehicleTowPoints[id].forEach((t, i) => {
+      const mount = towSpecs[i]!.mount
+      if (swing && t.carrier && onHouse(swing.ring, mount.y)) swingPoint(swing.angle, mount, t.carrier.mount)
+      placeTowAnchor(t, s.chassis)
+    })
     // Strapped on a carrier: frozen, carried along by it (see `Trailer.carry`). Nothing to step.
     const carrier = carrierOf(id)
     if (carrier) {
@@ -218,6 +225,13 @@ export const useVehicleLoop = (
     const axes = driving ? inputManager.readAxes() : NEUTRAL_AXES
     // Nobody at the wheel of a vehicle on a cable: a driver steers it along the cable and brakes gently when it slackens.
     let { forward: throttle, strafe: steer } = axes
+    // Work mode: the tracks hold, Q / D swing the house instead (with the engine running, see below).
+    const slew = vehicleSlew[id]
+    const working = slew !== null && vehicles[id].workMode
+    if (working) {
+      throttle = 0
+      steer = 0
+    }
     if (!isActive && tightestCable(id, pull.current)) {
       const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[id].maxSteer, s.forwardSpeed())
       throttle = d.throttle
@@ -259,6 +273,8 @@ export const useVehicleLoop = (
       vehicle[id],
       world.timestep,
     )
+    // Q swings left, D right: the house turns counterclockwise seen from above for a negative strafe.
+    slew?.step(working ? -axes.strafe : 0, running, world.timestep)
     // Y / H drive the winches selected in the menu, this vehicle's or, hooked to the driven one, remote;
     // the others hold on their brakes. Unhooked, only the active vehicle's track their fairleads.
     const winches = vehicleWinches[id]
@@ -278,8 +294,9 @@ export const useVehicleLoop = (
     else fuel.consume(0, world.timestep)
     vehicleOdometers[id].step(s.forwardSpeed(), running, world.timestep)
     if (!isActive) return
-    const pedal = Math.abs(axes.forward) > THROTTLE_DEADZONE
-    writeTelemetry(vehicleTelemetry, id, s, handbrake && pedal, fuel, running)
+    // Work mode: Q / D swing the house, Z / S do nothing.
+    const pedal = Math.abs(working ? axes.strafe : axes.forward) > THROTTLE_DEADZONE
+    writeTelemetry(vehicleTelemetry, id, s, !working && handbrake && pedal, fuel, running)
     vehicleTelemetry.crank = ignition.progress
     vehicleTelemetry.crankFailed = ignition.failed
     vehicleTelemetry.damage = damage.level

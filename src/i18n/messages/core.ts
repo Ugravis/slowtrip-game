@@ -19,7 +19,7 @@ export const coreEn = {
   'vehicle.crawler': 'Track loader',
 
   'controls.driving':
-    '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
+    '[Click] to look · [Wheel] zoom · [X] quick menu · [ZQSD] drive · [C] get out · Hold [I] start / [I] stop engine · Hold [E] refuel / [E] repair / [E] load cargo · [T] winch ([Shift+T] switch, [Y] / [H] wind in / out) · [V] view (chase, cockpit, rear) · [A] work mode, [Q] / [D] swing (excavator) · [F] fly · [P] handbrake · [L] lights · [R] upright · [Tab] / [Shift+Tab] switch vehicle · [Esc] free the mouse',
   'controls.onFoot':
     '[Click] to look · [X] quick menu · [ZQSD] walk · [Shift] sprint · [Space] jump · Hold [C] crouch · [E] get in / doors · [Tab] next vehicle · [F] fly · [Esc] free the mouse',
   'controls.fly':
@@ -32,6 +32,7 @@ export const coreEn = {
   'hud.diffLock': 'Diff lock',
   'hud.lowRange': 'Low range',
   'hud.handbrake': 'Parking brake',
+  'quick.workMode': 'Work mode',
   'hud.engine': 'Engine',
   'hud.lights': 'Headlights',
 
@@ -88,7 +89,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'vehicle.van4x4': 'Fourgon 4x4',
 
   'controls.driving':
-    '[Clic] pour regarder · [Molette] zoom · [X] menu rapide · [ZQSD] conduire · [C] sortir · [I] maintenu démarrer / [I] couper le moteur · [E] maintenu faire le plein / [E] réparer / [E] charger · [T] treuil ([Maj+T] changer, [Y] / [H] enrouler / dérouler) · [V] vue (poursuite, cockpit, arrière) · [F] vol · [P] frein à main · [L] phares · [R] redresser · [Tab] / [Maj+Tab] changer de véhicule · [Échap] libérer la souris',
+    '[Clic] pour regarder · [Molette] zoom · [X] menu rapide · [ZQSD] conduire · [C] sortir · [I] maintenu démarrer / [I] couper le moteur · [E] maintenu faire le plein / [E] réparer / [E] charger · [T] treuil ([Maj+T] changer, [Y] / [H] enrouler / dérouler) · [V] vue (poursuite, cockpit, arrière) · [A] mode travail, [Q] / [D] pivoter (pelle) · [F] vol · [P] frein à main · [L] phares · [R] redresser · [Tab] / [Maj+Tab] changer de véhicule · [Échap] libérer la souris',
   'controls.onFoot':
     '[Clic] pour regarder · [X] menu rapide · [ZQSD] marcher · [Maj] sprint · [Espace] sauter · [C] maintenu s’accroupir · [E] monter / portes · [Tab] véhicule suivant · [F] vol · [Échap] libérer la souris',
   'controls.fly':
@@ -101,6 +102,7 @@ export const coreFr: Record<keyof typeof coreEn, string> = {
   'hud.diffLock': 'Blocage de différentiel',
   'hud.lowRange': 'Gamme courte',
   'hud.handbrake': 'Frein à main',
+  'quick.workMode': 'Mode travail',
   'hud.engine': 'Moteur',
   'hud.lights': 'Phares',
 
