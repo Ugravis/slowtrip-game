@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, CylinderGeometry, Quaternion, Vector3, type BufferGeometry, type Mesh } from 'three'
 import type { TankVolume, VehicleId, VehicleSpec } from '@/game/vehicle'
 import { vehicleFuel } from '@/state/vehicleStore'
+import { CHASSIS_PARTS, KitGeometries, type KitGeometry } from '@/scene/parts/partsKit'
 import { ghost, metal } from './materials'
 
 const FUEL_COLOR = '#d9a21b'
@@ -18,9 +19,19 @@ const shellGeometry = (t: TankVolume): BufferGeometry =>
 /**
  * The vehicle's fuel tanks, see-through, with the fuel level inside; the filler cap is opaque
  * (the pump zone measures its reach), its neck see-through. The level follows the tank each
- * frame, by scaling one mesh per tank: no geometry rebuilt.
+ * frame, by scaling one mesh per tank: no geometry rebuilt. `kit` (a drawn vehicle): the kit's opaque tanks
+ * instead, without the level (hidden in them), the neck (it would cross the body) nor the cap (the model draws
+ * its own filler flap there).
  */
-export const FuelTankView = ({ id, spec }: { id: VehicleId; spec: VehicleSpec }) => {
+export const FuelTankView = ({ id, spec, kit = false }: { id: VehicleId; spec: VehicleSpec; kit?: boolean }) => (
+  <KitGeometries use={kit} names={TANK_PARTS}>
+    {(k) => <TankView id={id} spec={spec} kit={k} />}
+  </KitGeometries>
+)
+
+const TANK_PARTS = { box: CHASSIS_PARTS.tankBox, drum: CHASSIS_PARTS.tankDrum }
+
+const TankView = ({ id, spec, kit }: { id: VehicleId; spec: VehicleSpec; kit?: KitGeometry<keyof typeof TANK_PARTS> }) => {
   const { tanks, filler } = spec.fuel
   const liquids = useRef<(Mesh | null)[]>([])
   const shown = useRef(-1)
@@ -74,27 +85,32 @@ export const FuelTankView = ({ id, spec }: { id: VehicleId; spec: VehicleSpec })
 
   return (
     <group>
-      {tanks.map((t, i) => (
-        <group key={i}>
-          <mesh geometry={res.shells[i]} material={res.shellMat} position={[t.center.x, t.center.y, t.center.z]} renderOrder={2} />
-          <mesh
-            ref={(m) => {
-              liquids.current[i] = m
-            }}
-            geometry={res.liquids[i]}
-            material={res.fuelMat}
-            position={[t.center.x, t.center.y, t.center.z]}
-            renderOrder={1}
-          />
-        </group>
-      ))}
-      <mesh
-        geometry={res.neck}
-        material={res.shellMat}
-        position={res.neckMid}
-        quaternion={res.neckQuat}
-      />
-      <mesh geometry={res.cap} material={res.capMat} position={[filler.x, filler.y, filler.z]} />
+      {kit
+        ? tanks.map((t, i) => (
+            <mesh
+              key={i}
+              geometry={t.shape === 'box' ? kit.geometry.box : kit.geometry.drum}
+              material={kit.material}
+              position={[t.center.x, t.center.y, t.center.z]}
+              scale={[t.size.x, t.size.y, t.size.z]}
+            />
+          ))
+        : tanks.map((t, i) => (
+            <group key={i}>
+              <mesh geometry={res.shells[i]} material={res.shellMat} position={[t.center.x, t.center.y, t.center.z]} renderOrder={2} />
+              <mesh
+                ref={(m) => {
+                  liquids.current[i] = m
+                }}
+                geometry={res.liquids[i]}
+                material={res.fuelMat}
+                position={[t.center.x, t.center.y, t.center.z]}
+                renderOrder={1}
+              />
+            </group>
+          ))}
+      {!kit && <mesh geometry={res.neck} material={res.shellMat} position={res.neckMid} quaternion={res.neckQuat} />}
+      {!kit && <mesh geometry={res.cap} material={res.capMat} position={[filler.x, filler.y, filler.z]} />}
     </group>
   )
 }

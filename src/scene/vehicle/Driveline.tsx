@@ -1,6 +1,6 @@
 import { Edges } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   BoxGeometry,
   CanvasTexture,
@@ -14,6 +14,8 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   Vector3,
+  type BufferGeometry,
+  type Material,
   type Group,
 } from 'three'
 import {
@@ -22,9 +24,11 @@ import {
   buildWheelSpecs,
   crankGlow,
   type Box,
+  type EnginePart,
   type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
 import type { Vec3 } from '@/game/core/math'
 import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
+import { MECH_SHAFT, mechParts, useKit } from '@/scene/parts/partsKit'
 import { placeBetween } from './suspensionLayout'
 
 export const BLUE = '#2a6fdb'
@@ -86,7 +90,7 @@ export const BayEdges = ({ bay, box }: { bay: Box; box: BoxGeometry }) => (
   </group>
 )
 
-const PROP_RADIUS = 0.035
+export const PROP_RADIUS = 0.035
 const HALF_SHAFT_RADIUS = 0.028
 const DIFF_SIZE = 0.22
 /** Axle (ring and pinion) ratio: the propshaft turns this much faster than the wheels. */
@@ -150,14 +154,10 @@ export const createShaftMaterial = (map: CanvasTexture): MeshStandardMaterial =>
  * differentials ride on. Road cars (`roadLayout`): engine and transaxle at the
  * driven axle, half-shafts straight from it, no transfer case nor propshafts. Placement: `buildDrivelineLayout`.
  */
-export const Driveline = ({
-  spec,
-  sim,
-  chassisRef,
-  axleRefs,
-  ignition,
-  damage,
-}: {
+/** Kit geometries for the driveline's boxes (fitted to them): see `mechParts`. */
+type DrivelineGeometry = Record<keyof ReturnType<typeof mechParts> | 'shaft', BufferGeometry | undefined>
+
+type DrivelineProps = {
   spec: VehicleSpec
   sim: RefObject<VehicleSim | null>
   /** The vehicle's engine switch: the engine block glows while it cranks and runs. */
@@ -166,7 +166,45 @@ export const Driveline = ({
   damage: VehicleDamage
   chassisRef: RefObject<Group | null>
   axleRefs?: RefObject<Group | null>[]
-}) => {
+  /** Under a drawn body: the bay outline is not drawn (the kit's engine is, for the see-through body). */
+  covered?: boolean
+}
+
+/** The kit's mechanical parts on the driveline's boxes, in the kit's own colors: no state shown (ignition, drive, locks). */
+const KitDriveline = ({ engine, ...props }: DrivelineProps & { engine: EnginePart }) => {
+  const kit = useKit()
+  const geometry = useMemo(() => {
+    const names = { ...mechParts(engine), shaft: MECH_SHAFT }
+    return Object.fromEntries(Object.entries(names).map(([k, n]) => [k, kit[n]?.geometry])) as DrivelineGeometry
+  }, [kit, engine])
+  const material = kit[MECH_SHAFT]?.material as Material | undefined
+  return <DrivelineView {...props} geometry={geometry} material={material} />
+}
+
+/**
+ * Engine, gearbox, transfer case, shafts and differentials. A drawn vehicle's `engine` variant: the kit's parts
+ * instead of boxes (the boxes while the kit loads).
+ */
+export const Driveline = ({ engine, ...props }: DrivelineProps & { engine?: EnginePart }) =>
+  engine ? (
+    <Suspense fallback={<DrivelineView {...props} />}>
+      <KitDriveline {...props} engine={engine} />
+    </Suspense>
+  ) : (
+    <DrivelineView {...props} />
+  )
+
+const DrivelineView = ({
+  spec,
+  sim,
+  chassisRef,
+  axleRefs,
+  ignition,
+  damage,
+  covered = false,
+  geometry,
+  material,
+}: DrivelineProps & { geometry?: DrivelineGeometry; material?: Material }) => {
   const wheels = useMemo(() => buildWheelSpecs(spec), [spec])
   const axleCount = spec.axles.length
   // Instances: one propshaft per axle, the half-shafts, then the gearbox output shaft.
@@ -180,6 +218,8 @@ export const Driveline = ({
     const input: [Vec3, Vec3] | null = l.gearboxOut && l.transferIn ? [l.gearboxOut, l.transferIn] : l.clutchShaft
     return { ...l, propFrom: v(l.propFrom), input: input ? ([v(input[0])!, v(input[1])!] as const) : null }
   }, [spec])
+  // A drawn vehicle's kit parts: the kit's palette material on every part, no state colors.
+  const kit = geometry !== undefined
   const assets = useMemo(() => {
     const stripes = createStripeTexture()
     return {
@@ -218,20 +258,23 @@ export const Driveline = ({
       angles: new Float64Array(inputShaft + 1),
       // Ignition state last drawn: -1 off, 2 running, 3 broken, else the crank progress.
       engine: -1,
+      // Drawn once: a remount (the kit loaded) starts with empty instances, even parked.
+      placed: false,
     }),
     [inputShaft, spec],
   )
 
   useFrame(({ clock }) => {
     // Engine block first: a vehicle is cranked from rest, before it moves.
-    tmp.engine = paintEngine(assets.engineBlock, ignition, damage, clock.elapsedTime, tmp.engine)
+    if (!kit) tmp.engine = paintEngine(assets.engineBlock, ignition, damage, clock.elapsedTime, tmp.engine)
     const s = sim.current
     const shafts = shaftsRef.current
     const diffs = diffsRef.current
     const chassis = chassisRef.current
     if (!s || !shafts || !diffs || !chassis) return
     // Parked and asleep: nothing moved since the last frame.
-    if (s.chassis.isSleeping()) return
+    if (tmp.placed && s.chassis.isSleeping()) return
+    tmp.placed = true
     const { dummy, spin, toChassis, diffAt, shown, hub, angles } = tmp
     const dt = s.drivetrain
     const axleGroups = axleRefs?.map((r) => r.current)
@@ -313,9 +356,9 @@ export const Driveline = ({
     shafts.instanceMatrix.needsUpdate = true
     diffs.instanceMatrix.needsUpdate = true
 
-    // Colors only change with the driver's settings.
+    // Colors only change with the driver's settings; the kit's parts keep their own.
     const state = `${dt.driven.join()}|${dt.diffLock}`
-    if (state === tmp.state) return
+    if (kit || state === tmp.state) return
     tmp.state = state
     for (let a = 0; a < axleCount; a++) {
       const driven = dt.driven[a * 2]!
@@ -334,13 +377,20 @@ export const Driveline = ({
   const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
   return (
     <group>
-      <BayEdges bay={bay} box={assets.box} />
-      <mesh geometry={assets.box} material={assets.engineBlock} position={at(engine)} scale={engine.size} renderOrder={1} />
-      {sump && <mesh geometry={assets.box} material={assets.engineBlock} position={at(sump)} scale={sump.size} renderOrder={1} />}
-      <mesh geometry={assets.box} material={assets.engine} position={at(gearbox)} scale={gearbox.size} renderOrder={1} />
-      {transferCase && <mesh geometry={assets.box} material={assets.transferCase} position={at(transferCase)} scale={transferCase.size} />}
-      <instancedMesh ref={shaftsRef} args={[assets.shaft, assets.shaftMat, inputShaft + 1]} frustumCulled={false} />
-      <instancedMesh ref={diffsRef} args={[assets.box, assets.part, axleCount]} frustumCulled={false} />
+      {/* Under a drawn body: the kit's engine only, no bay outline. */}
+      {!covered && <BayEdges bay={bay} box={assets.box} />}
+      {(!covered || kit) && (
+        <>
+          <mesh geometry={geometry?.engine ?? assets.box} material={material ?? assets.engineBlock} position={at(engine)} scale={engine.size} renderOrder={1} />
+          {sump && <mesh geometry={geometry?.sump ?? assets.box} material={material ?? assets.engineBlock} position={at(sump)} scale={sump.size} renderOrder={1} />}
+        </>
+      )}
+      <mesh geometry={geometry?.gearbox ?? assets.box} material={material ?? assets.engine} position={at(gearbox)} scale={gearbox.size} renderOrder={1} />
+      {transferCase && (
+        <mesh geometry={geometry?.transferCase ?? assets.box} material={material ?? assets.transferCase} position={at(transferCase)} scale={transferCase.size} />
+      )}
+      <instancedMesh ref={shaftsRef} args={[geometry?.shaft ?? assets.shaft, material ?? assets.shaftMat, inputShaft + 1]} frustumCulled={false} />
+      <instancedMesh ref={diffsRef} args={[geometry?.diff ?? assets.box, material ?? assets.part, axleCount]} frustumCulled={false} />
     </group>
   )
 }

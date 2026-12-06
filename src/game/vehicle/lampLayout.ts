@@ -15,6 +15,8 @@ export interface LampBox {
 /** Where a vehicle's lamps sit, chassis space: head lenses (none on a trailer), tail lenses, and the bar carrying them. */
 export interface LampLayout {
   head: Vec3[]
+  /** Rectangular head lens size, or null for the round `HEAD_LAMP`. */
+  headSize: Vec3 | null
   tail: LampBox[]
   bar: LampBox | null
 }
@@ -35,9 +37,10 @@ export const lampLayout = (spec: VehicleSpec, tailOnly = false): LampLayout => {
   const sides = [-1, 1]
   return {
     head: tailOnly ? [] : sides.map((side) => ({ x: side * lampX, y: lampY, z: front })),
+    headSize: lamps?.headSize ?? null,
     tail: sides.map((side) =>
       pillars
-        ? { center: { x: side * pillars.x, y: pillars.y, z: rear }, size: { x: 0.1, y: pillars.height, z: 0.05 } }
+        ? { center: { x: side * pillars.x, y: pillars.y, z: rear }, size: { x: pillars.width ?? 0.1, y: pillars.height, z: 0.05 } }
         : { center: { x: side * tail.x, y: tail.y, z: rear }, size: { x: 0.22, y: 0.12, z: 0.05 } },
     ),
     bar: spec.tailLamps ? { center: { x: 0, y: tail.y, z: rear - 0.05 }, size: { x: tail.x * 2 + 0.1, y: 0.06, z: 0.05 } } : null,

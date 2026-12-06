@@ -7,13 +7,15 @@ import {
   type InstancedMesh,
   Matrix4,
   MeshLambertMaterial,
+  type Group,
   type Mesh,
   TorusGeometry,
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec3 } from '@/game/core/math'
-import { createDriverPose, seatBoxes, steeringWheelAngle, updateDriverPose, type CockpitSpec, type DriverPose, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { createDriverPose, seatBoxes, steeringWheelAngle, updateDriverPose, type CockpitSpec, type DriverPose, type VehicleId, type VehicleParts, type VehicleSim } from '@/game/vehicle'
+import { KitPart, WithKit, seatParts, steeringWheelPart } from '@/scene/parts/partsKit'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
@@ -72,6 +74,8 @@ interface Props {
   id: VehicleId
   cockpit: CockpitSpec
   sim: RefObject<VehicleSim | null>
+  /** A drawn vehicle's kit parts: its steering wheel and seat instead of the game's. */
+  parts?: VehicleParts
 }
 
 /**
@@ -79,7 +83,18 @@ interface Props {
  * player's mannequin) in the vehicle being driven, hands on the rim; head and neck hidden from the
  * driver's own eyes. Two draw calls for the driver, one for the wheel, one for the seat.
  */
-export const CockpitView = ({ id, cockpit: c, sim }: Props) => {
+export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
+  // The driver's seat, then the passengers' (kit only): each fitted at its hip, a bench widened.
+  const seats = useMemo(
+    () => [
+      { variant: parts?.seat, boxes: seatBoxes(c) },
+      ...(parts?.passengers ?? []).map((p) => ({
+        variant: p.seat,
+        boxes: seatBoxes({ ...c, hip: p.hip }).map((b) => ({ ...b, size: { ...b.size, x: p.width ?? b.size.x } })),
+      })),
+    ],
+    [c, parts],
+  )
   const wireframe = useDebugStore((s) => s.wireframe)
   const assets = useMemo(
     () => ({
@@ -103,7 +118,7 @@ export const CockpitView = ({ id, cockpit: c, sim }: Props) => {
     assets.skin.wireframe = wireframe
   }, [assets, wireframe])
 
-  const spinRef = useRef<Mesh>(null)
+  const spinRef = useRef<Group>(null)
   const bodyRef = useRef<InstancedMesh>(null)
   const headRef = useRef<Mesh>(null)
   const state = useMemo(
@@ -167,9 +182,27 @@ export const CockpitView = ({ id, cockpit: c, sim }: Props) => {
 
   return (
     <group>
-      <mesh geometry={assets.seat} material={assets.seatMat} />
+      <WithKit use={parts !== undefined} fallback={<mesh geometry={assets.seat} material={assets.seatMat} />}>
+        {seats.flatMap(({ variant, boxes }, s) =>
+          variant
+            ? boxes.map((b, i) => (
+                <KitPart
+                  key={`${s}-${i}`}
+                  name={seatParts(variant)[i]!}
+                  position={[b.center.x, b.center.y, b.center.z]}
+                  rotation={[b.tilt, 0, 0]}
+                  scale={[b.size.x, b.size.y, b.size.z]}
+                />
+              ))
+            : [],
+        )}
+      </WithKit>
       <group position={[c.wheel.center.x, c.wheel.center.y, c.wheel.center.z]} rotation-x={-c.wheel.tilt}>
-        <mesh ref={spinRef} geometry={assets.wheel} material={assets.wheelMat} />
+        <group ref={spinRef}>
+          <WithKit use={parts !== undefined} fallback={<mesh geometry={assets.wheel} material={assets.wheelMat} />}>
+            {parts && <KitPart name={steeringWheelPart(parts.steeringWheel)} scale={c.wheel.radius} />}
+          </WithKit>
+        </group>
       </group>
       <instancedMesh ref={bodyRef} args={[assets.box, assets.skin, SEGMENTS.length]} visible={false} />
       <mesh ref={headRef} geometry={assets.head} material={assets.skin} visible={false} />

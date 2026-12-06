@@ -5,3 +5,5 @@ dist
 *.tsbuildinfo
 .DS_Store
 .vitest
+# Blender backups
+*.blend1

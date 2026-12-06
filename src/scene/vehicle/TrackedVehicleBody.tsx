@@ -1,4 +1,4 @@
-import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
+import { RigidBody, useBeforePhysicsStep, useRapier, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
@@ -8,7 +8,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition, vehicleSlew, vehicleTipper } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
-import { BodyShell, ShellBoxes, bodyColliderArgs } from './BodyShell'
+import { BodyCollider, BodyShell, ShellBoxes, bodyColliderArgs } from './BodyShell'
 import { CargoBayView } from './CargoBayView'
 import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
@@ -123,13 +123,12 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
   return (
     <RigidBody ref={bodyRef} colliders={false} position={[initial.x, initial.y, initial.z]} ccd>
       {bodyColliders.map((c, i) => (
-        <CuboidCollider
+        <BodyCollider
           key={i}
           ref={(r) => {
             colliderRefs.current[i] = r
           }}
-          args={c.args}
-          position={c.position}
+          volume={c}
           density={0}
           friction={0.6}
         />
@@ -142,7 +141,7 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
         </SlewGroup>
         {spec.beacons && beacon && (
           <SlewGroup slew={slew} fixed={!on.beacons}>
-            <Beacons points={spec.beacons} beacon={beacon} />
+            <Beacons points={spec.beacons} beacon={beacon} kit={spec.parts?.beacon} />
           </SlewGroup>
         )}
         <SlewGroup slew={slew} fixed={!on.fuel}>

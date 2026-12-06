@@ -1,4 +1,6 @@
 import type { Vec3 } from '@/game/core/math'
+import { PICKUP_HULLS } from './models/pickupHulls'
+import type { VehicleParts } from './parts'
 import { FULL_DRIVELINE, type DrivelineSpec } from './drivetrain'
 import type { FuelSpec } from './fuel'
 import type { GearboxSpec } from './gearbox'
@@ -11,6 +13,7 @@ import type { InteriorSpec } from '@/game/interior/interiorSpec'
 import type { HitchSpec } from '@/game/trailer/hitch'
 import type { CockpitSpec } from './cockpit'
 import type { TipperSpec } from '@/game/mechanism'
+import type { FuelFlapSpec, VehicleDoorSpec } from './doors'
 
 /**
  * Chassis space: origin at the frame center, +Y up, forward is -Z, +X is the right side.
@@ -77,7 +80,12 @@ interface VehicleSpecBase {
    * Head and tail lamps set at these points of the body or frame instead (the left one mirrored: `x` is
    * their spread from the center line), as tracked vehicles carry them on their hulls, decks or fenders.
    */
-  lamps?: { head: Vec3; tail: Vec3 }
+  lamps?: {
+    head: Vec3
+    tail: Vec3
+    /** Rectangular head lenses this size (x across, y high, z deep) instead of round ones. */
+    headSize?: Vec3
+  }
   /**
    * Rotating beacons (work vehicles), chassis space: the base of each, on the cab roof. Rendering only;
    * on a slewing house when above its ring. Lit with the engine, switched from the quick menu.
@@ -87,7 +95,7 @@ interface VehicleSpecBase {
    * Upright tail lamps in the body's rear face, either side of rear doors: their spread from the
    * center line, center height and height, chassis space. In place of the usual ones.
    */
-  tailLampPillars?: { x: number; y: number; height: number }
+  tailLampPillars?: { x: number; y: number; height: number; width?: number }
   /** Tank, filler and consumption figures. */
   fuel: FuelSpec
   /** Damage points taken before the engine breaks: `DEFAULT_CAPACITY` when absent, more for vehicles built to take hits (see `VehicleDamage`). */
@@ -103,6 +111,12 @@ interface VehicleSpecBase {
   tipper?: TipperSpec
   /** A room the walker can step into through its doors (a camper fit-out), if any. */
   interior?: InteriorSpec
+  /** Body doors the walker swings by hand, looks only (see `VehicleDoorSpec`): none until the body has a drawn model. */
+  doors?: VehicleDoorSpec[]
+  /** The drawn model's fuel filler flap (`flap_fuel`), opened by the game while the tank fills (see `FuelFlap`). */
+  fuelFlap?: FuelFlapSpec
+  /** Shared kit parts the drawn vehicle uses instead of the game's own (see `VehicleParts`). */
+  parts?: VehicleParts
   /**
    * Tow points, front, rear and on both sides: where another vehicle's winch cable hooks (never
    * this vehicle's own). Recovery points on off-roaders, on the ladder frame (its ends, under the
@@ -275,8 +289,37 @@ export interface AxleLayout {
 }
 
 export interface BodyVolume {
+  /** The box, or with a `hull` the hull's bounding box (bounds, inertia, blueprints). */
   halfExtents: Vec3
   center: Vec3
+  /** Convex hull points, chassis space: the collider (and the dev body) instead of the box. Few points. */
+  hull?: readonly Vec3[]
+  /** Swings with this body door (see `VehicleDoorSpec`), about its hinge: a tailgate. */
+  door?: string
+}
+
+/** A collision hull as exported from Blender (`tools/blender/slowtrip_hulls.py`). */
+export interface BodyHull {
+  name: string
+  door?: string
+  points: readonly Vec3[]
+}
+
+/** A body volume from a collision hull: the hull, boxed by its bounds. */
+export const hullVolume = ({ points: hull, door }: BodyHull): BodyVolume => {
+  const min = { x: Infinity, y: Infinity, z: Infinity }
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
+  for (const p of hull)
+    for (const k of ['x', 'y', 'z'] as const) {
+      min[k] = Math.min(min[k], p[k])
+      max[k] = Math.max(max[k], p[k])
+    }
+  return {
+    halfExtents: { x: (max.x - min.x) / 2, y: (max.y - min.y) / 2, z: (max.z - min.z) / 2 },
+    center: { x: (max.x + min.x) / 2, y: (max.y + min.y) / 2, z: (max.z + min.z) / 2 },
+    hull,
+    ...(door ? { door } : {}),
+  }
 }
 
 export interface WheelSpec {
@@ -364,6 +407,7 @@ export type VehicleId =
   | 'van'
   | 'van4x4'
   | 'solidAxle'
+  | 'pickup'
   | 'truck'
   | 'tractor'
   | 'heavyTractor'
@@ -382,14 +426,53 @@ export type VehicleId =
  * 4.47 m wheelbase, the cab's back 1.52 m ahead of the rear axle. Long enough for a gooseneck ball over
  * the axle with room for a caravan's nose to swing round behind the cab.
  */
+/** Cab doors swing 65° out. */
+const CAB_DOOR_OPEN = (65 * Math.PI) / 180
+
+/**
+ * The full-size pick-up's doors: four cab doors hung at their front edge (A and B pillars) on the lower
+ * body's flank, handles at the belt line; the tailgate hinged at the bed floor, down flat.
+ */
+const F250_DOORS: VehicleDoorSpec[] = [
+  { id: 'frontLeft', hinge: { x: -0.95, y: 0, z: -1.6 }, axis: { x: 0, y: -1, z: 0 }, openAngle: CAB_DOOR_OPEN, handle: { x: -0.95, y: 0.6, z: -0.66 } },
+  { id: 'frontRight', hinge: { x: 0.95, y: 0, z: -1.6 }, axis: { x: 0, y: 1, z: 0 }, openAngle: CAB_DOOR_OPEN, handle: { x: 0.95, y: 0.6, z: -0.66 } },
+  { id: 'rearLeft', hinge: { x: -0.95, y: 0, z: -0.45 }, axis: { x: 0, y: -1, z: 0 }, openAngle: CAB_DOOR_OPEN, handle: { x: -0.95, y: 0.6, z: 0.5 } },
+  { id: 'rearRight', hinge: { x: 0.95, y: 0, z: -0.45 }, axis: { x: 0, y: 1, z: 0 }, openAngle: CAB_DOOR_OPEN, handle: { x: 0.95, y: 0.6, z: 0.5 } },
+  { id: 'tailgate', hinge: { x: 0, y: 0.3, z: 3.415 }, axis: { x: 1, y: 0, z: 0 }, openAngle: Math.PI / 2, handle: { x: 0, y: 0.62, z: 3.415 } },
+]
+
+/**
+ * What the drawn full-size pick-up (`pickup`) adds to the test one: its doors, and its lamps as the model has
+ * them (rectangular head lamps beside the grille, tall tail lamps on the bed's rear corners). Lenses a hair
+ * larger than the model's, and proud of them: no shared face to flicker.
+ */
+const PICKUP_LOOKS = {
+  doors: F250_DOORS,
+  lamps: { head: { x: 0.695, y: 0.5625, z: -3.194 }, headSize: { x: 0.334, y: 0.129, z: 0.014 }, tail: { x: 0.883, y: 0.53, z: 3.4225 } },
+  tailLampPillars: { x: 0.883, y: 0.53, height: 0.345, width: 0.166 },
+  // Hinged on its front edge, the free edge swinging out and back (the flap is on the left flank).
+  fuelFlap: { axis: { x: 0, y: -1, z: 0 }, openAngle: 1.9 },
+  parts: {
+    steeringWheel: 'modern3',
+    seat: 'bucket',
+    engine: 'v8',
+    // Front passenger beside the driver; the rear bench across the crew cab, its reclined back clear of the cab's
+    // rear wall (z 0.715): the back's top reaches 0.16 m behind its center.
+    passengers: [
+      { seat: 'bucket', hip: { x: 0.42, y: 0.38, z: -0.91 } },
+      { seat: 'bench', hip: { x: 0, y: 0.38, z: 0.27 }, width: 1.5 },
+    ],
+  } satisfies VehicleParts,
+}
+
 const F250_BODY = {
   // Recovery points on the frame ends (about 0.7 m up; the rear one on the bumper, above the hitch),
   // side ones on the rock sliders between the axles.
   towPoints: [
-    { label: 'front', mount: { x: 0, y: -0.12, z: -3.155 } },
-    { label: 'rear', mount: { x: 0, y: 0.08, z: 3.385 } },
-    { label: 'left', mount: { x: -0.98, y: -0.1, z: 0 } },
-    { label: 'right', mount: { x: 0.98, y: -0.1, z: 0 } },
+    { label: 'front', mount: { x: 0, y: -0.12, z: -3.45 } },
+    { label: 'rear', mount: { x: 0, y: -0.05, z: 3.575 } },
+    { label: 'left', mount: { x: -1.03, y: -0.1, z: 0 } },
+    { label: 'right', mount: { x: 1.03, y: -0.1, z: 0 } },
   ] satisfies TowPointSpec[],
   centerOfMass: { x: 0, y: 0.05, z: 0 },
   // 7.3 L petrol V8, lengthwise behind the front axle (front-mid), up to the firewall, under the hood;
@@ -402,12 +485,9 @@ const F250_BODY = {
     transferDrop: 0.31,
   },
   frame: { bottom: -0.12, top: 0 },
-  body: [
-    // Lower body: hood, doors and bed sides.
-    { halfExtents: { x: 0.95, y: 0.35, z: 3.3 }, center: { x: 0, y: 0.35, z: 0.115 } },
-    // Crew cab, two rows of seats: from the windshield's foot to 1.52 m ahead of the rear axle.
-    { halfExtents: { x: 0.89, y: 0.35, z: 1.2 }, center: { x: 0, y: 1.05, z: -0.485 } },
-  ],
+  // The drawn pick-up's hulls (front with its bumper, crew cab; the bed's floor, walls and tailgate, hollow to
+  // walk in): the test one's body too.
+  body: PICKUP_HULLS.map(hullVolume),
   // Front row; floor on the frame, heels at the firewall; an SUV seat, the wheel well up between the knees.
   cockpit: {
     hip: { x: -0.42, y: 0.38, z: -0.91 },
@@ -444,7 +524,8 @@ const F250_FUEL: FuelSpec = {
 }
 
 /** The full-size pick-up: electric winch behind the front bumper. */
-const F250_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.3, z: -3.235 } }
+// Fairlead in front of the drawn bumper (its face at z -3.42), the drum hidden inside it.
+const F250_WINCH: WinchSpec = { label: 'front', mount: { x: 0, y: 0.15, z: -3.47 } }
 
 /**
  * The independent 4x4: a European mid-size double-cab pick-up, after a Ford Ranger: 5.37 m long, 1.87 m
@@ -551,9 +632,17 @@ export type VehicleCategory = 'car' | 'offroad' | 'van' | 'truck'
 /** What a work or service vehicle is for: a building site's machines, the army's. */
 export type VehicleUse = 'work' | 'military'
 
+/**
+ * dev: a test vehicle, drawn from its spec (see-through body: its colliders, the mechanics shown). prod: a
+ * drawn instance of a dev vehicle (its base), same simulation, with a body model and its own looks.
+ */
+export type VehicleTier = 'dev' | 'prod'
+
 export interface VehicleDefinition {
   category: VehicleCategory
   use?: VehicleUse
+  /** dev when absent. */
+  tier?: VehicleTier
   spec: VehicleSpec & { cockpit: CockpitSpec }
   tuning: VehicleTuning
 }
@@ -627,6 +716,51 @@ const VAN_DRIVE = {
   maxSteer: 0.55,
   highSpeedSteer: 0.25,
   steerRate: 1.6,
+}
+
+/** The full-size pick-up on solid axles, as a test vehicle: see-through body, its colliders. */
+const SOLID_AXLE_4X4: VehicleDefinition = {
+  category: 'offroad',
+  spec: {
+    ...F250_BODY,
+    fuel: F250_FUEL,
+    kind: 'solidAxle',
+    name: 'Solid axle 4x4',
+    // The shared engine, raised: its sump clears the solid front axle's differential.
+    engine: { ...F250_BODY.engine, center: { ...F250_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
+    // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
+    hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 3.565 } },
+    // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: it shares the bed with the goods,
+    // one or the other (see `usableHitches`).
+    // The ball's center 7 cm over the floor (0.3): its plate sits on the floor, the ball stands clear of it.
+    gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.37, z: 2.135 } },
+    winches: [F250_WINCH],
+    mass: 2400,
+    gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
+    axleMass: 200,
+    springSpacing: 0.62,
+    springTopY: 0.1,
+    seatY: 0.08,
+    housingHalfExtents: { x: 0.575, y: 0.08, z: 0.08 },
+    diffRadius: 0.17,
+    // Load-range E tires for the full-size pick-up's weight: about the old 2 t 4x4's deflection.
+    tireStiffness: 168000,
+    tireDamping: 1480,
+  },
+  // Softer and longer travel: solid axles are about articulation.
+  tuning: {
+    ...SHARED_DRIVE,
+    ...F250_DRIVE,
+    stiffness: 18,
+    // Damping ratio ≈ 0.5 / 0.7: the heavy axles need more than the independent setup.
+    compression: 2.1,
+    relaxation: 3,
+    restLength: 0.5,
+    maxTravel: 0.32,
+    antiRoll: 0,
+    // Panhard rod height: solid axles sit higher than independent ones.
+    rollCenter: 0.5,
+  },
 }
 
 export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
@@ -949,48 +1083,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       coastBrake: 6,
     },
   },
-  solidAxle: {
-    category: 'offroad',
-    spec: {
-      ...F250_BODY,
-      fuel: F250_FUEL,
-      kind: 'solidAxle',
-      name: 'Solid axle 4x4',
-      // The shared engine, raised: its sump clears the solid front axle's differential.
-      engine: { ...F250_BODY.engine, center: { ...F250_BODY.engine.center, y: 0.125 }, transferDrop: 0.28 },
-      // Ball on a pintle hook, both drawbar trailers, on a drop plate: the ball at the standard height (`BALL_HEIGHT`).
-      hitch: { kind: 'combined', mount: { x: 0, y: -0.32, z: 3.565 } },
-      // Gooseneck ball on the bed floor, 10 cm ahead of the rear axle: it shares the bed with the goods,
-      // one or the other (see `usableHitches`).
-      gooseneck: { kind: 'gooseneck', mount: { x: 0, y: 0.3, z: 2.135 } },
-      winches: [F250_WINCH],
-      mass: 2400,
-      gearbox: { ratios: [5.8, 4.4, 3.4, 2.66, 2.08, 1.63, 1.28, 1], idleRpm: 800, peakRpm: 4200, maxRpm: 5500, lowRange: true, converterRatio: 2 },
-      axleMass: 200,
-      springSpacing: 0.62,
-      springTopY: 0.1,
-      seatY: 0.08,
-      housingHalfExtents: { x: 0.575, y: 0.08, z: 0.08 },
-      diffRadius: 0.17,
-      // Load-range E tires for the full-size pick-up's weight: about the old 2 t 4x4's deflection.
-      tireStiffness: 168000,
-      tireDamping: 1480,
-    },
-    // Softer and longer travel: solid axles are about articulation.
-    tuning: {
-      ...SHARED_DRIVE,
-      ...F250_DRIVE,
-      stiffness: 18,
-      // Damping ratio ≈ 0.5 / 0.7: the heavy axles need more than the independent setup.
-      compression: 2.1,
-      relaxation: 3,
-      restLength: 0.5,
-      maxTravel: 0.32,
-      antiRoll: 0,
-      // Panhard rod height: solid axles sit higher than independent ones.
-      rollCenter: 0.5,
-    },
-  },
+  solidAxle: SOLID_AXLE_4X4,
   truck: {
     category: 'truck',
     spec: {
@@ -2246,6 +2339,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       steerRate: 1.2,
     },
   },
+  // Drawn vehicles (prod): instances of the test ones above.
+  pickup: { ...SOLID_AXLE_4X4, tier: 'prod', spec: { ...SOLID_AXLE_4X4.spec, ...PICKUP_LOOKS, name: 'Pickup' } },
 }
 
 const isTracked = (id: VehicleId): boolean => VEHICLES[id].spec.kind === 'tracked'
@@ -2255,6 +2350,11 @@ export const VEHICLE_IDS = [
   ...(Object.keys(VEHICLES) as VehicleId[]).filter((id) => !isTracked(id)),
   ...(Object.keys(VEHICLES) as VehicleId[]).filter(isTracked),
 ]
+
+export const tierOf = (id: VehicleId): VehicleTier => VEHICLES[id].tier ?? 'dev'
+/** Test vehicles, then drawn ones; each in spawn order. */
+export const DEV_IDS = VEHICLE_IDS.filter((id) => tierOf(id) === 'dev')
+export const PROD_IDS = VEHICLE_IDS.filter((id) => tierOf(id) === 'prod')
 
 /** Order: axle by axle from the front, left wheel then right. */
 export const buildWheelSpecs = (spec: VehicleSpec): WheelSpec[] => {

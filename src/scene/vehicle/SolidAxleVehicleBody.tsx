@@ -6,28 +6,32 @@ import {
   useRapier,
   type RapierRigidBody,
 } from '@react-three/rapier'
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { FuelFlap, SolidAxleVehicle, VEHICLES, axleRestOffset, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
 import { AXLE_GROUP } from '@/game/physics/groups'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
-import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
-import { BodyShell, bodyColliderArgs } from './BodyShell'
+import { useVehicleStore, vehicleDamage, vehicleFuel, vehicleIgnition } from '@/state/vehicleStore'
+import { BodyCollider, BodyShell, bodyColliderArgs } from './BodyShell'
+import { BodyModel } from './BodyModel'
+import { BODY_MODELS } from './bodyModels'
+import { bodyDoors } from '@/state/bodyDoorStore'
 import { Driveline } from './Driveline'
 import { CockpitView } from './CockpitView'
 import { CargoBayView } from './CargoBayView'
 import { InteriorView } from './InteriorView'
 import { vehicleCargo } from '@/state/cargoStore'
 import { FuelTankView } from './FuelTankView'
-import { VehicleHeadlights } from './Headlights'
+import { VehicleHeadlights, useVehicleLenses } from './Headlights'
 import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
 import { ChassisFrame } from './ChassisFrame'
 import { SolidAxleAssembly, SolidAxleSprings, springAnchors } from './SolidAxleRig'
 import { useVehicleLoop } from './useVehicleLoop'
+import { useDoorColliders } from './doorColliders'
 
 /** The chassis and its own axles overlap: they must not collide with each other. */
 const CHASSIS_GROUPS = interactionGroups([1])
@@ -54,6 +58,9 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
   const sim = useRef<VehicleSim | null>(null)
   const { world, rapier } = useRapier()
   const lights = useVehicleStore((s) => s.vehicles[id].lights)
+  // A drawn model lights its own lamp parts with these, and opens its fuel flap while the tank fills.
+  const lenses = useVehicleLenses(id, lights)
+  const fuelFlap = useMemo(() => (spec.fuelFlap ? { flap: new FuelFlap(spec.fuelFlap), refueled: () => vehicleFuel[id].refueled } : undefined), [spec, id])
   // A garage layout swaps `spec.interior`: redraw with it.
   useFitStore((s) => s.vehicles[id].layout)
 
@@ -74,25 +81,36 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
   const p = spawnPosition()
   const tuning = useDebugStore.getState().vehicle[id]
   const h = spec.housingHalfExtents
+  const model = BODY_MODELS[id]
+  // A drawn vehicle: the shared parts kit instead of the reading aids.
+  const kit = spec.parts !== undefined
+  const doorCollider = useDoorColliders(spec, model ? bodyDoors[id] : undefined)
 
   return (
     <>
       <RigidBody ref={chassisBody} colliders={false} position={[p.x, p.y, p.z]} ccd>
         {bodyColliders.map((c, i) => (
-          <CuboidCollider key={i} args={c.args} position={c.position} density={0} friction={0.6} collisionGroups={CHASSIS_GROUPS} />
+          <BodyCollider key={i} ref={doorCollider(i)} volume={c} density={0} friction={0.6} collisionGroups={CHASSIS_GROUPS} />
         ))}
         <group ref={chassisRef}>
-          <BodyShell spec={spec} />
-          <ChassisFrame spec={spec} anchors={springTops} />
-          <VehicleHeadlights id={id} spec={spec} on={lights} />
-          <FuelTankView id={id} spec={spec} />
+          {model ? (
+            <Suspense fallback={<BodyShell spec={spec} />}>
+              <BodyModel url={model} doors={bodyDoors[id]} lenses={lenses} fuelFlap={fuelFlap} />
+            </Suspense>
+          ) : (
+            <BodyShell spec={spec} />
+          )}
+          <ChassisFrame spec={spec} anchors={springTops} kit={kit} />
+          {/* A drawn model's lenses are its own lamp parts. */}
+          {!model && <VehicleHeadlights id={id} spec={spec} on={lights} />}
+          <FuelTankView id={id} spec={spec} kit={kit} />
           <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
           {spec.interior && <InteriorView id={id} spec={spec.interior} body={chassisBody} />}
-          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
-          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
-        <VehicleHitch id={id} />
-          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
-          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} kit={kit} />)}
+          <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} kit={kit} />
+          <VehicleHitch id={id} kit={kit} />
+          <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} covered={model !== undefined} engine={spec.parts?.engine} />
+          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} parts={spec.parts} />
         </group>
       </RigidBody>
       {spec.axles.map((_, axle) => {
@@ -108,12 +126,12 @@ export const SolidAxleVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props)
             <CuboidCollider args={[h.x, h.y, h.z]} density={0} collisionGroups={AXLE_GROUPS} />
             <BallCollider args={[spec.diffRadius]} density={0} collisionGroups={AXLE_GROUPS} />
             <group ref={axleGroups[axle]}>
-              <SolidAxleAssembly spec={spec} axle={axle} sim={sim} />
+              <SolidAxleAssembly spec={spec} axle={axle} sim={sim} model={model} kit={kit} />
             </group>
           </RigidBody>
         )
       })}
-      <SolidAxleSprings spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} />
+      <SolidAxleSprings spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={axleGroups} kit={kit} />
     </>
   )
 }

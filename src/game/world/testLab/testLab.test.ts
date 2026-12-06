@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLEET_SPAWN } from '@/game/vehicle'
+import { FLEET_SPAWN, PROD_SPAWN } from '@/game/vehicle'
 import { buildBlockMesh } from './blocks'
 import { buildTestLab, labHeightAt, stationAt } from './layout'
 import { sampleRoute } from './mountainRoad'
@@ -9,8 +9,10 @@ import { LANE_START_Z } from './stationKit'
 const layout = buildTestLab({ wheelBase: 2.9, track: 1.75, width: 1.9 })
 
 describe('test lab layout', () => {
-  it('keeps the whole parking zone flat and clear of the lanes', () => {
-    const { zone } = FLEET_SPAWN
+  it.each([
+    ['test', FLEET_SPAWN],
+    ['drawn', PROD_SPAWN],
+  ])('keeps the whole %s parking zone flat and clear of the lanes', (_, { zone }) => {
     for (const sx of [-1, -0.5, 0, 0.5, 1])
       for (const sz of [-1, -0.5, 0, 0.5, 1]) {
         const x = zone.center.x + sx * zone.halfWidth

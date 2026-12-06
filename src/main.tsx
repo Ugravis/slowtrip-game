@@ -7,6 +7,7 @@ const PAGES = {
   game: () => import('@/app/App').then((m) => ({ default: m.App })),
   blueprints: () => import('@/ui/blueprints/BlueprintsPage').then((m) => ({ default: m.BlueprintsPage })),
   home: () => import('@/ui/home/HomePage').then((m) => ({ default: m.HomePage })),
+  parts: () => import('@/ui/parts/PartsPage').then((m) => ({ default: m.PartsPage })),
 }
 const Page = lazy(PAGES[routeOf(window.location.pathname)])
 

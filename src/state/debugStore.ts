@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { loadMap, saveMap, type MapId } from './mapStorage'
+import { fleetOf, loadMap, saveMap, type MapId } from './mapStorage'
+import { useVehicleStore } from './vehicleStore'
 import { loadSeed, saveSeed } from './seedStorage'
 import { DEFAULT_FLY_SETTINGS, type FlySettings } from '@/game/player'
 import { LEVELING, VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleTuning } from '@/game/vehicle'
@@ -17,12 +18,14 @@ export interface ContourSettings {
   step: number
 }
 
-type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates' | 'showInteractionPoints'
+type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates' | 'showInteractionPoints' | 'bodyModel'
 
 /** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
 export type CameraMode = 'player' | 'fly' | 'map'
 /** gradient: continuous biome noise. solid: one flat color per biome, hard borders. */
 export type BiomeView = 'off' | 'gradient' | 'solid'
+/** How drawn vehicles' body models show: see-through or hidden to look at the kit parts under them. */
+export type BodyModelView = 'shown' | 'ghost' | 'hidden'
 
 /** Dev-tool settings shared between the debug panel and the scene. */
 interface DebugState {
@@ -38,6 +41,7 @@ interface DebugState {
   showAnchorCandidates: boolean
   /** A white dot on every interaction: doors, switches, helms, vehicle doors, zones (fuel, repair, cargo). */
   showInteractionPoints: boolean
+  bodyModel: BodyModelView
   cameraMode: CameraMode
   biomeView: BiomeView
   fog: FogSettings
@@ -72,6 +76,7 @@ export const useDebugStore = create<DebugState>()((set) => ({
   showStats: true,
   showAnchorCandidates: false,
   showInteractionPoints: false,
+  bodyModel: 'shown',
   cameraMode: 'player',
   biomeView: 'off',
   fog: { enabled: true, density: 0.005 },
@@ -81,7 +86,10 @@ export const useDebugStore = create<DebugState>()((set) => ({
   setFuelScale: (fuelScale) => set({ fuelScale }),
   leveling: LEVELING,
   setLeveling: (leveling) => set({ leveling }),
-  setMap: (map) => set({ map }),
+  setMap: (map) => {
+    useVehicleStore.getState().setFleet(fleetOf(map))
+    set({ map })
+  },
   setTerrain: (patch) => set((s) => ({ terrain: { ...s.terrain, ...patch } })),
   setFly: (patch) => set((s) => ({ fly: { ...s.fly, ...patch } })),
   setVehicle: (id, patch) => set((s) => ({ vehicle: { ...s.vehicle, [id]: { ...s.vehicle[id], ...patch } } })),

@@ -135,11 +135,9 @@ export const createBoulderWorld = (z: number, radius: number, height: number): W
 const createChassis = (world: World, y: number, id: VehicleId): RigidBody => {
   const spec = VEHICLES[id].spec
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, y, 0).setCanSleep(true))
-  for (const { halfExtents: h, center: o } of spec.body) {
-    world.createCollider(
-      RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(o.x, o.y, o.z).setDensity(0).setCollisionGroups((0b10 << 16) | 0xffff),
-      body,
-    )
+  for (const { halfExtents: h, center: o, hull } of spec.body) {
+    const desc = hull ? RAPIER.ColliderDesc.convexHull(new Float32Array(hull.flatMap((p) => [p.x - o.x, p.y - o.y, p.z - o.z])))! : RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z)
+    world.createCollider(desc.setTranslation(o.x, o.y, o.z).setDensity(0).setCollisionGroups((0b10 << 16) | 0xffff), body)
   }
   return body
 }

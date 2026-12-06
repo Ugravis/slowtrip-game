@@ -12,8 +12,8 @@ export type { VehicleView }
 export type PlayerMode = 'driving' | 'onFoot'
 
 /**
- * What the action key (E) does on foot: open or close a vehicle's doorway, turn a fixture on or off
- * inside, or take the wheel from inside.
+ * What the action key (E) does on foot: open or close a vehicle's doorway or one of its body doors (a cab
+ * door, a tailgate), turn a fixture on or off inside, or take the wheel from inside.
  */
 export type FootTarget =
   | { kind: 'door'; vehicle: InteriorHost; opening: string; open: boolean }
@@ -21,6 +21,7 @@ export type FootTarget =
   | { kind: 'fixture'; vehicle: InteriorHost; door: string; open: boolean }
   | { kind: 'convert'; vehicle: InteriorHost; night: boolean }
   | { kind: 'helm'; vehicle: VehicleId }
+  | { kind: 'bodyDoor'; vehicle: VehicleId; door: string; open: boolean }
 
 const sameTarget = (a: FootTarget | null, b: FootTarget | null): boolean =>
   a === b ||
@@ -32,6 +33,7 @@ const sameTarget = (a: FootTarget | null, b: FootTarget | null): boolean =>
       (a.kind === 'door' && b.kind === 'door' && a.opening === b.opening && a.open === b.open) ||
       (a.kind === 'switch' && b.kind === 'switch' && a.fixture === b.fixture && a.on === b.on) ||
       (a.kind === 'fixture' && b.kind === 'fixture' && a.door === b.door && a.open === b.open) ||
+      (a.kind === 'bodyDoor' && b.kind === 'bodyDoor' && a.door === b.door && a.open === b.open) ||
       (a.kind === 'convert' && b.kind === 'convert' && a.night === b.night)))
 
 interface PlayerState {

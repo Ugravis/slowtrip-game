@@ -12,6 +12,7 @@ import {
   createWalkState,
   driverEye,
   exitSpots,
+  nearestDoor,
   nearestInReach,
   updateHeadBob,
   walkIntent,
@@ -22,6 +23,7 @@ import {
 } from '@/game/player'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
+import { DOOR_HOSTS, bodyDoors, driverDoors } from '@/state/bodyDoorStore'
 import { useDebugStore } from '@/state/debugStore'
 import { INTERIOR_HOSTS, interiorDoors, interiorOf, type InteriorHost } from '@/state/interiorStore'
 import { trailerViews } from '@/scene/trailer/trailerViews'
@@ -106,6 +108,8 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       look: new Quaternion(),
       euler: new Euler(0, 0, 0, 'YXZ'),
       offset: { x: 0, y: 0, roll: 0, fov: 0 } as HeadBobOffset,
+      /** Each vehicle's door handles, chassis space (see `atBodyDoor`). */
+      handles: Object.fromEntries(DOOR_HOSTS.map((id) => [id, bodyDoors[id]!.doors.map(() => new Vector3())])) as Partial<Record<VehicleId, Vector3[]>>,
     }),
     [],
   )
@@ -202,6 +206,9 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   /** In the driver's seat of `id`, from the ground or from the air. */
   const takeWheel = (id: VehicleId): void => {
     cabin.current = null
+    const doors = bodyDoors[id]
+    const driver = driverDoors[id] ?? -1
+    if (doors && driver >= 0 && doors.isOpen(driver)) doors.toggle(driver)
     useVehicleStore.getState().setActive(id)
     usePlayerStore.getState().setMode('driving')
     const debug = useDebugStore.getState()
@@ -417,9 +424,9 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
         if (mode === 'driving') getOut()
       } else if ((action === 'switchVehicle' || action === 'previousVehicle') && mode === 'onFoot') {
         // On foot or flying, Tab takes the wheel of the next vehicle (driving, the vehicle store switches).
-        const { active } = useVehicleStore.getState()
-        const n = VEHICLE_IDS.length
-        takeWheel(VEHICLE_IDS[(VEHICLE_IDS.indexOf(active) + (action === 'switchVehicle' ? 1 : -1) + n) % n]!)
+        const { active, fleet } = useVehicleStore.getState()
+        const n = fleet.length
+        takeWheel(fleet[(fleet.indexOf(active) + (action === 'switchVehicle' ? 1 : -1) + n) % n]!)
       }
     })
     // Every way into or out of the fly view (F, the debug panel) goes through here.
@@ -435,6 +442,28 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     // The handlers only read refs and stores.
   }, [])
 
+  /**
+   * On foot by a body door's handle (poses read): E swings it, unless another target took E. The driver's
+   * door, once open, is left out: E then gets in, and the driver shuts it.
+   */
+  const atBodyDoor = (pressed: boolean): void => {
+    const player = usePlayerStore.getState()
+    if (player.target) return
+    const p = state.current.position
+    for (const m of tmp.mounted) {
+      const doors = bodyDoors[m.id]
+      const handles = tmp.handles[m.id]
+      if (!doors || !handles || Math.abs(p.y - m.pose.position.y) > FLY_REACH_HEIGHT) continue
+      for (let i = 0; i < handles.length; i++) doors.handle(i, handles[i]!)
+      const i = nearestDoor(m.pose, handles, p.x, p.z)
+      if (i === null) continue
+      if (i === driverDoors[m.id] && doors.isOpen(i)) return
+      if (pressed) doors.toggle(i)
+      player.setTarget({ kind: 'bodyDoor', vehicle: m.id, door: doors.doors[i]!.id, open: doors.isOpen(i) })
+      return
+    }
+  }
+
   /** A frame in flight: the walker rides the fly camera, doors and vehicles in reach are offered. */
   const flying = (nearby: VehicleId | null): void => {
     const s = state.current
@@ -448,6 +477,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     useHeld.current = use
     outsideRooms(ZERO_MOVE, pressed)
     readPoses()
+    atBodyDoor(pressed)
     let reach = nearestInReach(tmp.mounted, p.x, p.z)
     if (reach && Math.abs(p.y - tmp.mounted.find((m) => m.id === reach)!.pose.position.y) > FLY_REACH_HEIGHT) reach = null
     if (reach !== nearby) usePlayerStore.getState().setNearby(reach)
@@ -518,6 +548,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     swayCamera()
 
     readPoses()
+    atBodyDoor(pressed)
     const reach = nearestInReach(tmp.mounted, p.x, p.z)
     if (reach !== nearby) setNearby(reach)
     // E gets in, unless it just worked a door.

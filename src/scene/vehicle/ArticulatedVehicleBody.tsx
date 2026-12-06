@@ -1,4 +1,4 @@
-import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
+import { RigidBody, useBeforePhysicsStep, useRapier, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
@@ -7,7 +7,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { vehicleCargo } from '@/state/cargoStore'
 import { useVehicleLoop } from './useVehicleLoop'
-import { ShellBoxes, bodyColliderArgs } from './BodyShell'
+import { BodyCollider, ShellBoxes, bodyColliderArgs } from './BodyShell'
 import { CargoBayView } from './CargoBayView'
 import { FuelTankView } from './FuelTankView'
 import { Beacons } from './Beacons'
@@ -104,13 +104,12 @@ export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   return (
     <RigidBody ref={bodyRef} colliders={false} position={[initial.x, initial.y, initial.z]} ccd>
       {bodyColliders.map((c, i) => (
-        <CuboidCollider
+        <BodyCollider
           key={i}
           ref={(r) => {
             colliderRefs.current[i] = r
           }}
-          args={c.args}
-          position={c.position}
+          volume={c}
           density={0}
           friction={0.6}
         />
@@ -118,7 +117,7 @@ export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
       <group ref={chassisRef}>
         <ArticulatedFrames spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
         <VehicleHeadlights id={id} spec={spec} on={lights} />
-        {spec.beacons && vehicleBeacon[id] && <Beacons points={spec.beacons} beacon={vehicleBeacon[id]} />}
+        {spec.beacons && vehicleBeacon[id] && <Beacons points={spec.beacons} beacon={vehicleBeacon[id]} kit={spec.parts?.beacon} />}
         <FuelTankView id={id} spec={spec} />
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
         <VehicleHitch id={id} />

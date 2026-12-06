@@ -53,8 +53,9 @@ describe('hitches', () => {
       heavyTractor: 'fifthCombined',
       rigidTruck: 'hook',
       military: 'hook',
+      pickup: 'combined',
     })
-    expect(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.gooseneck)).toEqual(['solidAxle'])
+    expect(VEHICLE_IDS.filter((id) => VEHICLES[id].spec.gooseneck)).toEqual(['solidAxle', 'pickup'])
   })
 
   it('takes a gooseneck in the bed, the rear hitch kept', () => {

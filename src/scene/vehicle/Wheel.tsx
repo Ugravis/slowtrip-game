@@ -12,6 +12,8 @@ export interface WheelHandles {
   squash: { value: number }
   /** Ground direction in the spinning tire's YZ plane (it turns with the spin). */
   down: { value: Vector2 }
+  /** A drawn (prod) tire keeps its model color: no load shown. */
+  plain?: boolean
 }
 
 interface Props {
@@ -19,14 +21,16 @@ interface Props {
   rim: BufferGeometry
   rimMaterial: Material
   handles: WheelHandles
+  /** Turned outside in across the axle: a model wheel's outer face, on the left side. */
+  mirror?: boolean
 }
 
 /** One wheel: the tire's color shows its load (see `loadColor`), its shape the squash (see `createTireMaterial`). */
-export const Wheel = ({ tire, rim, rimMaterial, handles }: Props) => {
+export const Wheel = ({ tire, rim, rimMaterial, handles, mirror = false }: Props) => {
   useEffect(() => () => handles.tire.dispose(), [handles])
   return (
     <group ref={(g) => void (handles.pivot = g)}>
-      <group ref={(g) => void (handles.spin = g)}>
+      <group ref={(g) => void (handles.spin = g)} scale-x={mirror ? -1 : 1}>
         <mesh geometry={tire} material={handles.tire} />
         <mesh geometry={rim} material={rimMaterial} />
       </group>
@@ -84,6 +88,7 @@ export const updateWheel = (h: WheelHandles, s: WheelState, staticLoad: number):
   // World down seen from the spinning tire: the flat spot stays under the hub as the wheel turns.
   h.down.value.set(-Math.cos(s.rotation), Math.sin(s.rotation))
   h.squash.value = s.deflection
+  if (h.plain) return
   const [r, g, b] = loadColor(s.load / staticLoad, s.inContact)
   h.tire.color.setRGB(r * TIRE_SHADE, g * TIRE_SHADE, b * TIRE_SHADE)
 }

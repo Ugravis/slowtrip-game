@@ -1,5 +1,5 @@
 import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer/trailerConfig'
-import { bodyBounds, VEHICLES, VEHICLE_IDS, type VehicleId, type VehicleSpec } from './vehicleConfig'
+import { bodyBounds, DEV_IDS, PROD_IDS, VEHICLES, type VehicleId, type VehicleSpec } from './vehicleConfig'
 
 /** Clearance around the largest vehicle inside its parking slot, per side, in meters. */
 const SLOT_MARGIN = 0.75
@@ -11,6 +11,8 @@ const ZONE_MARGIN = 1.5
 const TRAILER_GAP = 14
 /** Gap between the trailer slots' back line and the tracked vehicles' front line, in meters. */
 const TRACKED_GAP = 10
+/** Gap between the test vehicles' zone and the drawn ones' beside it, in meters. */
+const PROD_GAP = 6
 
 /**
  * The vehicle each trailer parks behind: one whose hitch takes it, or for the carriers one worth loading (the
@@ -67,8 +69,10 @@ export interface SpawnLayout {
   trailerSlots: TrailerSlot[]
   silhouette: PlanarOffset
   zone: { center: PlanarOffset; halfWidth: number; halfLength: number }
-  /** Distance from the spawn point to the zone's farthest corner: the ground to keep flat. */
+  /** Distance from the zone's origin to its farthest corner: the ground to keep flat. */
   radius: number
+  /** Where the layout stands from the map spawn point: every offset above already includes it. */
+  origin: PlanarOffset
 }
 
 /** Plan-view extent of a vehicle (body and wheels), in chassis space. */
@@ -83,7 +87,7 @@ export const footprint = (spec: VehicleSpec): { halfWidth: number; minZ: number;
   }
 }
 
-export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): SpawnLayout => {
+export const buildSpawnLayout = (ids: readonly VehicleId[] = DEV_IDS): SpawnLayout => {
   const prints = ids.map((id) => footprint(VEHICLES[id].spec))
   const slotWidth = Math.max(...prints.map((p) => 2 * p.halfWidth)) + 2 * SLOT_MARGIN
   const slotLength = Math.max(...prints.map((p) => p.maxZ - p.minZ)) + 2 * SLOT_MARGIN
@@ -122,11 +126,34 @@ export const buildSpawnLayout = (ids: readonly VehicleId[] = VEHICLE_IDS): Spawn
     silhouette,
     zone: { center: { x: 0, z: (front + back) / 2 }, halfWidth, halfLength },
     radius: Math.hypot(halfWidth, Math.max(-front, back)),
+    origin: { x: 0, z: 0 },
   }
 }
 
-/** The fleet's layout, shared by the maps, the vehicles and the markers. */
+const shift = (o: PlanarOffset, by: PlanarOffset): PlanarOffset => ({ x: o.x + by.x, z: o.z + by.z })
+
+/** The same layout, standing at `origin` from the map spawn point. */
+export const placeLayout = (layout: SpawnLayout, origin: PlanarOffset): SpawnLayout => ({
+  ...layout,
+  slots: layout.slots.map((s) => ({ ...s, center: shift(s.center, origin), chassis: shift(s.chassis, origin) })),
+  trailerSlots: layout.trailerSlots.map((s) => ({ ...s, center: shift(s.center, origin), chassis: shift(s.chassis, origin) })),
+  silhouette: shift(layout.silhouette, origin),
+  zone: { ...layout.zone, center: shift(layout.zone.center, origin) },
+  origin: shift(layout.origin, origin),
+})
+
+/** The test (dev) vehicles' layout, shared by the maps, the vehicles and the markers. */
 export const FLEET_SPAWN = buildSpawnLayout()
+
+const prodAlone = buildSpawnLayout(PROD_IDS)
+/**
+ * The drawn (prod) vehicles' layout: its own zone, left of the test vehicles' one, slot rows in line. On a map
+ * holding only them (the world), the actors' spawn is moved back by its `origin`: the zone stands on the spawn.
+ */
+export const PROD_SPAWN = placeLayout(prodAlone, {
+  x: FLEET_SPAWN.zone.center.x - FLEET_SPAWN.zone.halfWidth - PROD_GAP - prodAlone.zone.halfWidth - prodAlone.zone.center.x,
+  z: 0,
+})
 
 export const trailerSlot = (id: TrailerId): TrailerSlot => {
   const slot = FLEET_SPAWN.trailerSlots.find((s) => s.id === id)
@@ -135,7 +162,7 @@ export const trailerSlot = (id: TrailerId): TrailerSlot => {
 }
 
 export const spawnSlot = (id: VehicleId): SpawnSlot => {
-  const slot = FLEET_SPAWN.slots.find((s) => s.id === id)
+  const slot = FLEET_SPAWN.slots.find((s) => s.id === id) ?? PROD_SPAWN.slots.find((s) => s.id === id)
   if (!slot) throw new Error(`No spawn slot for ${id}`)
   return slot
 }

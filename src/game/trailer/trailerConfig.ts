@@ -526,8 +526,8 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
   // 7.45 m fifth-wheel caravan on a full-size pick-up's gooseneck ball, tandem axles 4.6 m behind the ball,
   // 2 m of rear overhang. Its upper deck rides low over the 8 ft bed, 0.25 m above the bed rails and below
   // the cab's roof, reaching 0.45 m ahead of the ball: its front corners swing round 9 cm short of the cab's
-  // back, so the pick-up turns under it at any angle, its tail clear of the living box's front. Origin level
-  // with the coupler, which rides about 1.07 m up, on the bed floor.
+  // back, so the pick-up turns under it at any angle, its tail clear of the living box's front. Origin about
+  // 1.07 m up, level with the bed floor; the coupler 7 cm above it, on the ball's center.
   caravan: {
     spec: trailer({
       name: 'Fifth-wheel caravan',
@@ -536,7 +536,7 @@ export const TRAILERS: Record<TrailerId, TrailerDefinition> = {
       tailLamps: { x: 1, y: -0.05 },
       // Under the living box's floor, from its front: none under the upper deck, out over the pick-up.
       frame: { bottom: -0.37, top: -0.25, front: -0.45 },
-      coupler: { kind: 'gooseneck', mount: { x: 0, y: 0, z: -2.3 } },
+      coupler: { kind: 'gooseneck', mount: { x: 0, y: 0.07, z: -2.3 } },
       mass: 3000,
       // About 18 % of the weight on the ball, as these caravans are built for.
       centerOfMass: { x: 0, y: 0.5, z: 1.49 },

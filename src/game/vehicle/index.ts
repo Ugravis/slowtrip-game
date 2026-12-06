@@ -1,6 +1,11 @@
 export {
   VEHICLES,
   VEHICLE_IDS,
+  hullVolume,
+  type BodyHull,
+  DEV_IDS,
+  PROD_IDS,
+  tierOf,
   axleRestOffset,
   bodyBounds,
   buildWheelSpecs,
@@ -20,8 +25,10 @@ export {
   type VehicleSpec,
   type VehicleTuning,
   type VehicleUse,
+  type VehicleTier,
   type WheelSpec,
 } from './vehicleConfig'
+export { DOOR_SWING_TIME, DoorSet, FLAP_HOLD, FuelFlap, doorPoint, doorRotation, driverDoor, type FuelFlapSpec, type VehicleDoorSpec } from './doors'
 export { HEAD_LAMP, LAMP_X, LAMP_Y, lampLayout, type LampBox, type LampLayout } from './lampLayout'
 export { DIFF_DROP, RAIL_X, armPivotY, buildDrivelineLayout, buildFrameLayout, frameRails, type Box, type DrivelineLayout, type FrameLayout } from './drivelineLayout'
 export { computeDrive, steerToward, type DriveCommand, type DriveInput } from './driveLogic'
@@ -73,7 +80,7 @@ export type { VehicleSim, WheelState } from './types'
 export { FUEL_TIME_SCALE, FuelTank, MAX_FILL_TIME, optionFactor, REFUEL_TIME_SCALE, burnFuel, fuelFlow, type FuelLoad, type FuelSpec, type TankVolume } from './fuel'
 export { ODOMETER_MIN_SPEED, Odometer, averageFlow, sumTrips, tripOf, type Trip } from './odometer'
 export type { WheelProbeApi } from './wheelProbe'
-export { FLEET_SPAWN, buildSpawnLayout, footprint, spawnSlot, trailerSlot, type SpawnLayout, type SpawnSlot, type TrailerSlot } from './spawnLayout'
+export { FLEET_SPAWN, PROD_SPAWN, buildSpawnLayout, placeLayout, footprint, spawnSlot, trailerSlot, type SpawnLayout, type SpawnSlot, type TrailerSlot } from './spawnLayout'
 export {
   MAX_PRESSURE,
   MIN_PRESSURE,
@@ -86,3 +93,4 @@ export {
   type TireEffect,
 } from './tirePressure'
 export { LEVELING, NO_HITCH_LOAD, applyChassisMass, chassisMass, levelSprings, withPointLoad, type HitchLoad, type MassProperties } from './payload'
+export type { BeaconPart, EnginePart, PassengerSeat, SeatPart, SteeringWheelPart, VehicleParts } from './parts'

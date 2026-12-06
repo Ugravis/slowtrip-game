@@ -1,3 +1,5 @@
+import { PROD_IDS, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+
 /** world: procedural terrain. testLab: flat greybox with vehicle test obstacles. lab: one configurable test track. */
 export type MapId = 'world' | 'testLab' | 'lab'
 
@@ -25,3 +27,6 @@ export const saveMap = (map: MapId): void => {
     // Not persisted: the choice only lives for this session.
   }
 }
+
+/** The vehicles each map holds: only the drawn (prod) ones on the world, every one on the test maps. */
+export const fleetOf = (map: MapId): readonly VehicleId[] => (map === 'world' ? PROD_IDS : VEHICLE_IDS)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { VEHICLES, bodyBounds } from '@/game/vehicle'
-import { distanceToBody, driverEye, exitSpots, nearestInReach, toWorld, type VehiclePose } from './vehicleAccess'
+import { distanceToBody, driverEye, exitSpots, nearestDoor, nearestInReach, toWorld, type VehiclePose } from './vehicleAccess'
 
 const bounds = { min: { x: -1, y: 0, z: -2 }, max: { x: 1, y: 1, z: 2 } }
 const at = (x: number, z: number, heading = 0): VehiclePose => ({ position: { x, y: 0, z }, heading })
@@ -53,5 +53,23 @@ describe('vehicleAccess', () => {
       expect(eye.y).toBeLessThan(b.max.y)
       expect(eye.z).toBeGreaterThan(b.min.z)
     }
+  })
+})
+
+describe('nearestDoor', () => {
+  const handles = [
+    { x: -1, y: 0.6, z: -0.5 },
+    { x: -1, y: 0.6, z: 0.6 },
+  ]
+
+  it('picks the closest handle within reach, null beyond', () => {
+    expect(nearestDoor(at(0, 0), handles, -1.5, -0.4)).toBe(0)
+    expect(nearestDoor(at(0, 0), handles, -1.5, 0.5)).toBe(1)
+    expect(nearestDoor(at(0, 0), handles, -3, 0)).toBeNull()
+  })
+
+  it('turns the handles with the heading', () => {
+    // Heading π: the left side faces +X.
+    expect(nearestDoor(at(0, 0, Math.PI), handles, 1.5, 0.4)).toBe(0)
   })
 })

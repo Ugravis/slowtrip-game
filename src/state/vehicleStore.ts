@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
 import { isDriving } from './playerStore'
+import { fleetOf, loadMap } from './mapStorage'
 import type { Tipper } from '@/game/mechanism'
 import {
   DEFAULT_DRIVETRAIN,
@@ -47,6 +48,10 @@ export const MAX_LIT_VEHICLES = 3
 /** Driver-facing state: which vehicle is driven, and each vehicle's toggles. */
 interface VehicleState {
   active: VehicleId
+  /** The vehicles the open map holds, in Tab order: the active one is always among them. */
+  fleet: readonly VehicleId[]
+  /** Another map opens: its fleet, and the active vehicle moves into it if it was not there. */
+  setFleet: (ids: readonly VehicleId[]) => void
   vehicles: Record<VehicleId, VehicleToggles>
   /** Incremented to put the active vehicle back on its wheels where it stands (R). */
   /** Vehicles with their headlights on, oldest first; at most `MAX_LIT_VEHICLES`. */
@@ -74,6 +79,9 @@ interface VehicleState {
 }
 
 /** The vehicle the driver leaves: parking brake on, engine off. */
+/** The vehicle driven when a fleet first opens: the solid axle pick-up, its drawn one on the world. */
+const startOf = (ids: readonly VehicleId[]): VehicleId => (['solidAxle', 'pickup'] as const).find((id) => ids.includes(id)) ?? ids[0]!
+
 const leave = (s: VehicleState) => {
   vehicleIgnition[s.active].stop()
   return patchActive(s, () => ({ handbrake: true }))
@@ -84,7 +92,9 @@ const patchActive = (s: VehicleState, patch: (v: VehicleToggles) => Partial<Vehi
 })
 
 export const useVehicleStore = create<VehicleState>()((set) => ({
-  active: 'solidAxle',
+  active: startOf(fleetOf(loadMap())),
+  fleet: fleetOf(loadMap()),
+  setFleet: (ids) => set((s) => (ids.includes(s.active) ? { fleet: ids } : { ...leave(s), fleet: ids, active: startOf(ids) })),
   vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, workMode: false, ...DEFAULT_DRIVETRAIN, allWheelDrive: VEHICLES[id].spec.driveline.allWheelDriveAtStart === true }])) as Record<
     VehicleId,
     VehicleToggles
@@ -111,8 +121,8 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
   setRearSteer: (on) => set((s) => patchActive(s, () => ({ rearSteer: on }))),
   switchVehicle: (step = 1) =>
     set((s) => {
-      const n = VEHICLE_IDS.length
-      const next = VEHICLE_IDS[(VEHICLE_IDS.indexOf(s.active) + step + n) % n]!
+      const n = s.fleet.length
+      const next = s.fleet[(s.fleet.indexOf(s.active) + step + n) % n]!
       return { ...leave(s), active: next }
     }),
   setActive: (id) => set((s) => ({ ...leave(s), active: id })),

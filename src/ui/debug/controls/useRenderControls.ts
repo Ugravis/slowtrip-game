@@ -1,8 +1,9 @@
 import { folder, useControls } from 'leva'
-import { useDebugStore, type BiomeView } from '@/state/debugStore'
+import { useDebugStore, type BiomeView, type BodyModelView } from '@/state/debugStore'
 import { onEdit } from './levaUtils'
 
 const BIOME_VIEWS: BiomeView[] = ['off', 'gradient', 'solid']
+const BODY_MODEL_VIEWS: BodyModelView[] = ['shown', 'ghost', 'hidden']
 
 export const useRenderControls = (): void => {
   const s = useDebugStore.getState()
@@ -35,6 +36,12 @@ export const useRenderControls = (): void => {
       value: s.showInteractionPoints,
       hint: 'A white dot on every interaction: doors, switches, helms, vehicle doors, fuel, repair and cargo zones.',
       onChange: onEdit<boolean>((v) => s.setFlags({ showInteractionPoints: v })),
+    },
+    'body model': {
+      value: s.bodyModel,
+      options: BODY_MODEL_VIEWS,
+      hint: 'Drawn vehicles (prod): see-through or hidden, to look at the kit parts under the body.',
+      onChange: onEdit<BodyModelView>((v) => s.setFlags({ bodyModel: v })),
     },
     stats: { value: s.showStats, onChange: onEdit<boolean>((v) => s.setFlags({ showStats: v })) },
     Fog: folder(

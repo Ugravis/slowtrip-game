@@ -1,5 +1,7 @@
-import { useEffect, useMemo } from 'react'
-import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial } from 'three'
+import { useEffect, useMemo, type ComponentProps } from 'react'
+import { ConvexHullCollider, CuboidCollider } from '@react-three/rapier'
+import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three'
+import { ConvexGeometry } from 'three-stdlib'
 import { openingHoles, shellPanels, type InteriorSpec } from '@/game/interior'
 import type { BodyVolume, VehicleSpec } from '@/game/vehicle'
 import { createPanelGeometry } from './vehicleGeometry'
@@ -19,8 +21,11 @@ export const ShellBoxes = ({ volumes, interior }: { volumes: readonly BodyVolume
   useEffect(() => () => skin?.dispose(), [skin])
   const parts = useMemo(
     () =>
-      volumes.map(({ halfExtents: h, center }) => {
-        const box = new BoxGeometry(h.x * 2, h.y * 2, h.z * 2)
+      volumes.map(({ halfExtents: h, center, hull }) => {
+        // A hull is drawn as itself, about its box's center like a box.
+        const box: BufferGeometry = hull
+          ? new ConvexGeometry(hull.map((p) => new Vector3(p.x - center.x, p.y - center.y, p.z - center.z)))
+          : new BoxGeometry(h.x * 2, h.y * 2, h.z * 2)
         return { box, edges: new EdgesGeometry(box), center }
       }),
     [volumes],
@@ -63,9 +68,21 @@ export const ShellBoxes = ({ volumes, interior }: { volumes: readonly BodyVolume
   )
 }
 
-/** One cuboid collider per body volume, massless (mass and inertia come from the spec). */
+/** One collider per body volume, massless (mass and inertia come from the spec): a cuboid, or its convex hull. */
 export const bodyColliderArgs = (spec: VehicleSpec) =>
-  spec.body.map(({ halfExtents: h, center: c }) => ({
+  spec.body.map(({ halfExtents: h, center: c, hull }) => ({
     args: [h.x, h.y, h.z] as [number, number, number],
     position: [c.x, c.y, c.z] as [number, number, number],
+    // About the volume's center, like a box: moving or tilting the collider works the same for both.
+    hull: hull ? new Float32Array(hull.flatMap((p) => [p.x - c.x, p.y - c.y, p.z - c.z])) : null,
   }))
+
+type ColliderProps = Omit<ComponentProps<typeof CuboidCollider>, 'args' | 'position'>
+
+/** A body volume's collider, from `bodyColliderArgs`: its hull when it has one, else its box; centered on the volume. */
+export const BodyCollider = ({ volume, ...props }: { volume: ReturnType<typeof bodyColliderArgs>[number] } & ColliderProps) =>
+  volume.hull ? (
+    <ConvexHullCollider args={[volume.hull]} position={volume.position} {...props} />
+  ) : (
+    <CuboidCollider args={volume.args} position={volume.position} {...props} />
+  )

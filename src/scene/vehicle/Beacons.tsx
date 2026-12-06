@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
-import { Color, MeshBasicMaterial, Vector3, type Group } from 'three'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Color, MeshBasicMaterial, Vector3, type BufferGeometry, type Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { BEACON_SPEED, beaconFlash, type Beacon } from '@/game/vehicle'
+import { BEACON_SPEED, beaconFlash, type Beacon, type BeaconPart } from '@/game/vehicle'
+import { beaconParts, useKit } from '@/scene/parts/partsKit'
 
 const DOME_RADIUS = 0.075
 const DOME_HEIGHT = 0.14
@@ -18,7 +19,26 @@ const viewer = new Vector3()
  * Rotating amber beacons at `points` (chassis space): a dome with a reflector turning inside, flashing the
  * dome as it faces the camera. No light is cast. Lit while `beacon` is on.
  */
-export const Beacons = ({ points, beacon }: { points: readonly Vec3[]; beacon: Beacon }) => {
+type BeaconProps = { points: readonly Vec3[]; beacon: Beacon }
+
+/** The kit's base and lens (anchored on the mount, lens up), the game's materials kept: the lens flashes. */
+const KitBeacons = ({ variant, ...props }: BeaconProps & { variant: BeaconPart }) => {
+  const kit = useKit()
+  const names = beaconParts(variant)
+  return <BeaconsView {...props} geometry={{ base: kit[names.base]?.geometry, lens: kit[names.lens]?.geometry }} />
+}
+
+/** Rotating beacons; a drawn vehicle's `kit` variant: the kit's shapes (the game's while it loads). */
+export const Beacons = ({ kit, ...props }: BeaconProps & { kit?: BeaconPart }) =>
+  kit ? (
+    <Suspense fallback={<BeaconsView {...props} />}>
+      <KitBeacons {...props} variant={kit} />
+    </Suspense>
+  ) : (
+    <BeaconsView {...props} />
+  )
+
+const BeaconsView = ({ points, beacon, geometry }: BeaconProps & { geometry?: { base?: BufferGeometry; lens?: BufferGeometry } }) => {
   const mats = useMemo(
     () => ({
       base: new MeshBasicMaterial({ color: '#1f2124' }),
@@ -60,12 +80,20 @@ export const Beacons = ({ points, beacon }: { points: readonly Vec3[]; beacon: B
             mounts.current[i] = g
           }}
         >
-          <mesh material={mats.base} position-y={BASE_HEIGHT / 2}>
-            <cylinderGeometry args={[DOME_RADIUS + 0.01, DOME_RADIUS + 0.015, BASE_HEIGHT, 14]} />
-          </mesh>
-          <mesh material={mats.dome} position-y={BASE_HEIGHT + DOME_HEIGHT / 2}>
-            <cylinderGeometry args={[DOME_RADIUS * 0.85, DOME_RADIUS, DOME_HEIGHT, 14]} />
-          </mesh>
+          {geometry?.base ? (
+            <mesh material={mats.base} geometry={geometry.base} />
+          ) : (
+            <mesh material={mats.base} position-y={BASE_HEIGHT / 2}>
+              <cylinderGeometry args={[DOME_RADIUS + 0.01, DOME_RADIUS + 0.015, BASE_HEIGHT, 14]} />
+            </mesh>
+          )}
+          {geometry?.lens ? (
+            <mesh material={mats.dome} geometry={geometry.lens} />
+          ) : (
+            <mesh material={mats.dome} position-y={BASE_HEIGHT + DOME_HEIGHT / 2}>
+              <cylinderGeometry args={[DOME_RADIUS * 0.85, DOME_RADIUS, DOME_HEIGHT, 14]} />
+            </mesh>
+          )}
           {/* Turned to `angle` about the vertical: it faces +Z at 0. */}
           <group
             position-y={BASE_HEIGHT + DOME_HEIGHT / 2}

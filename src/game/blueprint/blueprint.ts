@@ -348,7 +348,12 @@ const beltParts = (spec: TrackedSpec, hubY: number[], add: (p: BlueprintPart) =>
 /** Head and tail lamps (see `lampLayout`): a trailer's tail lamps only. */
 const lampParts = (spec: VehicleSpec, tailOnly: boolean, add: (p: BlueprintPart) => void): void => {
   const lamps = lampLayout(spec, tailOnly)
-  for (const h of lamps.head) add({ layer: 'lamp', shape: 'cylinder', axis: 'z', center: { ...h }, radius: HEAD_LAMP.radius, length: HEAD_LAMP.depth })
+  for (const h of lamps.head)
+    add(
+      lamps.headSize
+        ? { layer: 'lamp', shape: 'box', center: { ...h }, size: { ...lamps.headSize } }
+        : { layer: 'lamp', shape: 'cylinder', axis: 'z', center: { ...h }, radius: HEAD_LAMP.radius, length: HEAD_LAMP.depth },
+    )
   for (const b of [...lamps.tail, ...(lamps.bar ? [lamps.bar] : [])]) add({ layer: 'lamp', shape: 'box', center: { ...b.center }, size: { ...b.size } })
 }
 

@@ -1,7 +1,7 @@
 import { createRef, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { FLEET_SPAWN, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { FLEET_SPAWN, PROD_SPAWN, VEHICLE_IDS, type SpawnLayout, type VehicleId } from '@/game/vehicle'
 import { sampleHeight } from '@/game/world/terrain'
 import { LAB_START, buildLab } from '@/game/world/lab'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
@@ -32,10 +32,17 @@ interface ActorsProps {
   size: number
   /** One vehicle, the active one, standing on the spawn: no parking. */
   solo?: boolean
+  /** The parking zones the map holds (none `solo`); trailers only park with the test vehicles' one. */
+  layouts?: readonly SpawnLayout[]
 }
 
+/** The test maps: every vehicle, the drawn ones in their own zone beside the test ones. */
+const ALL_LAYOUTS = [FLEET_SPAWN, PROD_SPAWN]
+/** The world: only the drawn vehicles. */
+const PROD_LAYOUTS = [PROD_SPAWN]
+
 /** Everything that lives on any map: vehicles, walker, input and cameras. */
-const ActorsBody = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
+const ActorsBody = ({ spawn, groundAt, size, solo = false, layouts = ALL_LAYOUTS }: ActorsProps) => {
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const showInteractions = useDebugStore((s) => s.showInteractionPoints)
   const chassisRefs = useMemo(
@@ -45,16 +52,17 @@ const ActorsBody = ({ spawn, groundAt, size, solo = false }: ActorsProps) => {
 
   return (
     <>
-      {!solo && (
-        <>
-          <SpawnMarker center={spawn} layout={FLEET_SPAWN} />
-          <ParkingSigns center={spawn} layout={FLEET_SPAWN} />
-          <HumanSilhouette position={[spawn.x + FLEET_SPAWN.silhouette.x, spawn.y, spawn.z + FLEET_SPAWN.silhouette.z]} />
-        </>
-      )}
+      {!solo &&
+        layouts.map((layout, i) => (
+          <group key={i}>
+            <SpawnMarker center={spawn} layout={layout} />
+            <ParkingSigns center={spawn} layout={layout} />
+            <HumanSilhouette position={[spawn.x + layout.silhouette.x, spawn.y, spawn.z + layout.silhouette.z]} />
+          </group>
+        ))}
       <VehicleFleet spawn={spawn} groundAt={groundAt} chassisRefs={chassisRefs} solo={solo} />
       {/* After the vehicles: each step, a trailer reads the brakes its tractor just set. */}
-      {!solo && <TrailerFleet spawn={spawn} groundAt={groundAt} />}
+      {!solo && layouts.includes(FLEET_SPAWN) && <TrailerFleet spawn={spawn} groundAt={groundAt} />}
       <WinchLayer chassisRefs={chassisRefs} groundAt={groundAt} />
       <InputBinding />
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
@@ -79,12 +87,14 @@ const TerrainMap = () => {
   const biomeView = useDebugStore((s) => s.biomeView)
   const { map } = terrain
   const groundAt = useCallback((x: number, z: number) => sampleHeight(map, x, z), [map])
+  // Only the drawn vehicles: their zone, not the test one, stands on the spawn point.
+  const spawn = useMemo(() => ({ x: map.spawn.x - PROD_SPAWN.origin.x, y: map.spawn.y, z: map.spawn.z - PROD_SPAWN.origin.z }), [map.spawn])
 
   return (
     <>
       <Terrain data={terrain} />
       {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={map.size} />}
-      <Actors spawn={map.spawn} groundAt={groundAt} size={map.size} />
+      <Actors spawn={spawn} groundAt={groundAt} size={map.size} layouts={PROD_LAYOUTS} />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import { RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
@@ -7,7 +7,7 @@ import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { useVehicleLoop } from './useVehicleLoop'
-import { BodyShell, bodyColliderArgs } from './BodyShell'
+import { BodyCollider, BodyShell, bodyColliderArgs } from './BodyShell'
 import { Driveline } from './Driveline'
 import { CargoBayView } from './CargoBayView'
 import { InteriorView } from './InteriorView'
@@ -56,7 +56,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   return (
     <RigidBody ref={bodyRef} colliders={false} position={[initial.x, initial.y, initial.z]} ccd>
       {bodyColliders.map((c, i) => (
-        <CuboidCollider key={i} args={c.args} position={c.position} density={0} friction={0.6} />
+        <BodyCollider key={i} volume={c} density={0} friction={0.6} />
       ))}
       <group ref={chassisRef}>
         <BodyShell spec={spec} />

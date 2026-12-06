@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { FLEET_SPAWN, buildSpawnLayout, footprint } from './spawnLayout'
-import { VEHICLES, VEHICLE_IDS, totalMass, type VehicleId } from './vehicleConfig'
+import { FLEET_SPAWN, PROD_SPAWN, buildSpawnLayout, footprint, spawnSlot } from './spawnLayout'
+import { DEV_IDS, PROD_IDS, VEHICLES, totalMass, type VehicleId } from './vehicleConfig'
 
 describe('spawn layout', () => {
   const isTracked = (id: VehicleId): boolean => VEHICLES[id].spec.kind === 'tracked'
   const rows = [FLEET_SPAWN.slots.filter((s) => !isTracked(s.id)), FLEET_SPAWN.slots.filter((s) => isTracked(s.id))]
 
   it('lists the wheeled vehicles before the tracked ones, the order Tab cycles through', () => {
-    const firstTracked = VEHICLE_IDS.findIndex(isTracked)
+    const firstTracked = DEV_IDS.findIndex(isTracked)
     expect(firstTracked).toBeGreaterThan(0)
-    expect(VEHICLE_IDS.slice(firstTracked).every(isTracked)).toBe(true)
-    expect(FLEET_SPAWN.slots.map((s) => s.id)).toEqual(VEHICLE_IDS)
+    expect(DEV_IDS.slice(firstTracked).every(isTracked)).toBe(true)
+    expect(FLEET_SPAWN.slots.map((s) => s.id)).toEqual(DEV_IDS)
   })
 
   it('parks each row side by side, every vehicle inside its own slot', () => {
@@ -59,5 +59,16 @@ describe('spawn layout', () => {
     const { silhouette, slotLength, zone } = FLEET_SPAWN
     expect(silhouette.z).toBeLessThan(-slotLength / 2)
     expect(Math.abs(silhouette.z - zone.center.z)).toBeLessThan(zone.halfLength)
+  })
+
+  it('parks the drawn vehicles in their own zone, beside the test ones and clear of them', () => {
+    expect(PROD_SPAWN.slots.map((s) => s.id)).toEqual(PROD_IDS)
+    expect(PROD_SPAWN.zone.center.x + PROD_SPAWN.zone.halfWidth).toBeLessThan(FLEET_SPAWN.zone.center.x - FLEET_SPAWN.zone.halfWidth)
+    for (const s of PROD_SPAWN.slots) {
+      expect(spawnSlot(s.id)).toBe(s)
+      expect(Math.abs(s.center.x - PROD_SPAWN.zone.center.x) + PROD_SPAWN.slotWidth / 2).toBeLessThan(PROD_SPAWN.zone.halfWidth)
+    }
+    // Standing on the spawn point once its origin is taken back off: the world holds only them.
+    expect(PROD_SPAWN.zone.center.x - PROD_SPAWN.origin.x).toBeCloseTo(0)
   })
 })
