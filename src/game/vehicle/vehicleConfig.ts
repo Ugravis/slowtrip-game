@@ -1352,9 +1352,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       name: 'Fast bogie carrier',
       // A fast tracked carrier (Kurganmashzavod TM-140 proportions), its six road wheels a side paired on
       // three bogies, each rocking on the end of a torsion arm: 7.75 m long, 3.1 m wide, 3.1 m to the cab's
-      // roof, 3.65 m over the cargo tilt; 0.55 m belts on a 2.5 m gauge. Cab ahead, the engine in the block
-      // behind it, the cargo platform at the back under its tilt. Ground at rest about 0.95 m under the
-      // chassis origin, 0.45 m clearance under the hull.
+      // roof, 3.65 m over the cargo tilt; 0.55 m belts on a 2.5 m gauge. Three blocks over the tracks, 10 cm
+      // clear of their top run: cab ahead, the engine in the block behind it, the cargo platform at the back
+      // under its tilt. Ground at rest about 0.95 m under the chassis origin, 0.45 m clearance under the hull.
       // 11 t empty, up to 4 t on the platform.
       mass: 11000,
       damageCapacity: 2000,
@@ -1365,51 +1365,49 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       // sprockets at peak torque), the tracks 1.1 m/s apart at full steer and governed speed.
       transmission: { kind: 'mechanical', maxForce: 52000, steerSpeed: 1.1 },
       centerOfMass: { x: 0, y: 0.35, z: -0.1 },
-      // Pintle hook in the hull's tail, under the rear tow eye.
-      hitch: { kind: 'hook', mount: { x: 0, y: 0.25, z: 3.95 } },
+      // Pintle hook in the platform block's tail, under the rear tow eye.
+      hitch: { kind: 'hook', mount: { x: 0, y: 0.35, z: 3.9 } },
       towPoints: [
-        // In the nose's and the tail's faces, centered.
+        // In the cab's nose and the platform block's tail, centered.
         { label: 'front', mount: { x: 0, y: 0.8, z: -3.85 } },
-        { label: 'rear', mount: { x: 0, y: 0.55, z: 3.9 } },
-        // On the hull's flanks, well clear of the belts' top run (0.35 m under).
+        { label: 'rear', mount: { x: 0, y: 0.6, z: 3.85 } },
+        // On the platform block's flanks, well clear of the belts' top run (0.3 m under).
         { label: 'left', mount: { x: -1.55, y: 0.5, z: 0 } },
         { label: 'right', mount: { x: 1.55, y: 0.5, z: 0 } },
       ],
-      // Diesel in the block between the cab and the platform, on the deck; the gearbox behind it.
+      // Diesel low in the block between the cab and the platform, the gearbox behind it.
       engine: {
-        center: { x: 0, y: 1.4, z: -1.2 },
+        center: { x: 0, y: 0.75, z: -1.2 },
         size: { x: 0.9, y: 0.7, z: 0.8 },
-        bay: { center: { x: 0, y: 1.42, z: -1.0 }, size: { x: 1.4, y: 0.76, z: 1.45 } },
+        bay: { center: { x: 0, y: 0.77, z: -1.0 }, size: { x: 1.4, y: 0.8, z: 1.45 } },
       },
-      // Stringers under the deck, over the drive and the tank.
-      frame: { bottom: 0.9, top: 1.0, front: -3.3, rear: 3.4 },
+      // Stringers under the platform's floor, over the drive and the tank.
+      frame: { bottom: 0.9, top: 1.0, front: -0.1, rear: 3.8 },
       // Heads low in the nose's face; tails in the tail's corners.
-      lamps: { head: { x: 1.2, y: 0.87, z: -3.85 }, tail: { x: 1.3, y: 0.8, z: 3.9 } },
+      lamps: { head: { x: 1.2, y: 0.87, z: -3.85 }, tail: { x: 1.3, y: 0.8, z: 3.85 } },
       body: [
         // Lower hull between the tracks, 0.45 m over the ground; its ends within the drums' reach.
-        { halfExtents: { x: 0.9, y: 0.35, z: 2.95 }, center: { x: 0, y: -0.15, z: 0 } },
+        { halfExtents: { x: 0.9, y: 0.4, z: 2.95 }, center: { x: 0, y: -0.1, z: 0 } },
         // Behind it, higher off the ground, round the transfer box between the sprockets.
-        { halfExtents: { x: 0.9, y: 0.295, z: 0.225 }, center: { x: 0, y: -0.095, z: 3.175 } },
-        // Upper hull over the tracks, its deck 2 m over the ground.
-        { halfExtents: { x: 1.55, y: 0.415, z: 3.6 }, center: { x: 0, y: 0.615, z: 0.3 } },
-        // Nose ahead of the idlers, 1.65 m off the ground: it clears a bank the belts climb.
-        { halfExtents: { x: 1.55, y: 0.165, z: 0.275 }, center: { x: 0, y: 0.865, z: -3.575 } },
-        // Cab, ahead on the deck.
-        { halfExtents: { x: 1.5, y: 0.56, z: 1.05 }, center: { x: 0, y: 1.59, z: -2.8 } },
+        { halfExtents: { x: 0.9, y: 0.345, z: 0.225 }, center: { x: 0, y: -0.045, z: 3.175 } },
+        // Cab, from just over the tracks up, 3.1 m over the ground.
+        { halfExtents: { x: 1.55, y: 0.925, z: 0.775 }, center: { x: 0, y: 1.225, z: -2.525 } },
+        // Its nose, ahead of the idlers, 1.65 m off the ground: it clears a bank the belts climb.
+        { halfExtents: { x: 1.55, y: 0.725, z: 0.275 }, center: { x: 0, y: 1.425, z: -3.575 } },
         // Engine block behind it, lower.
-        { halfExtents: { x: 1.4, y: 0.395, z: 0.79 }, center: { x: 0, y: 1.425, z: -0.96 } },
-        // The platform's tilt, over the back.
-        { halfExtents: { x: 1.5, y: 0.835, z: 2.01 }, center: { x: 0, y: 1.865, z: 1.84 } },
+        { halfExtents: { x: 1.5, y: 0.76, z: 0.79 }, center: { x: 0, y: 1.06, z: -0.96 } },
+        // The platform block under its tilt, over the back.
+        { halfExtents: { x: 1.55, y: 1.2, z: 2.01 }, center: { x: 0, y: 1.5, z: 1.84 } },
       ],
-      // Driver ahead on the left.
+      // Driver ahead on the left, on a seat over the cab's floor.
       cockpit: {
-        hip: { x: -0.75, y: 1.3, z: -2.9 },
+        hip: { x: -0.75, y: 1.15, z: -2.75 },
         recline: 0.2,
-        heel: { y: 1.08, z: -3.4 },
-        wheel: { center: { x: -0.75, y: 1.7, z: -3.25 }, radius: 0.18, tilt: 0.8, ratio: 16 },
+        heel: { y: 0.7, z: -3.25 },
+        wheel: { center: { x: -0.75, y: 1.5, z: -3.1 }, radius: 0.18, tilt: 0.8, ratio: 16 },
       },
-      // Platform under the tilt.
-      cargo: { center: { x: 0, y: 1.5, z: 1.85 }, halfExtents: { x: 1.4, y: 0.45, z: 1.9 }, maxMass: 4000, maxVolume: 9 },
+      // Platform under the tilt, up to its roof.
+      cargo: { center: { x: 0, y: 1.825, z: 1.85 }, halfExtents: { x: 1.45, y: 0.775, z: 1.9 }, maxMass: 4000, maxVolume: 16 },
       wheelBase: 4.6,
       // Three bogies a side, each two road wheels 0.9 m apart, 0.95 m between bogies.
       axles: [-2.3, -1.4, -0.45, 0.45, 1.4, 2.3].map((z) => ({ z, steer: 0, driven: true })),
@@ -1426,12 +1424,12 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       suspension: { kind: 'torsion', armLength: 0.4, armAngle: 0.45, damped: [0, 1, 4, 5] },
       bogies: { swing: 0.12 },
       fuel: {
-        capacity: 400,
+        capacity: 550,
         idleFlow: 3.5,
         fullFlow: 60,
         fillRate: 100,
-        // Under the platform's floor: over the propshaft and the torsion bars, under the deck's stringers.
-        tanks: [{ shape: 'box', center: { x: 0, y: 0.35, z: 1.6 }, size: { x: 1.2, y: 0.5, z: 0.75 } }],
+        // Under the platform's floor: over the propshaft and the torsion bars, under the stringers.
+        tanks: [{ shape: 'box', center: { x: 0, y: 0.47, z: 1.6 }, size: { x: 1.2, y: 0.74, z: 0.75 } }],
         filler: { x: -1.55, y: 0.75, z: 1.6 },
       },
     },
@@ -1666,9 +1664,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       hitch: { kind: 'hook', mount: { x: 0, y: -0.05, z: 3.05 } },
       towPoints: [
         // Front low in the nose's face; rear in the tail, over the hook.
-        { label: 'front', mount: { x: 0, y: 0.38, z: -3.6 } },
-        { label: 'rear', mount: { x: 0, y: 0.45, z: 3.6 } },
-        // Halfway up the hull's flanks, well clear of the belts' top run (0.35 m under).
+        { label: 'front', mount: { x: 0, y: 0.45, z: -3.6 } },
+        { label: 'rear', mount: { x: 0, y: 0.5, z: 3.6 } },
+        // Halfway up the hull's flanks, well clear of the belts' top run (0.35 m under the eyes).
         { label: 'left', mount: { x: -1.45, y: 0.6, z: -0.3 } },
         { label: 'right', mount: { x: 1.45, y: 0.6, z: -0.3 } },
       ],
@@ -1687,14 +1685,14 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       body: [
         // Lower hull between the tracks, 0.5 m over the ground; its ends within the drums' reach, so a steep bank
         // meets the belts first. The upper hull overhangs it at both ends.
-        { halfExtents: { x: 0.85, y: 0.365, z: 3.05 }, center: { x: 0, y: -0.085, z: -0.05 } },
+        { halfExtents: { x: 0.85, y: 0.405, z: 3.05 }, center: { x: 0, y: -0.045, z: -0.05 } },
         // Glacis ahead of it, round the transfer box between the sprockets; high off the ground, or it digs into
         // a bank before the belts climb it.
-        { halfExtents: { x: 0.85, y: 0.25, z: 0.2 }, center: { x: 0, y: 0.03, z: -3.3 } },
-        // Nose, low ahead of the cab, full width over the tracks.
-        { halfExtents: { x: 1.45, y: 0.185, z: 0.675 }, center: { x: 0, y: 0.465, z: -2.925 } },
-        // Upper hull over the tracks, from the cab to the tail: 2 m over the ground.
-        { halfExtents: { x: 1.45, y: 0.385, z: 2.925 }, center: { x: 0, y: 0.665, z: 0.675 } },
+        { halfExtents: { x: 0.85, y: 0.29, z: 0.2 }, center: { x: 0, y: 0.07, z: -3.3 } },
+        // Nose, low ahead of the cab, full width over the tracks, 10 cm clear of their top run.
+        { halfExtents: { x: 1.45, y: 0.145, z: 0.675 }, center: { x: 0, y: 0.505, z: -2.925 } },
+        // Upper hull over the tracks, from the cab to the tail: 2 m over the ground, 10 cm clear of their top run.
+        { halfExtents: { x: 1.45, y: 0.345, z: 2.925 }, center: { x: 0, y: 0.705, z: 0.675 } },
         // Turret, on the ring.
         { halfExtents: { x: 0.6, y: 0.2, z: 0.65 }, center: { x: 0, y: 1.33, z: 0.9 } },
         // Its weapon, out of the turret's front face.

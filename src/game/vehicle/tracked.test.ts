@@ -9,7 +9,7 @@ import { solveTrack } from './trackContact'
 import { DT, IDLE, createFlatWorld, createTracked, run } from './testBench'
 import { STATIC_COLLIDER_GROUPS } from '@/game/physics/groups'
 import { beltLoop, beltPointCount } from './trackLayout'
-import { VEHICLES } from './vehicleConfig'
+import { VEHICLES, type TrackedSpec } from './vehicleConfig'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -283,5 +283,19 @@ describe('belt loop', () => {
     const lift = new Float32Array(3)
     beltLoop(idler, sprocket, roadZ, hubs, 0.2, 0.02, out, along, [NaN, NaN, -0.2, -0.3, NaN, NaN], lift, 0.5)
     expect(lift[0]).toBeCloseTo(((0.25 / 0.3) * 0.14) / 2, 5)
+  })
+})
+
+describe('body over the tracks', () => {
+  /** The belt as `TrackedRig` draws it: this thick round the drums. */
+  const BELT = 0.06
+  it.each(['fastTracked', 'fastBogie'] as const)('%s: every volume over a belt clears its top run by 8 cm', (id) => {
+    const spec = VEHICLES[id].spec as TrackedSpec
+    const top = Math.max(spec.sprocket.y + spec.sprocket.radius, spec.idler.y + spec.idler.radius) + BELT
+    const inner = spec.track / 2 - spec.wheelWidth / 2
+    const [front, back] = [Math.min(spec.sprocket.z, spec.idler.z), Math.max(spec.sprocket.z, spec.idler.z)]
+    const over = spec.body.filter((v) => v.halfExtents.x > inner && v.center.z - v.halfExtents.z < back && v.center.z + v.halfExtents.z > front)
+    expect(over.length).toBeGreaterThan(0)
+    for (const v of over) expect(v.center.y - v.halfExtents.y - top).toBeGreaterThanOrEqual(0.08 - 1e-9)
   })
 })
