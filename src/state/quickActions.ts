@@ -193,7 +193,8 @@ export const quickActions = (): QuickAction[] => {
   const fly = shortcut('fly', flying ? 'land' : 'fly', 'F', (t) => t(flying ? 'quick.flyOff' : 'quick.flyOn'), 'toggleFly', flying)
   const next = shortcut('next', 'next', 'Tab', (t) => t('quick.nextVehicle'), 'switchVehicle')
   if (mode !== 'driving') {
-    const list = [fly, next]
+    const lamp = shortcut('lamp', 'lights', 'L', (t) => t('quick.lamp'), 'toggleLights', usePlayerStore.getState().held === 'lamp')
+    const list = [lamp, fly, next]
     if (nearby) list.unshift(shortcut('getIn', 'getIn', 'E', (t) => t('quick.getIn'), 'interact'))
     return list
   }

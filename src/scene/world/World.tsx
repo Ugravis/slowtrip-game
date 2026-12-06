@@ -9,6 +9,7 @@ import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { ChaseCamera } from '@/scene/player/ChaseCamera'
 import { CockpitCamera } from '@/scene/player/CockpitCamera'
 import { FlyCamera } from '@/scene/player/FlyCamera'
+import { HeldItem } from '@/scene/player/HeldItem'
 import { InputBinding } from '@/scene/player/InputBinding'
 import { MapCamera } from '@/scene/player/MapCamera'
 import { Walker } from '@/scene/player/Walker'
@@ -69,6 +70,7 @@ const ActorsBody = ({ spawn, groundAt, size, solo = false, layouts = ALL_LAYOUTS
       <CockpitCamera chassisRefs={chassisRefs} />
       <Walker chassisRefs={chassisRefs} groundAt={groundAt} />
       <FlyCamera />
+      <HeldItem />
       {showInteractions && <InteractionMarkers chassisRefs={chassisRefs} />}
       {cameraMode === 'map' && <MapCamera size={size} />}
     </>
