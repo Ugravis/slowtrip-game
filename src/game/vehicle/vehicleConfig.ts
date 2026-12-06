@@ -1351,10 +1351,9 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       kind: 'tracked',
       name: 'Fast bogie carrier',
       // A fast tracked carrier (Kurganmashzavod TM-140 proportions), its six road wheels a side paired on
-      // three bogies, each rocking on the end of a torsion arm: 7.75 m long, 3.1 m wide, 3.1 m to the cab's
-      // roof, 3.65 m over the cargo tilt; 0.55 m belts on a 2.5 m gauge. A low hull band over the tracks, 10 cm
-      // clear of their top run, and three blocks on it: cab ahead, the engine in the block behind it, the cargo
-      // platform at the back under its tilt. Ground at rest about 0.95 m under the chassis origin, 0.45 m clearance under the hull.
+      // three bogies, each rocking on the end of a torsion arm: 7.6 m long, 3.1 m wide, 3.1 m tall; 0.55 m
+      // belts on a 2.5 m gauge. The cab ahead, 10 cm clear of the tracks' top run; behind it a low hull band
+      // as clear, and on it the engine block and the cargo platform's, as tall as the cab. Ground at rest about 0.95 m under the chassis origin, 0.45 m clearance under the hull.
       // 11 t empty, up to 4 t on the platform.
       mass: 11000,
       damageCapacity: 2000,
@@ -1366,11 +1365,11 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       transmission: { kind: 'mechanical', maxForce: 52000, steerSpeed: 1.1 },
       centerOfMass: { x: 0, y: 0.35, z: -0.1 },
       // Pintle hook in the hull band's tail, under the rear tow eye.
-      hitch: { kind: 'hook', mount: { x: 0, y: 0.36, z: 3.9 } },
+      hitch: { kind: 'hook', mount: { x: 0, y: 0.36, z: 4.0 } },
       towPoints: [
         // In the cab's nose and the hull band's tail, centered.
-        { label: 'front', mount: { x: 0, y: 0.8, z: -3.85 } },
-        { label: 'rear', mount: { x: 0, y: 0.52, z: 3.85 } },
+        { label: 'front', mount: { x: 0, y: 0.55, z: -3.65 } },
+        { label: 'rear', mount: { x: 0, y: 0.52, z: 3.95 } },
         // On the hull band's flanks, well clear of the belts' top run (0.3 m under).
         { label: 'left', mount: { x: -1.55, y: 0.5, z: 0 } },
         { label: 'right', mount: { x: 1.55, y: 0.5, z: 0 } },
@@ -1379,27 +1378,26 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
       engine: {
         center: { x: 0, y: 0.87, z: -1.2 },
         size: { x: 0.9, y: 0.7, z: 0.8 },
-        bay: { center: { x: 0, y: 0.89, z: -1.0 }, size: { x: 1.4, y: 0.8, z: 1.45 } },
+        bay: { center: { x: 0, y: 0.89, z: -0.95 }, size: { x: 1.4, y: 0.8, z: 1.4 } },
       },
       // Rails in the hull band, nose to tail: the engine on them, the drive and the tank under them.
-      frame: { bottom: 0.4, top: 0.5, front: -3.3, rear: 3.75 },
+      frame: { bottom: 0.4, top: 0.5, front: -3.3, rear: 3.85 },
       // Heads low in the nose's face; tails in the tail's corners.
-      lamps: { head: { x: 1.2, y: 0.87, z: -3.85 }, tail: { x: 1.3, y: 0.8, z: 3.85 } },
+      lamps: { head: { x: 1.2, y: 0.8, z: -3.65 }, tail: { x: 1.3, y: 0.8, z: 3.95 } },
       body: [
         // Lower hull between the tracks, 0.45 m over the ground; its ends within the drums' reach.
         { halfExtents: { x: 0.9, y: 0.4, z: 2.95 }, center: { x: 0, y: -0.1, z: 0 } },
         // Behind it, higher off the ground, round the transfer box between the sprockets.
         { halfExtents: { x: 0.9, y: 0.345, z: 0.225 }, center: { x: 0, y: -0.045, z: 3.175 } },
-        // Hull band over the tracks, 30 cm high, from behind the idlers to the tail.
-        { halfExtents: { x: 1.55, y: 0.15, z: 3.575 }, center: { x: 0, y: 0.45, z: 0.275 } },
-        // Cab on it, 3.1 m over the ground.
-        { halfExtents: { x: 1.55, y: 0.775, z: 0.775 }, center: { x: 0, y: 1.375, z: -2.525 } },
-        // Its nose, ahead of the idlers, 1.65 m off the ground: it clears a bank the belts climb.
-        { halfExtents: { x: 1.55, y: 0.725, z: 0.275 }, center: { x: 0, y: 1.425, z: -3.575 } },
-        // Engine block behind it, lower.
-        { halfExtents: { x: 1.5, y: 0.61, z: 0.79 }, center: { x: 0, y: 1.21, z: -0.96 } },
-        // The platform block under its tilt, over the back.
-        { halfExtents: { x: 1.55, y: 1.05, z: 2.01 }, center: { x: 0, y: 1.65, z: 1.84 } },
+        // Cab, from just over the tracks to 3.1 m over the ground; its front no further than 0.5 m ahead of the
+        // idlers, or it digs into a bank the belts climb.
+        { halfExtents: { x: 1.55, y: 0.925, z: 1.0 }, center: { x: 0, y: 1.225, z: -2.65 } },
+        // Hull band over the tracks behind it, 30 cm high.
+        { halfExtents: { x: 1.55, y: 0.15, z: 2.8 }, center: { x: 0, y: 0.45, z: 1.15 } },
+        // Engine block on it, lower than the cab.
+        { halfExtents: { x: 1.5, y: 0.61, z: 0.79 }, center: { x: 0, y: 1.21, z: -0.86 } },
+        // The platform block, as tall as the cab.
+        { halfExtents: { x: 1.55, y: 0.775, z: 2.01 }, center: { x: 0, y: 1.375, z: 1.94 } },
       ],
       // Driver ahead on the left, the pedals low in the hull band, about level with the tracks' top.
       cockpit: {
@@ -1408,8 +1406,8 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
         heel: { y: 0.35, z: -3.25 },
         wheel: { center: { x: -0.75, y: 1.15, z: -3.1 }, radius: 0.18, tilt: 0.8, ratio: 16 },
       },
-      // Platform on the hull band, under the tilt up to its roof.
-      cargo: { center: { x: 0, y: 1.625, z: 1.85 }, halfExtents: { x: 1.45, y: 0.975, z: 1.9 }, maxMass: 4000, maxVolume: 20 },
+      // Platform on the hull band, up to its block's roof.
+      cargo: { center: { x: 0, y: 1.375, z: 1.95 }, halfExtents: { x: 1.45, y: 0.725, z: 1.9 }, maxMass: 4000, maxVolume: 16 },
       wheelBase: 4.6,
       // Three bogies a side, each two road wheels 0.9 m apart, 0.95 m between bogies.
       axles: [-2.3, -1.4, -0.45, 0.45, 1.4, 2.3].map((z) => ({ z, steer: 0, driven: true })),
