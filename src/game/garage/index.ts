@@ -39,6 +39,7 @@ export {
   PIECE_ZONES,
   colorOf,
   createPaletteTexels,
+  interiorGlassOpacity,
   sameGlass,
   sameMotifs,
   samePaint,

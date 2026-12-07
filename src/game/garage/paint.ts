@@ -120,6 +120,11 @@ export const FACTORY_GLASS: GlassTint = { color: '#3f5059', opacity: 0.35 }
 export const GLASS_PALETTE: readonly string[] = [FACTORY_GLASS.color, '#3a3a3c', '#2f4a3a', '#2a3a5a', '#5a4a2a', '#4a2a4a']
 /** Light, factory, smoked, dark. */
 export const GLASS_SHADES: readonly number[] = [0.15, FACTORY_GLASS.opacity, 0.6, 0.85]
+/**
+ * The glass's opacity seen from the cab: the eye adapts to the tint, so it reads mostly from the outside. Scaled
+ * down and capped, the darkest shade still lets the road read clearly.
+ */
+export const interiorGlassOpacity = (opacity: number): number => Math.min(opacity * 0.4, 0.25)
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 export const samePaint = (a: VehiclePaint, b: VehiclePaint): boolean => PAINT_PIECES.every((p) => same(a[p].color, b[p].color) && a[p].finish === b[p].finish)
