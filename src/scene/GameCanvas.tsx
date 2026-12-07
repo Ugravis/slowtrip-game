@@ -33,7 +33,7 @@ export const GameCanvas = () => {
     <Canvas
       dpr={[1, 1.5]}
       camera={{ fov: 70, near: 0.1, far: 1200 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: true, powerPreference: 'high-performance', /* x-ray parts drawn as one shape (see `xray`) */ stencil: true }}
     >
       <Lighting />
       <Freeze paused={paused} />

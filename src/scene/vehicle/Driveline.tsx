@@ -8,6 +8,7 @@ import {
   CylinderGeometry,
   InstancedMesh,
   Matrix4,
+  type Mesh,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
@@ -23,11 +24,13 @@ import {
   buildDrivelineLayout,
   buildWheelSpecs,
   crankGlow,
+  DrivelineXray,
+  EngineXray,
   type Box,
   type EnginePart,
   type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
 import type { Vec3 } from '@/game/core/math'
-import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
+import { BOX_EDGE_WIDTH, XRAY_DRIVE, XRAY_ENGINE, XRAY_OPACITY, XRAY_RENDER_ORDER, XRAY_SHELL, XRAY_SHELL_COLOR, ghost, metal, showXray, xray } from './materials'
 import { MECH_SHAFT, mechParts, useKit } from '@/scene/parts/partsKit'
 import { usePaintMaterials } from './VehiclePaint'
 import { placeBetween } from './suspensionLayout'
@@ -42,14 +45,14 @@ export const IDLE = new Color('#6b7076')
 export const LOCKED = new Color('#d23c2c')
 /** Engine block: stopped, cranking (pulses brighter as it nears starting), running, broken. */
 const ENGINE_OFF = new Color('#2a2f34')
-const ENGINE_CRANK = new Color('#f0a030')
-const ENGINE_RUN = new Color(BLUE)
+/** Cranking and running alike: green, the engine is good; red, broken. */
+const ENGINE_GOOD = new Color('#3cc85a')
 const ENGINE_BROKEN = new Color('#e03a2a')
 const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
 /**
- * Shows the ignition on an engine block's material: glowing while it cranks, blue running, red
+ * Shows the ignition on an engine block's material: glowing while it cranks, green running, red
  * broken, dark off. `last` is the state last drawn (see the return): unchanged, nothing is repainted.
  * Returns the state drawn: -1 off, 2 running, 3 broken, else the crank progress.
  */
@@ -61,13 +64,13 @@ export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage:
   if (crank > 0) {
     const k = crankGlow(crank, time)
     // A broken engine cranks in red: it will not catch.
-    const lit = broken ? ENGINE_BROKEN : ENGINE_CRANK
+    const lit = broken ? ENGINE_BROKEN : ENGINE_GOOD
     m.color.lerpColors(ENGINE_OFF, lit, k)
     m.emissive.copy(lit).multiplyScalar(k * 0.6)
     m.opacity = ENGINE_OPACITY + (ENGINE_LIT_OPACITY - ENGINE_OPACITY) * k
   } else if (ignition.on) {
-    m.color.copy(ENGINE_RUN)
-    m.emissive.copy(ENGINE_RUN).multiplyScalar(0.3)
+    m.color.copy(ENGINE_GOOD)
+    m.emissive.copy(ENGINE_GOOD).multiplyScalar(0.3)
     m.opacity = ENGINE_LIT_OPACITY
   } else if (broken) {
     m.color.copy(ENGINE_BROKEN)
@@ -79,6 +82,22 @@ export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage:
     m.opacity = ENGINE_OPACITY
   }
   return engine
+}
+
+const XRAY_NEUTRAL = new Color(XRAY_SHELL_COLOR)
+/** Engine x-ray opacity at full show: neutral as the drive parts, a bit more solid green or red. */
+const ENGINE_XRAY_NEUTRAL = XRAY_OPACITY * XRAY_SHELL
+const ENGINE_XRAY_LIT = ENGINE_XRAY_NEUTRAL * 1.5
+
+/**
+ * Shows the ignition on an engine x-ray's color: green while it cranks (red broken), flickering with the starter,
+ * green running, red broken, else the drive parts' neutral look. Returns its opacity at full show (see `showXray`).
+ */
+const paintEngineXray = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number): number => {
+  const lit = ignition.progress > 0 || ignition.on || damage.broken
+  m.color.copy(!lit ? XRAY_NEUTRAL : damage.broken && !ignition.on ? ENGINE_BROKEN : ENGINE_GOOD)
+  if (!lit) return ENGINE_XRAY_NEUTRAL
+  return ignition.progress > 0 ? ENGINE_XRAY_LIT * crankGlow(1, time) : ENGINE_XRAY_LIT
 }
 
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
@@ -392,6 +411,142 @@ const DrivelineView = ({
       )}
       <instancedMesh ref={shaftsRef} args={[geometry?.shaft ?? assets.shaft, material ?? assets.shaftMat, inputShaft + 1]} frustumCulled={false} />
       <instancedMesh ref={diffsRef} args={[geometry?.diff ?? assets.box, material ?? assets.part, axleCount]} frustumCulled={false} />
+      <DrivelineXrayView
+        sim={sim}
+        ignition={ignition}
+        damage={damage}
+        layout={layout}
+        geometry={geometry}
+        box={assets.box}
+        shaftGeometry={geometry?.shaft ?? assets.shaft}
+        shaftsRef={shaftsRef}
+        diffsRef={diffsRef}
+        axleCount={axleCount}
+        inputShaft={inputShaft}
+      />
     </group>
   )
+}
+
+type DrivelineXrayProps = Pick<DrivelineProps, 'sim' | 'ignition' | 'damage'> & {
+  layout: Pick<ReturnType<typeof buildDrivelineLayout>, 'engine' | 'sump' | 'transferCase'>
+  geometry?: DrivelineGeometry
+  box: BoxGeometry
+  shaftGeometry: BufferGeometry
+  /** The driveline's own shafts and differentials: where their x-rays stand. */
+  shaftsRef: RefObject<InstancedMesh | null>
+  diffsRef: RefObject<InstancedMesh | null>
+  axleCount: number
+  inputShaft: number
+}
+
+/** Copies instance `i`'s matrix from `from` to `to` when `shown`, else collapses it. */
+const copyInstance = (to: InstancedMesh, from: InstancedMesh, i: number, shown: boolean): void => {
+  if (shown) to.instanceMatrix.array.set(from.instanceMatrix.array.subarray(i * 16, i * 16 + 16), i * 16)
+  else to.setMatrixAt(i, HIDDEN)
+}
+
+/**
+ * The driveline's parts seen through the body and the dashboard, briefly, when the driver works them (see
+ * `DrivelineXray`): the engine as it cranks, in the ignition's colors, as one shape; the drive parts a setting
+ * changes, in the fuel tank's shell look, as one shape too. Hidden the rest of the time: no draw call.
+ */
+const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaftGeometry, shaftsRef, diffsRef, axleCount, inputShaft }: DrivelineXrayProps) => {
+  const engineRef = useRef<Group>(null)
+  const transferRef = useRef<Mesh>(null)
+  const shaftsX = useRef<InstancedMesh>(null)
+  const diffsX = useRef<InstancedMesh>(null)
+  const res = useMemo(() => ({ state: new DrivelineXray(), engine: xray(XRAY_SHELL_COLOR, XRAY_ENGINE), drive: xray(XRAY_SHELL_COLOR, XRAY_DRIVE), primed: false }), [])
+  useEffect(
+    () => () => {
+      res.engine.dispose()
+      res.drive.dispose()
+    },
+    [res],
+  )
+
+  useFrame(({ clock }, delta) => {
+    const s = sim.current
+    const engine = engineRef.current
+    const transfer = transferRef.current
+    const shafts = shaftsX.current
+    const diffs = diffsX.current
+    const mainShafts = shaftsRef.current
+    const mainDiffs = diffsRef.current
+    if (!s || !engine || !shafts || !diffs || !mainShafts || !mainDiffs) return
+    const x = res.state
+    const dt = s.drivetrain
+    x.update(delta, ignition, dt.effectiveState)
+    const { primed } = res
+    res.primed = true
+    const opacity = x.engine.level > 0 ? paintEngineXray(res.engine, ignition, damage, clock.elapsedTime) : 0
+    showXray(engine, res.engine, x.engine.level, primed, opacity)
+    // One look for every drive part: the strongest setting shown sets it, each part shows with its own.
+    const drive = x.drive
+    res.drive.opacity = XRAY_OPACITY * XRAY_SHELL * drive
+    if (transfer) transfer.visible = x.transferCase > 0 || !primed
+    shafts.visible = diffs.visible = drive > 0 || !primed
+    if (drive <= 0) return
+    // Where the driveline's own parts stand this frame: a half-shaft moves with its wheel.
+    for (let a = 0; a < axleCount; a++) {
+      const shown = x.axle(dt.driven[a * 2]!) > 0
+      copyInstance(shafts, mainShafts, a, x.propshafts > 0)
+      copyInstance(shafts, mainShafts, axleCount + a * 2, shown)
+      copyInstance(shafts, mainShafts, axleCount + a * 2 + 1, shown)
+      copyInstance(diffs, mainDiffs, a, shown)
+    }
+    // The gearbox's shaft to the transfer case: with the transfer case.
+    copyInstance(shafts, mainShafts, inputShaft, x.transferCase > 0)
+    shafts.instanceMatrix.needsUpdate = true
+    diffs.instanceMatrix.needsUpdate = true
+  })
+
+  const { engine, sump, transferCase } = layout
+  const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
+  return (
+    <>
+      <group ref={engineRef}>
+        <mesh geometry={geometry?.engine ?? box} material={res.engine} position={at(engine)} scale={engine.size} renderOrder={XRAY_RENDER_ORDER} />
+        {sump && <mesh geometry={geometry?.sump ?? box} material={res.engine} position={at(sump)} scale={sump.size} renderOrder={XRAY_RENDER_ORDER} />}
+      </group>
+      {transferCase && (
+        <mesh
+          ref={transferRef}
+          geometry={geometry?.transferCase ?? box}
+          material={res.drive}
+          position={at(transferCase)}
+          scale={transferCase.size}
+          renderOrder={XRAY_RENDER_ORDER}
+        />
+      )}
+      <instancedMesh ref={shaftsX} args={[shaftGeometry, res.drive, inputShaft + 1]} frustumCulled={false} renderOrder={XRAY_RENDER_ORDER} />
+      <instancedMesh ref={diffsX} args={[geometry?.diff ?? box, res.drive, axleCount]} frustumCulled={false} renderOrder={XRAY_RENDER_ORDER} />
+    </>
+  )
+}
+
+/** An engine block seen through the body as it cranks, in the ignition's colors (see `EngineXray`): a vehicle without a `Driveline` (tracked, articulated). */
+export const EngineXrayView = ({
+  ignition,
+  damage,
+  geometry,
+  position,
+  scale = 1,
+}: Pick<DrivelineProps, 'ignition' | 'damage'> & {
+  geometry: BufferGeometry
+  position: readonly [number, number, number]
+  scale?: number | readonly [number, number, number]
+}) => {
+  const ref = useRef<Mesh>(null)
+  const res = useMemo(() => ({ state: new EngineXray(), material: xray(XRAY_SHELL_COLOR, XRAY_ENGINE), primed: false }), [])
+  useEffect(() => () => res.material.dispose(), [res])
+  useFrame(({ clock }, delta) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const level = res.state.step(delta, ignition)
+    const opacity = level > 0 ? paintEngineXray(res.material, ignition, damage, clock.elapsedTime) : 0
+    showXray(mesh, res.material, level, res.primed, opacity)
+    res.primed = true
+  })
+  return <mesh ref={ref} geometry={geometry} material={res.material} position={position} scale={scale} renderOrder={XRAY_RENDER_ORDER} />
 }
