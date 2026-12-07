@@ -51,3 +51,4 @@ export {
   type StrappedVehicle,
 } from './carrier'
 export { MIN_RAMP_ANGLE, RAMP_TIME, Ramps, fitRampAngle, rampPose, type GroundProbe, type RampCollider, type RampPhase, type RampPose } from './ramps'
+export { TRAILER_UNITS, isTrailerUnit, perTrailer, trailerModelOf, trailerNumber, trailerUnit, type TrailerUnitId } from './units'

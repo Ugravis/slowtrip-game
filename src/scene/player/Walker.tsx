@@ -21,7 +21,7 @@ import {
   type WalkState,
   type VehiclePose,
 } from '@/game/player'
-import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
+import { VEHICLE_UNITS, bodyBounds, headingOf, type VehicleUnitId } from '@/game/vehicle'
 import { HumanSilhouette } from '@/scene/actors/HumanSilhouette'
 import { DOOR_HOSTS, bodyDoors, driverDoors } from '@/state/bodyDoorStore'
 import { useDebugStore } from '@/state/debugStore'
@@ -29,6 +29,7 @@ import { INTERIOR_HOSTS, interiorDoors, interiorOf, type InteriorHost } from '@/
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { flyStart, usePlayerStore, walkerMotion, type FootTarget } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 const MAX_DT = 0.1
 /** Capsule: 1.8 m tall overall. */
@@ -54,10 +55,10 @@ const CROUCH_SETTINGS = { ...DEFAULT_WALK_SETTINGS, walkSpeed: 1.6, sprintSpeed:
 const UP = new Vector3(0, 1, 0)
 const ZERO_MOVE = { x: 0, z: 0 }
 
-const BOUNDS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, bodyBounds(VEHICLES[id].spec)])) as Record<VehicleId, Bounds>
+const BOUNDS = Object.fromEntries(VEHICLE_UNITS.map((id) => [id, bodyBounds(vehicleSpecs[id])])) as Record<VehicleUnitId, Bounds>
 
 interface Props {
-  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
   groundAt: (x: number, z: number) => number
 }
 
@@ -98,9 +99,9 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     () => ({
       position: new Vector3(),
       quaternion: new Quaternion(),
-      poses: VEHICLE_IDS.map((id) => ({ id, bounds: BOUNDS[id], pose: { position: { x: 0, y: 0, z: 0 }, heading: 0 } as VehiclePose })),
+      poses: VEHICLE_UNITS.map((id) => ({ id, bounds: BOUNDS[id], pose: { position: { x: 0, y: 0, z: 0 }, heading: 0 } as VehiclePose })),
       /** The poses of the vehicles on the map: a map may mount only some of them. */
-      mounted: [] as { id: VehicleId; bounds: Bounds; pose: VehiclePose }[],
+      mounted: [] as { id: VehicleUnitId; bounds: Bounds; pose: VehiclePose }[],
       inverse: new Matrix4(),
       local: new Vector3(),
       dir: new Vector3(),
@@ -109,7 +110,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
       euler: new Euler(0, 0, 0, 'YXZ'),
       offset: { x: 0, y: 0, roll: 0, fov: 0 } as HeadBobOffset,
       /** Each vehicle's door handles, chassis space (see `atBodyDoor`). */
-      handles: Object.fromEntries(DOOR_HOSTS.map((id) => [id, bodyDoors[id]!.doors.map(() => new Vector3())])) as Partial<Record<VehicleId, Vector3[]>>,
+      handles: Object.fromEntries(DOOR_HOSTS.map((id) => [id, bodyDoors[id]!.doors.map(() => new Vector3())])) as Partial<Record<VehicleUnitId, Vector3[]>>,
     }),
     [],
   )
@@ -186,7 +187,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     readPoses()
     const { pose, bounds } = tmp.poses.find((p) => p.id === id)!
     const fromY = pose.position.y + EXIT_RAY_HEIGHT
-    const spots = exitSpots(pose, bounds, driverEye(VEHICLES[id].spec)).map((s) => ({ ...s, y: groundUnder(s.x, s.z, fromY) + 0.05 }))
+    const spots = exitSpots(pose, bounds, driverEye(vehicleSpecs[id])).map((s) => ({ ...s, y: groundUnder(s.x, s.z, fromY) + 0.05 }))
     const spot = spots.find((s) => isFree(s.x, s.y, s.z)) ?? spots[0]!
     state.current = createWalkState(spot, pose.heading, 0)
     bob.current = createHeadBob()
@@ -204,7 +205,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   }
 
   /** In the driver's seat of `id`, from the ground or from the air. */
-  const takeWheel = (id: VehicleId): void => {
+  const takeWheel = (id: VehicleUnitId): void => {
     cabin.current = null
     const doors = bodyDoors[id]
     const driver = driverDoors[id] ?? -1
@@ -244,7 +245,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
 
   /** Chassis pose of `id` (a vehicle or a trailer) read into `tmp.quaternion` and `tmp.inverse`. Null when not mounted. */
   const chassisFrame = (id: InteriorHost): Group | null => {
-    const chassis = id in chassisRefs ? chassisRefs[id as VehicleId].current : trailerViews[id as keyof typeof trailerViews]
+    const chassis = id in chassisRefs ? chassisRefs[id as VehicleUnitId].current : trailerViews[id as keyof typeof trailerViews]
     if (!chassis) return null
     chassis.updateWorldMatrix(true, false)
     tmp.quaternion.setFromRotationMatrix(chassis.matrixWorld)
@@ -373,13 +374,13 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
     const { setTarget } = usePlayerStore.getState()
     if (!use) setTarget(null)
     // Only a vehicle has a helm.
-    else if (use.kind === 'helm') setTarget({ kind: 'helm', vehicle: id as VehicleId })
+    else if (use.kind === 'helm') setTarget({ kind: 'helm', vehicle: id as VehicleUnitId })
     else if (use.kind === 'switch') setTarget({ kind: 'switch', vehicle: id, fixture: spec.switches![use.index]!.id, on: doors.on[use.index]! })
     else if (use.kind === 'fixture') setTarget({ kind: 'fixture', vehicle: id, door: spec.fixtures![use.index]!.id, open: doors.fixtureOpen[use.index]! })
     else if (use.kind === 'convert') setTarget({ kind: 'convert', vehicle: id, night: doors.night })
     else setTarget({ kind: 'door', vehicle: id, opening: spec.openings[use.opening]!.id, open: doors.open[use.opening]! })
     if (!pressed || !use) return
-    if (use.kind === 'helm') takeWheel(id as VehicleId)
+    if (use.kind === 'helm') takeWheel(id as VehicleUnitId)
     else if (use.kind === 'switch') doors.flip(use.index)
     else if (use.kind === 'fixture') doors.toggleFixture(use.index)
     else if (use.kind === 'convert') doors.toggleNight()
@@ -466,7 +467,7 @@ export const Walker = ({ chassisRefs, groundAt }: Props) => {
   }
 
   /** A frame in flight: the walker rides the fly camera, doors and vehicles in reach are offered. */
-  const flying = (nearby: VehicleId | null): void => {
+  const flying = (nearby: VehicleUnitId | null): void => {
     const s = state.current
     const p = s.position
     p.x = camera.position.x

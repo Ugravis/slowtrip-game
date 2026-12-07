@@ -2,7 +2,7 @@ import { Armchair, ArrowLeftRight, BedDouble, BedSingle, ChevronDown, CookingPot
 import { useMemo, useState } from 'react'
 import { layoutParts, layoutPlan, layoutsOf, type FitoutLayout } from '@/game/interior'
 import { useT, type MessageKey } from '@/i18n'
-import { canWear } from '@/state/fitout'
+import { canWear, hostModel } from '@/state/fitout'
 import type { InteriorHost } from '@/state/interiorStore'
 
 /** Margin around the room in the plan, in meters. */
@@ -44,7 +44,7 @@ const PART_ICONS: Record<string, LucideIcon> = {
 
 const Card = ({ host, layout, on, blocked, more, onPick, onMore }: { host: InteriorHost; layout: FitoutLayout; on: boolean; blocked: boolean; more: boolean; onPick: () => void; onMore: () => void }) => {
   const t = useT()
-  const key = (suffix: string) => `fitout.${host}.${layout.id}.${suffix}` as MessageKey
+  const key = (suffix: string) => `fitout.${hostModel(host)}.${layout.id}.${suffix}` as MessageKey
   const parts = useMemo(() => layoutParts(layout), [layout])
   return (
     <div className={`garage__layout ${on ? 'is-on' : ''}`}>
@@ -81,7 +81,7 @@ const Card = ({ host, layout, on, blocked, more, onPick, onMore }: { host: Inter
 /** The fit-out layouts of `host` as small cards: its plan, its name, its weight; the contents unfold. */
 export const LayoutCards = ({ host, value, onPick }: { host: InteriorHost; value: string | null; onPick: (id: string) => void }) => {
   const t = useT()
-  const layouts = layoutsOf(host)
+  const layouts = layoutsOf(hostModel(host))
   // One description open at a time; picking a layout closes the one that was open.
   const [openId, setOpenId] = useState<string | null>(null)
   const blocked = (l: FitoutLayout) => l.id !== value && !canWear(host, l.id)

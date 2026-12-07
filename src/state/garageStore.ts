@@ -3,8 +3,8 @@ import type { GarageCameraState, GarageFocus } from '@/game/camera/garageCamera'
 import type { Hotspot, TrailerFit, VehicleFit } from '@/game/garage'
 import type { Vec3 } from '@/game/core/math'
 import { Doors, type InteriorSpec } from '@/game/interior'
-import type { TrailerId } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import type { TrailerUnitId } from '@/game/trailer'
+import type { VehicleUnitId } from '@/game/vehicle'
 
 /** closed: playing. open: the window is up, the game paused. closing: its closing animation runs, still paused. */
 export type GaragePhase = 'closed' | 'open' | 'closing'
@@ -16,9 +16,9 @@ export const GARAGE_ANIMATION_MS = 220
 interface GarageState {
   phase: GaragePhase
   /** Vehicle in the garage. */
-  vehicle: VehicleId | null
+  vehicle: VehicleUnitId | null
   /** Trailer it came in with: its tab stays for the whole visit, uncoupled or not. */
-  trailer: TrailerId | null
+  trailer: TrailerUnitId | null
   /** The fits as they were on entry: Back restores them, Save keeps the current ones. */
   snapshot: { vehicle: VehicleFit; trailer: TrailerFit | null } | null
   tab: GarageTab

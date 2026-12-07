@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useT, type MessageKey } from '@/i18n'
-import { REAR_STEER_LOCK_SPEED, VEHICLES, type DrivetrainState } from '@/game/vehicle'
+import { REAR_STEER_LOCK_SPEED, type DrivetrainState } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 type Key = Exclude<keyof DrivetrainState, 'lowRange'>
 
@@ -23,8 +24,8 @@ export const DrivetrainPanel = () => {
   const toggles = useVehicleStore((s) => s.vehicles[s.active])
   const setDrivetrain = useVehicleStore((s) => s.setDrivetrain)
   const setRearSteer = useVehicleStore((s) => s.setRearSteer)
-  const hasRearSteer = useVehicleStore((s) => VEHICLES[s.active].spec.rearSteerCenter !== undefined)
-  const driveline = useVehicleStore((s) => VEHICLES[s.active].spec.driveline)
+  const hasRearSteer = useVehicleStore((s) => vehicleSpecs[s.active].rearSteerCenter !== undefined)
+  const driveline = useVehicleStore((s) => vehicleSpecs[s.active].driveline)
   const lockRef = useRef<HTMLSpanElement>(null)
 
   usePolling(() => {

@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useT } from '@/i18n'
-import { REVERSE, VEHICLES } from '@/game/vehicle'
+import { REVERSE } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 /**
  * Automatic gearbox of the active vehicle: engine speed, gear in use, engine load,
@@ -11,10 +12,10 @@ import { HudPanel, usePolling } from './HudPanel'
  */
 export const GearboxPanel = () => {
   const t = useT()
-  const gearbox = useVehicleStore((s) => VEHICLES[s.active].spec.gearbox)
+  const gearbox = useVehicleStore((s) => vehicleSpecs[s.active].gearbox)
   // Hydrostatic drive: no gears, only the direction the belts run.
   const hydro = useVehicleStore((s) => {
-    const spec = VEHICLES[s.active].spec
+    const spec = vehicleSpecs[s.active]
     return spec.kind === 'tracked' && spec.transmission.kind === 'hydrostatic'
   })
   const lowRange = useVehicleStore((s) => s.vehicles[s.active].lowRange)

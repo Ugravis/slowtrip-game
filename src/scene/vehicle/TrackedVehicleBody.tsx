@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { bedPoint, gatePoint } from '@/game/mechanism'
-import { TrackedVehicle, VEHICLES, onHouse, pivotZOf, volumeOnHouse, type TrackedSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { modelOf, onHouse, pivotZOf, TrackedVehicle, volumeOnHouse, type TrackedSpec, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition, vehicleSlew, vehicleTipper } from '@/state/vehicleStore'
@@ -22,9 +22,10 @@ import { TrackedRig } from './TrackedRig'
 import { CockpitView } from './CockpitView'
 import { SlewGroup, SwingRingView } from './SlewGroup'
 import { TipperView, tippedVolumes } from './TipperView'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 interface Props {
-  id: VehicleId
+  id: VehicleUnitId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   /** Visual root following the interpolated chassis transform; read by the chase camera. */
@@ -37,7 +38,7 @@ interface Props {
  * with the house; what sits under it stays on the hull (a turret's carrier: cab, engine, lamps).
  */
 export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
-  const spec = VEHICLES[id].spec as TrackedSpec
+  const spec = vehicleSpecs[id] as TrackedSpec
   const bodyColliders = useMemo(() => bodyColliderArgs(spec), [spec])
   const bodyRef = useRef<RapierRigidBody>(null)
   const sim = useRef<VehicleSim | null>(null)
@@ -109,7 +110,7 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
-    const s = new TrackedVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[id])
+    const s = new TrackedVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[modelOf(id)])
     sim.current = s
     return () => {
       sim.current = null
@@ -148,7 +149,7 @@ export const TrackedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) =
           <FuelTankView id={id} spec={spec} />
         </SlewGroup>
         <SlewGroup slew={slew} fixed={!on.cockpit}>
-          <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+          <CockpitView id={id} cockpit={vehicleSpecs[id].cockpit} sim={sim} />
         </SlewGroup>
         {on.towHouse.length > 0 && (
           <SlewGroup slew={slew}>

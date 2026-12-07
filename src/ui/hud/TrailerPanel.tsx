@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react'
-import { TRAILERS } from '@/game/trailer'
 import { fittedHitches, useFitStore } from '@/state/fitStore'
+import { useNames } from '@/ui/useNames'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import {
@@ -20,6 +20,7 @@ import { useVehicleStore } from '@/state/vehicleStore'
 import { HoldReadout } from './CargoPanel'
 import { formatWeight } from './VehicleHud'
 import { HudPanel } from './HudPanel'
+import { trailerSpecs } from '@/state/liveSpecs'
 
 /** Keeps the keys for driving: a clicked button must not take the focus. */
 const noFocus = (e: PointerEvent): void => e.preventDefault()
@@ -31,6 +32,7 @@ const noFocus = (e: PointerEvent): void => e.preventDefault()
  */
 export const TrailerPanel = ({ touch }: { touch: boolean }) => {
   const t = useT()
+  const names = useNames()
   const active = useVehicleStore((s) => s.active)
   const offer = useTrailerStore((s) => s.offer)
   const coupled = useTrailerStore((s) => s.coupled)
@@ -46,7 +48,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
   const hitch = rear ?? gooseneck
   const hold = coupled ? trailerCargo[coupled] : null
   const action = `trailer__action ${touch ? 'is-touch' : ''}`
-  const carrier = coupled ? TRAILERS[coupled].spec.carrier : undefined
+  const carrier = coupled ? trailerSpecs[coupled].carrier : undefined
   const load = coupled ? trailerLoad(coupled) : 0
   // Ramps sent down (or on their way): the button raises them, blinking while the train rolls with them dragging.
   const rampsOut = ramps === 'down' || ramps === 'lowering'
@@ -59,20 +61,20 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
       </div>
       {carriedOn && (
         <>
-          <div className="gearbox__readout trailer__name">{t('trailer.strappedOn', { trailer: t(`trailer.${carriedOn}`) })}</div>
+          <div className="gearbox__readout trailer__name">{t('trailer.strappedOn', { trailer: names.trailer(carriedOn) })}</div>
           <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.strappedHint')}</div>
         </>
       )}
       {hitch && coupled && hold && (
         <>
           <div className="gearbox__readout trailer__name">
-            <span>{t(`trailer.${coupled}`)}</span>
-            <span title={t('trailer.weight')}>{formatWeight(TRAILERS[coupled].spec.mass + load)}</span>
+            <span>{names.trailer(coupled)}</span>
+            <span title={t('trailer.weight')}>{formatWeight(trailerSpecs[coupled].mass + load)}</span>
           </div>
-          {TRAILERS[coupled].spec.liquid !== undefined && (
+          {trailerSpecs[coupled].liquid !== undefined && (
             <div className="gearbox__readout gearbox__readout--small">
               <span>{t('trailer.tankFull')}</span>
-              <span>{formatWeight(TRAILERS[coupled].spec.liquid)}</span>
+              <span>{formatWeight(trailerSpecs[coupled].liquid)}</span>
             </div>
           )}
           {carrier ? (
@@ -80,7 +82,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
               {trailers[coupled]?.strapped.map((v) => (
                 <div key={v.id} className="gearbox__readout gearbox__readout--small">
                   <span>
-                    {t('trailer.strapped')} · {t(isTrailerId(v.id) ? `trailer.${v.id}` : `vehicle.${v.id}`)}
+                    {t('trailer.strapped')} · {isTrailerId(v.id) ? names.trailer(v.id) : names.vehicle(v.id)}
                   </span>
                   <span>{formatWeight(v.mass)}</span>
                 </div>
@@ -143,7 +145,7 @@ export const TrailerPanel = ({ touch }: { touch: boolean }) => {
           <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.none')}</div>
           {offer ? (
             <button className={`${action} is-offer`} onPointerDown={noFocus} onClick={() => coupleOffered(active)}>
-              {t('trailer.couple', { trailer: t(`trailer.${offer}`) })}
+              {t('trailer.couple', { trailer: names.trailer(offer) })}
             </button>
           ) : (
             <div className="gearbox__readout gearbox__readout--small trailer__hint">{t('trailer.approach')}</div>

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { nextView, type VehicleView } from '@/game/camera/vehicleView'
 import { inputManager } from '@/game/input'
-import type { VehicleId } from '@/game/vehicle'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from './debugStore'
 import { isGarageOpen } from './garageStore'
 import type { InteriorHost } from './interiorStore'
@@ -23,8 +23,8 @@ export type FootTarget =
   | { kind: 'switch'; vehicle: InteriorHost; fixture: string; on: boolean }
   | { kind: 'fixture'; vehicle: InteriorHost; door: string; open: boolean }
   | { kind: 'convert'; vehicle: InteriorHost; night: boolean }
-  | { kind: 'helm'; vehicle: VehicleId }
-  | { kind: 'bodyDoor'; vehicle: VehicleId; door: string; open: boolean }
+  | { kind: 'helm'; vehicle: VehicleUnitId }
+  | { kind: 'bodyDoor'; vehicle: VehicleUnitId; door: string; open: boolean }
 
 const sameTarget = (a: FootTarget | null, b: FootTarget | null): boolean =>
   a === b ||
@@ -43,7 +43,7 @@ interface PlayerState {
   mode: PlayerMode
   vehicleView: VehicleView
   /** Vehicle within reach of the walker (E gets in), null when none or driving. */
-  nearby: VehicleId | null
+  nearby: VehicleUnitId | null
   /** On foot inside this vehicle's or trailer's room (see `InteriorSpec`), null when outside. */
   aboard: InteriorHost | null
   /** What E does on foot, null when nothing in reach. */
@@ -56,7 +56,7 @@ interface PlayerState {
   setView: (view: VehicleView) => void
   /** Next driving view; `rear`: the rear view is offered (see `rearViewOffered` in `vehicleViews`). */
   toggleView: (rear: boolean) => void
-  setNearby: (id: VehicleId | null) => void
+  setNearby: (id: VehicleUnitId | null) => void
   setAboard: (id: InteriorHost | null) => void
   /** Written only when it changes. */
   setTarget: (target: FootTarget | null) => void

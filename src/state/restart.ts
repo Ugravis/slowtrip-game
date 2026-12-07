@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
 import { GOOD_IDS } from '@/game/cargo'
-import { VEHICLE_IDS } from '@/game/vehicle'
+import { VEHICLE_UNITS } from '@/game/vehicle'
 import { closeCargo, useCargoStore, vehicleCargo } from './cargoStore'
 import { useDebugStore } from './debugStore'
 import { restoreFactoryFits } from './garageActions'
@@ -28,7 +28,7 @@ export const restartGame = (): void => {
     for (const good of GOOD_IDS) hold.unload(good, hold.counts[good])
   }
   restoreFactoryFits()
-  for (const id of VEHICLE_IDS) {
+  for (const id of VEHICLE_UNITS) {
     vehicleFuel[id].setShare(1)
     vehicleIgnition[id].stop()
     vehicleDamage[id].repair()

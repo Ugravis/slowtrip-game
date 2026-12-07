@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, CylinderGeometry, Quaternion, Vector3, type BufferGeometry, type Mesh } from 'three'
-import type { TankVolume, VehicleId, VehicleSpec } from '@/game/vehicle'
+import type { TankVolume, VehicleUnitId, VehicleSpec } from '@/game/vehicle'
 import { vehicleFuel } from '@/state/vehicleStore'
 import { CHASSIS_PARTS, KitGeometries, type KitGeometry } from '@/scene/parts/partsKit'
 import { ghost, metal } from './materials'
@@ -23,7 +23,7 @@ const shellGeometry = (t: TankVolume): BufferGeometry =>
  * instead, without the level (hidden in them), the neck (it would cross the body) nor the cap (the model draws
  * its own filler flap there).
  */
-export const FuelTankView = ({ id, spec, kit = false }: { id: VehicleId; spec: VehicleSpec; kit?: boolean }) => (
+export const FuelTankView = ({ id, spec, kit = false }: { id: VehicleUnitId; spec: VehicleSpec; kit?: boolean }) => (
   <KitGeometries use={kit} names={TANK_PARTS}>
     {(k) => <TankView id={id} spec={spec} kit={k} />}
   </KitGeometries>
@@ -31,7 +31,7 @@ export const FuelTankView = ({ id, spec, kit = false }: { id: VehicleId; spec: V
 
 const TANK_PARTS = { box: CHASSIS_PARTS.tankBox, drum: CHASSIS_PARTS.tankDrum }
 
-const TankView = ({ id, spec, kit }: { id: VehicleId; spec: VehicleSpec; kit?: KitGeometry<keyof typeof TANK_PARTS> }) => {
+const TankView = ({ id, spec, kit }: { id: VehicleUnitId; spec: VehicleSpec; kit?: KitGeometry<keyof typeof TANK_PARTS> }) => {
   const { tanks, filler } = spec.fuel
   const liquids = useRef<(Mesh | null)[]>([])
   const shown = useRef(-1)

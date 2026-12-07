@@ -1,7 +1,7 @@
 import { createRef, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { FLEET_SPAWN, PROD_SPAWN, VEHICLE_IDS, type SpawnLayout, type VehicleId } from '@/game/vehicle'
+import { FLEET_SPAWN, PROD_SPAWN, VEHICLE_UNITS, type SpawnLayout, type VehicleUnitId } from '@/game/vehicle'
 import { sampleHeight } from '@/game/world/terrain'
 import { LAB_START, buildLab } from '@/game/world/lab'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
@@ -47,7 +47,7 @@ const ActorsBody = ({ spawn, groundAt, size, solo = false, layouts = ALL_LAYOUTS
   const cameraMode = useDebugStore((s) => s.cameraMode)
   const showInteractions = useDebugStore((s) => s.showInteractionPoints)
   const chassisRefs = useMemo(
-    () => Object.fromEntries(VEHICLE_IDS.map((id) => [id, createRef<Group>()])) as Record<VehicleId, RefObject<Group | null>>,
+    () => Object.fromEntries(VEHICLE_UNITS.map((id) => [id, createRef<Group>()])) as Record<VehicleUnitId, RefObject<Group | null>>,
     [],
   )
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Group, type InstancedMesh } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { inputManager } from '@/game/input'
-import type { VehicleId } from '@/game/vehicle'
+import type { VehicleUnitId } from '@/game/vehicle'
 import type { Anchor } from '@/game/winch'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { reachableAnchors, selectedWinch, winchGround, useWinchStore } from '@/state/winchStore'
@@ -29,7 +29,7 @@ const HIT_PX = { mouse: 30, touch: 48 }
 const REACH_PERIOD = 0.2
 const UP = new Vector3(0, 1, 0)
 interface Props {
-  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
   groundAt: (x: number, z: number) => number
 }
 

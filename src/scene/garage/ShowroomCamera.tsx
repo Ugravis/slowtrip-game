@@ -4,13 +4,13 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { createGarageCamera, focusView, orbitEye, orbitUp, setGoal, stepGarageCamera, type FocusFrame, type OrbitView } from '@/game/camera/garageCamera'
 import type { Vec3 } from '@/game/core/math'
 import type { InteriorSpec } from '@/game/interior'
-import { TRAILERS } from '@/game/trailer'
-import { VEHICLES, bodyBounds, type VehicleSpec, type VehicleSim } from '@/game/vehicle'
+import { bodyBounds, type VehicleSpec, type VehicleSim } from '@/game/vehicle'
 import { toWorld } from '@/game/vehicle/attitude'
 import { fittedHitches } from '@/state/fitStore'
 import { garageView, useGarageStore } from '@/state/garageStore'
 import { trailers, vehicleSims } from '@/state/trailerStore'
 import { showroomPoses } from './showroomPoses'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 /** Longest frame step eased, in seconds: the first frame after a quiet spell would jump. */
 const MAX_DT = 1 / 30
@@ -79,12 +79,12 @@ const currentFocus = (aspect: number, fov: number): OrbitView | null => {
   let frame: FocusFrame
   let bounds: { min: Vec3; max: Vec3 }
   if (onTrailer) {
-    const spec = TRAILERS[trailer].spec
+    const spec = trailerSpecs[trailer]
     const { min, max } = bodyBounds(spec)
     bounds = { min, max }
     frame = { ...lampFrame(spec, min, max), room: roomOf(spec.interior) }
   } else {
-    const spec = VEHICLES[vehicle].spec
+    const spec = vehicleSpecs[vehicle]
     const { min, max } = bodyBounds(spec)
     bounds = { min, max }
     const { hitch, gooseneck } = fittedHitches[vehicle]

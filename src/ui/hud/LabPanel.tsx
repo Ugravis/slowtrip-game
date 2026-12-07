@@ -1,4 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
+import { useNames } from '@/ui/useNames'
 import { useT, type MessageKey } from '@/i18n'
 import {
   LAB_LIMITS,
@@ -11,7 +12,7 @@ import {
   type LabNumericParam,
   type LabObstacleKind,
 } from '@/game/world/lab'
-import { VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { VEHICLE_UNITS, type VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useLabStore } from '@/state/labStore'
 import { useVehicleStore } from '@/state/vehicleStore'
@@ -99,6 +100,7 @@ const Slider = ({ param, label, value, shown, hint }: SliderProps) => {
  */
 export const LabPanel = () => {
   const t = useT()
+  const names = useNames()
   const config = useLabStore((s) => s.config)
   const active = useVehicleStore((s) => s.active)
   const [open, setOpen] = useState(false)
@@ -113,13 +115,13 @@ export const LabPanel = () => {
           aria-label={t('lab.vehicle')}
           value={active}
           onChange={(e) => {
-            useVehicleStore.getState().setActive(e.target.value as VehicleId)
+            useVehicleStore.getState().setActive(e.target.value as VehicleUnitId)
             release(e)
           }}
         >
-          {VEHICLE_IDS.map((id) => (
+          {VEHICLE_UNITS.map((id) => (
             <option key={id} value={id}>
-              {t(`vehicle.${id}`)}
+              {names.vehicle(id)}
             </option>
           ))}
         </select>

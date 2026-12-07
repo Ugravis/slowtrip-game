@@ -14,7 +14,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec3 } from '@/game/core/math'
-import { createDriverPose, seatBoxes, steeringWheelAngle, updateDriverPose, type CockpitSpec, type DriverPose, type VehicleId, type VehicleParts, type VehicleSim } from '@/game/vehicle'
+import { createDriverPose, seatBoxes, steeringWheelAngle, updateDriverPose, type CockpitSpec, type DriverPose, type VehicleUnitId, type VehicleParts, type VehicleSim } from '@/game/vehicle'
 import { KitPart, WithKit, seatParts, steeringWheelPart } from '@/scene/parts/partsKit'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
@@ -71,7 +71,7 @@ const X = new Vector3(1, 0, 0)
 const Z = new Vector3(0, 0, 1)
 
 interface Props {
-  id: VehicleId
+  id: VehicleUnitId
   cockpit: CockpitSpec
   sim: RefObject<VehicleSim | null>
   /** A drawn vehicle's kit parts: its steering wheel and seat instead of the game's. */

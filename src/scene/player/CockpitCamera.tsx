@@ -3,27 +3,28 @@ import { useMemo, useRef, type RefObject } from 'react'
 import { Euler, Quaternion, Vector3, type Group } from 'three'
 import { cockpitEyeAt, createCockpitLook, updateCockpitLook, type CockpitHead } from '@/game/camera/cockpitCamera'
 import { inputManager } from '@/game/input'
-import { EYE_FROM_NECK, VEHICLES, VEHICLE_IDS, cockpitWindowX, neckPivot, onHouse, pivotZOf, type VehicleId } from '@/game/vehicle'
+import { EYE_FROM_NECK, VEHICLE_UNITS, cockpitWindowX, neckPivot, onHouse, pivotZOf, type VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore, vehicleSlew, vehicleTelemetry } from '@/state/vehicleStore'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 const MAX_DT = 0.1
 /** The seated mannequin's head in each vehicle: the eyes swing about its neck (see `cockpitEyeAt`). */
 const HEADS = Object.fromEntries(
-  VEHICLE_IDS.map((id) => {
-    const { cockpit, body } = VEHICLES[id].spec
+  VEHICLE_UNITS.map((id) => {
+    const { cockpit, body } = vehicleSpecs[id]
     return [id, { neck: neckPivot(cockpit, { x: 0, y: 0, z: 0 }), eye: { ...EYE_FROM_NECK }, windowX: cockpitWindowX(cockpit, body) }]
   }),
-) as Record<VehicleId, CockpitHead>
+) as Record<VehicleUnitId, CockpitHead>
 /** Near plane in the cab: chest, arms and wheel stay whole up close. The other cameras keep theirs. */
 const COCKPIT_NEAR = 0.05
 
 /** Driver's-seat camera: rides with the chassis (pitch and roll included); mouse / touch drag turns the head. */
-export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
+export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleUnitId, RefObject<Group | null>> }) => {
   const camera = useThree((s) => s.camera)
   const look = useRef(createCockpitLook())
-  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), swing: new Quaternion(), up: new Vector3(0, 1, 0), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleId | null }), [])
+  const tmp = useMemo(() => ({ eye: new Vector3(), local: { x: 0, y: 0, z: 0 }, near: 0.1, chassisQuat: new Quaternion(), swing: new Quaternion(), up: new Vector3(0, 1, 0), head: new Quaternion(), euler: new Euler(0, 0, 0, 'YXZ'), active: false, vehicle: null as VehicleUnitId | null }), [])
 
   useFrame((_, delta) => {
     const { mode, vehicleView } = usePlayerStore.getState()
@@ -55,7 +56,7 @@ export const CockpitCamera = ({ chassisRefs }: { chassisRefs: Record<VehicleId, 
     const e = cockpitEyeAt(HEADS[id], l, tmp.local)
     // A slewing house carries the cab about its ring's axis; a turret leaves it on the hull.
     const slew = vehicleSlew[id]
-    const angle = slew && onHouse(slew.ring, VEHICLES[id].spec.cockpit?.hip.y ?? 0) ? slew.angle : 0
+    const angle = slew && onHouse(slew.ring, vehicleSpecs[id].cockpit?.hip.y ?? 0) ? slew.angle : 0
     const pivot = slew ? pivotZOf(slew.ring) : 0
     tmp.swing.setFromAxisAngle(tmp.up, angle)
     tmp.eye.set(e.x, e.y, e.z - pivot).applyQuaternion(tmp.swing)

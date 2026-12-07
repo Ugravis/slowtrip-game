@@ -1,8 +1,9 @@
 import { useMemo, useRef } from 'react'
 import { useT, type MessageKey } from '@/i18n'
-import { VEHICLES, loadColor, rgbToCss, type AxleLayout } from '@/game/vehicle'
+import { loadColor, rgbToCss, type AxleLayout } from '@/game/vehicle'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { HudPanel, usePolling } from './HudPanel'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 const RAD_TO_DEG = 180 / Math.PI
 
@@ -98,10 +99,10 @@ export const WheelsPanel = ({ touch }: { touch: boolean }) => {
   const tilts = useRef<(SVGTextElement | null)[]>([])
   const active = useVehicleStore((s) => s.active)
   const { ys, height, wheelH, separatorY, steerable, labels, wheels } = useMemo(
-    () => wheelLayout(VEHICLES[active].spec.axles),
+    () => wheelLayout(vehicleSpecs[active].axles),
     [active],
   )
-  const tracked = VEHICLES[active].spec.kind === 'tracked'
+  const tracked = vehicleSpecs[active].kind === 'tracked'
 
   usePolling(() => {
     const tele = vehicleTelemetry

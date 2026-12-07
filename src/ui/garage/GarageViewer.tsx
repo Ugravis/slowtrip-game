@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, t
 import { createPortal } from 'react-dom'
 import { BLUEPRINT_LAYERS, type BlueprintLayer } from '@/game/blueprint'
 import { dragOrbit, zoomOrbit } from '@/game/camera/garageCamera'
-import type { TrailerId } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import type { TrailerUnitId } from '@/game/trailer'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
 import { Showroom } from '@/scene/garage/Showroom'
 import { garageView, useGarageStore } from '@/state/garageStore'
@@ -140,7 +140,7 @@ const ShowroomSlide = () => {
  * dots at its foot. Unfolding an option brings the showroom back, to frame the part. The blueprint's
  * legend sits folded in the corner of its slides.
  */
-export const GarageViewer = ({ vehicle, trailer }: { vehicle: VehicleId; trailer: TrailerId | null }) => {
+export const GarageViewer = ({ vehicle, trailer }: { vehicle: VehicleUnitId; trailer: TrailerUnitId | null }) => {
   const t = useT()
   // `from`: the slide shown before, to slide only the neighbors (the others jump, unseen).
   const [{ index, from }, setShown] = useState({ index: 0, from: 0 })

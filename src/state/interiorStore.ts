@@ -1,16 +1,16 @@
 import { Doors, type InteriorSpec } from '@/game/interior'
-import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS, type TrailerUnitId } from '@/game/trailer'
+import { VEHICLE_UNITS, isVehicleUnit, type VehicleUnitId } from '@/game/vehicle'
+import { trailerSpecs, vehicleSpecs } from './liveSpecs'
 
-/** What can have a room inside: a vehicle or a trailer (their ids never clash). */
-export type InteriorHost = VehicleId | TrailerId
+/** What can have a room inside: a vehicle or a trailer on the map (their model ids never clash). */
+export type InteriorHost = VehicleUnitId | TrailerUnitId
 
 /** The room inside `id`, if any. */
-export const interiorOf = (id: InteriorHost): InteriorSpec | undefined =>
-  id in VEHICLES ? VEHICLES[id as VehicleId].spec.interior : TRAILERS[id as TrailerId].spec.interior
+export const interiorOf = (id: InteriorHost): InteriorSpec | undefined => (isVehicleUnit(id) ? vehicleSpecs[id].interior : trailerSpecs[id as TrailerUnitId].interior)
 
 /** Vehicles and trailers with a room the walker can step into. */
-export const INTERIOR_HOSTS: InteriorHost[] = [...VEHICLE_IDS, ...TRAILER_IDS].filter((id) => interiorOf(id))
+export const INTERIOR_HOSTS: InteriorHost[] = [...VEHICLE_UNITS, ...TRAILER_UNITS].filter((id) => interiorOf(id))
 
 /** Doors of each room. Kept across hot updates, like the cargo holds. */
 export const interiorDoors: Partial<Record<InteriorHost, Doors>> =

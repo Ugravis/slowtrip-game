@@ -2,10 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { Fragment, useMemo, useRef, type RefObject } from 'react'
 import { Object3D, Vector3, type Group, type SpotLight } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { VEHICLES, VEHICLE_IDS, onHouse, pivotZOf, swingPoint, type VehicleId } from '@/game/vehicle'
+import { VEHICLE_UNITS, onHouse, pivotZOf, swingPoint, type VehicleUnitId } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
 import { MAX_LIT_VEHICLES, useVehicleStore, vehicleSlew } from '@/state/vehicleStore'
 import { headLampPosition } from './Headlights'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 const BEAM_INTENSITY = 90
 /** Aim point, relative to the lamp: slightly down, far ahead. */
@@ -16,8 +17,8 @@ const tmp = new Vector3()
 const swung: Vec3 = { x: 0, y: 0, z: 0 }
 const aim: Vec3 = { x: 0, y: 0, z: 0 }
 /** Head lamps of each vehicle, left then right, in chassis space. */
-const LAMPS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, SIDES.map((side) => headLampPosition(VEHICLES[id].spec, side))])) as Record<
-  VehicleId,
+const LAMPS = Object.fromEntries(VEHICLE_UNITS.map((id) => [id, SIDES.map((side) => headLampPosition(vehicleSpecs[id], side))])) as Record<
+  VehicleUnitId,
   ReturnType<typeof headLampPosition>[]
 >
 
@@ -28,7 +29,7 @@ const LAMPS = Object.fromEntries(VEHICLE_IDS.map((id) => [id, SIDES.map((side) =
  * recompile; a pair is added only while a second or third vehicle is lit (`MAX_LIT_VEHICLES`).
  * Each frame a pair follows its vehicle's interpolated chassis, and its slewing house when the lamps ride on it.
  */
-export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
+export const HeadlightBeams = ({ chassisRefs }: { chassisRefs: Record<VehicleUnitId, RefObject<Group | null>> }) => {
   const pairs = useVehicleStore((s) => Math.max(1, s.litOrder.length))
   const targets = useMemo(() => Array.from({ length: MAX_LIT_VEHICLES * SIDES.length }, () => new Object3D()), [])
   const beams = useRef<(SpotLight | null)[]>([])

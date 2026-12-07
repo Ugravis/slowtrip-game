@@ -7,8 +7,8 @@ import { DOOR_COLLIDER_GROUPS, DOOR_SOLVER_GROUPS } from '@/game/physics/groups'
 import { LEAF_THICKNESS, floorPlates, leafBox, leafPose, type FurnitureKind, type InteriorBox, type InteriorSpec, type LeafPose } from '@/game/interior'
 import type { Doors } from '@/game/interior'
 import { useFitStore } from '@/state/fitStore'
-import type { TrailerId } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import type { TrailerUnitId } from '@/game/trailer'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { interiorDoors, type InteriorHost } from '@/state/interiorStore'
 import { metal } from './materials'
 
@@ -210,7 +210,7 @@ export const InteriorView = ({
   const shown = useRef<number[]>([])
   const glowRefs = refs.glows
   const res = useInteriorResources(spec, leafLook)
-  const woodColor = useFitStore((s) => (id in s.vehicles ? s.vehicles[id as VehicleId].furnitureColor : s.trailers[id as TrailerId].furnitureColor))
+  const woodColor = useFitStore((s) => (id in s.vehicles ? s.vehicles[id as VehicleUnitId].furnitureColor : s.trailers[id as TrailerUnitId].furnitureColor))
   useWoodColor(res, woodColor)
   // A new room (a layout): its extras placed on the first frame.
   const extrasPlaced = useRef(false)

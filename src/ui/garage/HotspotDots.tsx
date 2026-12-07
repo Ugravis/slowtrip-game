@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
-import { TRAILERS } from '@/game/trailer'
-import { VEHICLES } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
 import { hotspotElements } from '@/scene/garage/HotspotProjector'
 import { triggerHotspot } from '@/state/garageActions'
 import { garageView, useGarageStore, type ShowHotspot } from '@/state/garageStore'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 /**
  * White dots on the showroom's body, one per interaction the game has there (a door, a switch, the
@@ -20,7 +19,7 @@ export const HotspotDots = () => {
   // The dots are placed by a rendered frame: ask one once they exist.
   useEffect(() => garageView.invalidate(), [spots])
   if (!vehicle) return null
-  const interior = tab === 'trailer' && trailer ? TRAILERS[trailer].spec.interior : VEHICLES[vehicle].spec.interior
+  const interior = tab === 'trailer' && trailer ? trailerSpecs[trailer].interior : vehicleSpecs[vehicle].interior
   const label = (h: ShowHotspot): string =>
     h.kind === 'convert'
       ? t('garage.hotspot.convert')

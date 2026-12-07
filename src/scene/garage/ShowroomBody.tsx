@@ -3,8 +3,8 @@ import type { Group } from 'three'
 import { hotspotsOf, type Pose } from '@/game/garage'
 import type { InteriorSpec } from '@/game/interior'
 import { toWorld } from '@/game/vehicle/attitude'
-import { TRAILERS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { trailerModelOf, TRAILERS, type TrailerUnitId } from '@/game/trailer'
+import { modelOf, type SolidAxleSpec, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
 import { BodyModel } from '@/scene/vehicle/BodyModel'
 import { BODY_MODELS } from '@/scene/vehicle/bodyModels'
 import { BodyShell, ShellBoxes } from '@/scene/vehicle/BodyShell'
@@ -34,6 +34,7 @@ import { trailerCargo, trailers, vehicleSims } from '@/state/trailerStore'
 import { useFitStore } from '@/state/fitStore'
 import { garageView, showroomDoors, useGarageStore } from '@/state/garageStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition, vehicleTipper } from '@/state/vehicleStore'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 /**
  * A frozen simulation that never says it sleeps: the rigs skip a sleeping body's frame, and the
@@ -68,7 +69,7 @@ const useHotspots = (pose: Pose | undefined, interior: InteriorSpec | undefined)
  * The vehicle as it stands in the hangar, redrawn on the showroom floor with its fitted hitch and lamps; a drawn
  * vehicle as in the world (its model, the kit's parts, its paint), its doors shut.
  */
-export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
+export const ShowroomVehicle = ({ id }: { id: VehicleUnitId }) => {
   const live = vehicleSims[id]
   const sim = useMemo(() => ({ current: live ? awake(live) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live) : []), [live])
@@ -80,8 +81,8 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const layout = useFitStore((s) => s.vehicles[id].layout)
   const furniture = useFitStore((s) => s.vehicles[id].furnitureColor)
   const chassisRef = useRef<Group>(null)
-  const spec = VEHICLES[id].spec
-  const model = BODY_MODELS[id]
+  const spec = vehicleSpecs[id]
+  const model = BODY_MODELS[modelOf(id)]
   const kit = spec.parts !== undefined
   useHotspots(poses[0], spec.interior)
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
@@ -150,7 +151,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
 }
 
 /** The trailer the vehicle came in with, on the showroom floor with its fitted tail lamps. */
-export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: VehicleId }) => {
+export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerUnitId; vehicle: VehicleUnitId }) => {
   // Lit with the vehicle's lights, as when towed, or while a lamp option is unfolded.
   const lit = useGarageStore((s) => s.lit)
   const dim = useGarageStore((s) => s.focus === 'fitout')
@@ -161,7 +162,8 @@ export const ShowroomTrailer = ({ id, vehicle }: { id: TrailerId; vehicle: Vehic
   const live = trailers[id]
   const sim = useMemo(() => ({ current: live ? awake(live.sim) : null }), [live])
   const poses = useMemo(() => (live ? showroomPoses(live.sim) : []), [live])
-  const { spec, tuning } = TRAILERS[id]
+  const spec = trailerSpecs[id]
+  const { tuning } = TRAILERS[trailerModelOf(id)]
   useHotspots(poses[0], spec.interior)
   if (!live || !poses[0]) return null
   return (

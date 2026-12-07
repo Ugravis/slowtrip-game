@@ -2,12 +2,13 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Matrix4, Quaternion, TorusGeometry, Vector3, type Group, type InstancedMesh, type Mesh } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { TRAILERS, TRAILER_IDS } from '@/game/trailer'
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS } from '@/game/trailer'
+import { VEHICLE_UNITS, type VehicleUnitId } from '@/game/vehicle'
 import { MAX_CABLE_POINTS, anchorPoint, cableShape, strapRing, type Anchor } from '@/game/winch'
 import { trailerWinches, vehicleWinches } from '@/state/winchStore'
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { metal } from './materials'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 /** Drawn cable radius, in meters: thicker than a real one so it reads from the chase camera. */
 const CABLE_RADIUS = 0.018
@@ -21,8 +22,8 @@ const X = new Vector3(1, 0, 0)
 
 /** Every winch of the fleet, the trailers' too, one drawing slot each. */
 const slots = [
-  ...VEHICLE_IDS.flatMap((id) => (VEHICLES[id].spec.winches ?? []).map((_, index) => ({ id, index, trailer: false }))),
-  ...TRAILER_IDS.flatMap((id) => (TRAILERS[id].spec.winches ?? []).map((_, index) => ({ id, index, trailer: true }))),
+  ...VEHICLE_UNITS.flatMap((id) => (vehicleSpecs[id].winches ?? []).map((_, index) => ({ id, index, trailer: false }))),
+  ...TRAILER_UNITS.flatMap((id) => (trailerSpecs[id].winches ?? []).map((_, index) => ({ id, index, trailer: true }))),
 ]
 
 /** Band hugging the anchor at the strap height: its ring, `STRAP_WIDTH` tall, relative to the anchor's position. */
@@ -44,7 +45,7 @@ const strapGeometry = (anchor: Anchor): BufferGeometry => {
 }
 
 interface Props {
-  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
   groundAt: (x: number, z: number) => number
 }
 
@@ -101,8 +102,8 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
     let n = 0
     let hooks = 0
     slots.forEach(({ id, index, trailer }, slot) => {
-      const winch = trailer ? trailerWinches[id as keyof typeof trailerWinches][index] : vehicleWinches[id as VehicleId][index]
-      const chassis = trailer ? trailerViews[id as keyof typeof trailerViews] : chassisRefs[id as VehicleId].current
+      const winch = trailer ? trailerWinches[id as keyof typeof trailerWinches][index] : vehicleWinches[id as VehicleUnitId][index]
+      const chassis = trailer ? trailerViews[id as keyof typeof trailerViews] : chassisRefs[id as VehicleUnitId].current
       const anchor = winch?.anchor ?? null
       const strap = straps.current[slot]
       const carrier = anchor?.carrier
@@ -121,7 +122,7 @@ export const WinchCables = ({ chassisRefs, groundAt }: Props) => {
       // Rendered chassis pose (interpolated), not the physics one: the cable stays on the bumper.
       const from = chassis.localToWorld(mount.set(x, y, z))
       // On a tow point: the towed vehicle's rendered pose too, so the shackle stays in its ring.
-      const towed = carrier ? chassisRefs[carrier.vehicle as VehicleId]?.current : null
+      const towed = carrier ? chassisRefs[carrier.vehicle as VehicleUnitId]?.current : null
       if (carrier && towed) {
         towed.localToWorld(tow.set(carrier.mount.x, carrier.mount.y, carrier.mount.z))
         end.x = tow.x

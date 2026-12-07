@@ -42,5 +42,5 @@ export {
 } from './interiorSpec'
 export { CAMPER_FITOUT, CAMPER_GARAGE, CAMPER_LAYOUTS } from './camperFitout'
 export { CARAVAN_FITOUT, CARAVAN_LOCKERS, CARAVAN_LAYOUTS } from './caravanFitout'
-export { BARE_MASS, FITOUT_LAYOUTS, defaultLayout, layoutParts, layoutPlan, layoutsOf, type FitoutLayout, type LayoutPlan, type PlanRect } from './layouts'
+export { BARE_MASS, FITOUT_LAYOUTS, defaultLayout, layoutParts, layoutPlan, layoutsOf, type FitoutLayout, type LayoutHost, type LayoutPlan, type PlanRect } from './layouts'
 export { PLANE_AXES, openingHoles, shellPanels, type Axis, type Hole, type Panel } from './shellPanels'

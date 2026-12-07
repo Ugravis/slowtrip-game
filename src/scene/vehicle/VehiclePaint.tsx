@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { DataTexture, DoubleSide, MeshStandardMaterial, NearestFilter, RGBAFormat, SRGBColorSpace } from 'three'
 import { PALETTE_CELLS, createPaletteTexels, paintSpecOf, writePaletteTexels, type GlassTint, type Motif, type PaintScheme, type VehiclePaint as Paint } from '@/game/garage'
-import { tierOf, type VehicleId } from '@/game/vehicle'
+import { modelOf, tierOf, type VehicleUnitId } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
 import { useDebugStore } from '@/state/debugStore'
 import { setSkyReflection } from './paintReflection'
@@ -90,10 +90,10 @@ export const usePaintLook = (enabled: boolean, { paint, motifs, glass }: PaintLo
  * Gives a drawn (prod) vehicle's parts its own materials, painted from its fit: the body model and the kit share
  * the palette's layout, so one material paints both. A dev vehicle keeps its reading colors (no materials).
  */
-export const VehiclePaint = ({ id, children }: { id: VehicleId; children: ReactNode }) => {
+export const VehiclePaint = ({ id, children }: { id: VehicleUnitId; children: ReactNode }) => {
   const paint = useFitStore((s) => s.vehicles[id].paint)
   const motifs = useFitStore((s) => s.vehicles[id].motifs)
   const glass = useFitStore((s) => s.vehicles[id].glass)
-  const materials = usePaintLook(tierOf(id) === 'prod', { paint, motifs, glass }, paintSpecOf(id).scheme)
+  const materials = usePaintLook(tierOf(modelOf(id)) === 'prod', { paint, motifs, glass }, paintSpecOf(modelOf(id)).scheme)
   return <PaintContext.Provider value={materials}>{children}</PaintContext.Provider>
 }

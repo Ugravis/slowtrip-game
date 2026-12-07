@@ -25,6 +25,9 @@ pickup: { ...SOLID_AXLE_4X4, tier: 'prod', base: 'solidAxle', spec: { ...SOLID_A
 - Same simulation (mass, suspension, drive) as its base. Looks-only fields go in the prod entry (`doors`, `lamps` shapes, `parts`). The dev entry never has them.
 - The colliders are shared. They come from the model (see below), so the dev shell shows the drawn body's volumes.
 - `DEV_IDS` / `PROD_IDS` list each tier. `fleetOf(map)` (`src/state/mapStorage.ts`) gives each map's vehicles: the World holds the prod ones only, the test maps hold all of them. Tab cycles the open map's fleet.
+- Models and units: a `VehicleId` (`pickup`) names a model, a `VehicleUnitId` (`pickup:1`, `src/game/vehicle/units.ts`) one vehicle on the map; trailers alike (`TrailerUnitId`, `caravan:1`). The fleet, the stores (fit and paint, fuel, damage, winches, cargo, trip, doors) and the scene are keyed by unit; what the model defines (spec, tuning, looks, paint spec, `BODY_MODELS`, spawn slot) by model, read through `modelOf(unit)` / `trailerModelOf(unit)`. Two vehicles of one model never share a fit or a paint. One unit per model for now (`VEHICLE_UNITS`, `TRAILER_UNITS`); up to 9 per model (`UnitNumber`), every per-unit table built over those lists (`perVehicle`, `perTrailer`).
+- Live spec: each unit has its own shallow copy of its model's spec (`vehicleSpecs`, `trailerSpecs`, `src/state/liveSpecs.ts`): a fit-out layout rewrites that one (mass, room, bay), never `VEHICLES[model].spec`. The physics, the scene and the garage read it.
+- Names: `unitName` / `trailerName` (`src/i18n`), or `useNames()` in the UI: the model's name, numbered ("Pick-up 2") only when the map holds another of that model.
 - Spawn: `FLEET_SPAWN` (dev) and `PROD_SPAWN` (prod, its own zone left of the dev one). On the World the actors' spawn is moved back by `PROD_SPAWN.origin`, so the prod zone stands on the map spawn.
 
 ## Files
@@ -126,7 +129,7 @@ Three layers, from the model to the garage:
 - Door openings: a sill closes the floor to the rocker (one-sided skins show the ground through any gap); the dashboard stays inside the cowl and the cab sides' tumblehome. Check with the doors open.
 - Paint keys page: the model's wheel on every hub at rest; `kit parts` puts the kit's still parts (frame, tank, winches, tow points, hitch, seats) on the model; `themes` shows each theme the vehicle offers.
 - Dev vehicles: the look sections (theme, paint, interior, motifs, glass) are those of its prod vehicle (`prodOf`), greyed out and inert; none when it has no prod vehicle yet.
-- Game side: `VehiclePaint` gives each prod vehicle one palette material for its body model, rims and kit parts (two 64×1 textures: color, and roughness/metalness), and one glass material. A garage change rewrites the texels: no new material, no new draw call.
+- Game side: `VehiclePaint` gives each prod vehicle on the map (each unit, two of one model apart) one palette material for its body model, rims and kit parts (two 64×1 textures: color, and roughness/metalness), and one glass material. A garage change rewrites the texels: no new material, no new draw call.
 - Reflection without an environment map (`paintReflection.ts`): the paint and glass shaders add a sky gradient (ground, horizon, zenith) picked by the reflected direction's height, to the specular light only. Metal and gloss read from every angle, the diffuse is unchanged. Three shared uniforms: the day and night cycle will set them. Dev panel, Render, `sky reflection` takes it out to compare.
 - Safety: every face must read the cell of the zone it was given in Blender.
   - The exports stop on a face whose material is not a known `pal_<zone>` (`palette_u`), on z-fighting faces, and on a palette drawn two-sided.

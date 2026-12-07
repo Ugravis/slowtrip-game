@@ -1,7 +1,7 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { GARAGE_PUMP_RATE } from '@/game/garage'
-import { MAX_PRESSURE, MIN_PRESSURE, PRESSURE_PRESETS, type VehicleId } from '@/game/vehicle'
+import { MAX_PRESSURE, MIN_PRESSURE, PRESSURE_PRESETS, type VehicleUnitId } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { garageView } from '@/state/garageStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel } from '@/state/vehicleStore'
@@ -26,7 +26,7 @@ const Tile = ({ label, state, children }: { label: string; state: string; childr
 )
 
 /** Fuel: the hose runs while the button is held, at the pump's rate, until the tank is full. */
-const FuelTile = ({ vehicle }: { vehicle: VehicleId }) => {
+const FuelTile = ({ vehicle }: { vehicle: VehicleUnitId }) => {
   const t = useT()
   const tank = vehicleFuel[vehicle]
   const [level, setLevel] = useState(tank.level)
@@ -86,7 +86,7 @@ const FuelTile = ({ vehicle }: { vehicle: VehicleId }) => {
 }
 
 /** Repair: one press restores the vehicle, as at the repair shop. */
-const RepairTile = ({ vehicle }: { vehicle: VehicleId }) => {
+const RepairTile = ({ vehicle }: { vehicle: VehicleUnitId }) => {
   const t = useT()
   const damage = vehicleDamage[vehicle]
   const [level, setLevel] = useState(damage.level)
@@ -200,7 +200,7 @@ const PressureTile = () => {
 }
 
 /** Services, applied at once (Exit does not undo them): state at a glance, a quick button each. */
-export const GarageService = ({ vehicle }: { vehicle: VehicleId }) => (
+export const GarageService = ({ vehicle }: { vehicle: VehicleUnitId }) => (
   <div className="garage__service">
     <FuelTile vehicle={vehicle} />
     <RepairTile vehicle={vehicle} />

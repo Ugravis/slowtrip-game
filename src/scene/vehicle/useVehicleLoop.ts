@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
-import { NO_HITCH_LOAD, Parking, VEHICLES, burnFuel, headingOf, headingToward, isArticulated, onFrontFrame, onHouse, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { burnFuel, headingOf, headingToward, isArticulated, modelOf, NO_HITCH_LOAD, onFrontFrame, onHouse, Parking, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
@@ -39,6 +39,7 @@ import {
   vehicleTowPoints,
   vehicleWinches,
 } from '@/state/winchStore'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
@@ -58,7 +59,7 @@ const towLoad = (trailer: LiveTrailer, hitch: HitchSpec, out: HitchLoad): HitchL
 }
 
 /** The driven vehicle as an interactor, refreshed each step without allocating. */
-const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: { q: Quat; p: Vec3 } } => {
+const createInteractor = (id: VehicleUnitId, sim: VehicleSim): Interactor & { pose: { q: Quat; p: Vec3 } } => {
   const pose = { q: { x: 0, y: 0, z: 0, w: 1 }, p: { x: 0, y: 0, z: 0 } }
   return {
     vehicle: id,
@@ -85,7 +86,7 @@ const createInteractor = (id: VehicleId, sim: VehicleSim): Interactor & { pose: 
  * Call it after the effect that creates the simulation.
  */
 export const useVehicleLoop = (
-  id: VehicleId,
+  id: VehicleUnitId,
   sim: RefObject<VehicleSim | null>,
   spawn: Vec3,
   groundAt: (x: number, z: number) => number,
@@ -100,7 +101,7 @@ export const useVehicleLoop = (
   const handledUpright = useRef(uprightToken)
   const teleport = useVehicleStore((s) => s.teleport)
   const handledTeleport = useRef(teleport.token)
-  const { chassis } = spawnSlot(id)
+  const { chassis } = spawnSlot(modelOf(id))
   const parking = useRef<{ sim: VehicleSim; parking: Parking } | null>(null)
   const interactor = useRef<ReturnType<typeof createInteractor> | null>(null)
   /** Load last given to the simulation: re-applied when the hold or the leveling changes, or the simulation is rebuilt. */
@@ -159,8 +160,8 @@ export const useVehicleLoop = (
   useEffect(
     () =>
       useDebugStore.subscribe((s, prev) => {
-        if (s.vehicle[id] === prev.vehicle[id]) return
-        sim.current?.applyTuning(s.vehicle[id])
+        if (s.vehicle[modelOf(id)] === prev.vehicle[modelOf(id)]) return
+        sim.current?.applyTuning(s.vehicle[modelOf(id)])
         // New springs or grip: let a parked vehicle settle on them.
         for (const b of sim.current?.bodies ?? []) b.wakeUp()
       }),
@@ -188,7 +189,7 @@ export const useVehicleLoop = (
     vehicleChassis[id] = s.chassis
     vehicleSims[id] = s
     // Those on a slewing house swing with it, those on an articulated front frame with it.
-    const towSpecs = VEHICLES[id].spec.towPoints
+    const towSpecs = vehicleSpecs[id].towPoints
     const swing = vehicleSlew[id]
     const art = isArticulated(s) ? s : null
     vehicleTowPoints[id].forEach((t, i) => {
@@ -248,7 +249,7 @@ export const useVehicleLoop = (
       steer = 0
     }
     if (!isActive && tightestCable(id, pull.current)) {
-      const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[id].maxSteer, s.forwardSpeed())
+      const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[modelOf(id)].maxSteer, s.forwardSpeed())
       throttle = d.throttle
       steer = d.steer
     }
@@ -285,7 +286,7 @@ export const useVehicleLoop = (
         rearSteer: toggles.rearSteer,
         engineOn: running,
       },
-      vehicle[id],
+      vehicle[modelOf(id)],
       world.timestep,
     )
     if (turret && driving && !vehicles[id].workMode) {
@@ -329,7 +330,7 @@ export const useVehicleLoop = (
       if (!isActive && !winch.attached) continue
       const drive = (driving || remoteInput) && isDriven(winch) ? (driving ? axes : inputManager.readAxes()).winch : 0
       // Hooked to another vehicle's tow point: its chassis takes the pull back.
-      const carrier = winch.anchor?.carrier?.vehicle as VehicleId | undefined
+      const carrier = winch.anchor?.carrier?.vehicle as VehicleUnitId | undefined
       const towed = carrier ? vehicleChassis[carrier] : null
       if (carrier && !towed) winch.detach()
       stepVehicleWinch(winch, s.chassis, drive, world.timestep, groundAt, towed)

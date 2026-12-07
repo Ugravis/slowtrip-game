@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sameFit, sameTrailerFit } from '@/game/garage'
 import { inputManager } from '@/game/input'
-import { translate, useLangStore, useT, vehicleName, type MessageKey } from '@/i18n'
+import { useT } from '@/i18n'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, useFitStore } from '@/state/fitStore'
 import { closeGarage, focusGarage, resetGarage } from '@/state/garageActions'
 import { useGarageStore, type GarageTab } from '@/state/garageStore'
@@ -11,6 +11,9 @@ import { GarageService } from './GarageService'
 import { GarageTrip } from './GarageTrip'
 import { GarageViewer } from './GarageViewer'
 import './Garage.css'
+import { modelOf } from '@/game/vehicle'
+import { trailerModelOf } from '@/game/trailer'
+import { useNames } from '@/ui/useNames'
 
 type Confirm = 'leave' | 'reset' | null
 
@@ -24,7 +27,7 @@ const LAMP_SECTIONS: ReadonlySet<GarageSection> = new Set(['head', 'tail', 'trai
  */
 const GarageWindow = ({ touch }: { touch: boolean }) => {
   const t = useT()
-  const lang = useLangStore((s) => s.lang)
+  const names = useNames()
   const { phase, vehicle, trailer, snapshot, tab } = useGarageStore()
   const fits = useFitStore()
   const [open, setOpen] = useState<ReadonlySet<GarageSection>>(new Set())
@@ -34,7 +37,7 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
     vehicle !== null &&
     snapshot !== null &&
     (!sameFit(fits.vehicles[vehicle], snapshot.vehicle) || (trailer !== null && snapshot.trailer !== null && !sameTrailerFit(fits.trailers[trailer], snapshot.trailer)))
-  const factory = vehicle !== null && sameFit(fits.vehicles[vehicle], FACTORY_FITS[vehicle]) && (trailer === null || sameTrailerFit(fits.trailers[trailer], FACTORY_TRAILER_FITS[trailer]))
+  const factory = vehicle !== null && sameFit(fits.vehicles[vehicle], FACTORY_FITS[modelOf(vehicle)]) && (trailer === null || sameTrailerFit(fits.trailers[trailer], FACTORY_TRAILER_FITS[trailerModelOf(trailer)]))
 
   const leave = (save: boolean) => {
     setConfirm(null)
@@ -88,13 +91,13 @@ const GarageWindow = ({ touch }: { touch: boolean }) => {
     <div className={`garage ${phase === 'closing' ? 'is-closing' : ''} ${touch ? 'is-touch' : ''}`} role="dialog" aria-modal aria-label={t('garage.title')}>
       <header className="garage__top">
         <h2>{t('garage.title')}</h2>
-        <span className="garage__name">{vehicleName(lang, vehicle)}</span>
+        <span className="garage__name">{names.vehicle(vehicle)}</span>
         <GarageTrip key={vehicle} vehicle={vehicle} />
         {trailer && (
           <div className="garage__tabs" role="tablist">
             {(['vehicle', 'trailer'] as const).map((id) => (
               <button key={id} role="tab" aria-selected={tab === id} className={`garage__tab ${tab === id ? 'is-on' : ''}`} onClick={() => pickTab(id)}>
-                {id === 'trailer' ? translate(lang, `trailer.${trailer}` as MessageKey) : t('garage.tab.vehicle')}
+                {id === 'trailer' ? names.trailer(trailer) : t('garage.tab.vehicle')}
               </button>
             ))}
           </div>

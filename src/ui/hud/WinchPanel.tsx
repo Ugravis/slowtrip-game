@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import type { VehicleId } from '@/game/vehicle'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { CABLE_LENGTH, type Anchor } from '@/game/winch'
+import { useNames } from '@/ui/useNames'
 import { useT, type MessageKey } from '@/i18n'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { isSelected, ownWinch, reachableAnchors, selectedWinch, useWinchStore, winchMenuOpen, winchOwner } from '@/state/winchStore'
@@ -30,6 +31,7 @@ const bits = (mask: number): number => mask.toString(2).replace(/0/g, '').length
  */
 export const WinchPanel = ({ touch }: { touch: boolean }) => {
   const t = useT()
+  const names = useNames()
   const active = useVehicleStore((s) => s.active)
   const rows = useWinchStore((s) => s.rows)
   const vehicles = useVehicleStore((s) => s.vehicles)
@@ -107,14 +109,14 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
   // A row with a brake (an own winch on another vehicle): every row keeps a slot for one, gauges lined up.
   const brakeSlots = rows.some((w) => ownWinch(w, active) && w.anchor?.carrier)
   // Parking brake of a vehicle on a cable, toggled without taking its wheel.
-  const brake = (id: VehicleId) => {
+  const brake = (id: VehicleUnitId) => {
     const on = vehicles[id].handbrake
     return (
       <button
         className={`winch-brake ${on ? 'is-on' : ''}`}
         data-vehicle={id}
         aria-pressed={on}
-        title={t('tow.brake', { vehicle: t(`vehicle.${id}`) })}
+        title={t('tow.brake', { vehicle: names.vehicle(id) })}
         onClick={(e) => {
           e.stopPropagation()
           setHandbrake(id, !on)
@@ -154,15 +156,15 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
           const picking = selecting && on
           // Remote rows are other vehicles' winches on its tow points; its trailer's winches are its own.
           const remote = !ownWinch(winch, active)
-          const owner = winchOwner(winch) as VehicleId
+          const owner = winchOwner(winch) as VehicleUnitId
           // An own winch on another vehicle's tow point: that vehicle's brake on the row.
-          const towed = remote ? null : (winch.anchor?.carrier?.vehicle as VehicleId | undefined)
+          const towed = remote ? null : (winch.anchor?.carrier?.vehicle as VehicleUnitId | undefined)
           const name = t(`winch.${winch.spec.label}`)
           return (
             <Fragment key={`${owner}-${winch.spec.label}`}>
               {remote && winchOwner(rows[i - 1]!) !== owner && (
                 <div className="winch-group">
-                  <span className="winch-group__name">{t(`vehicle.${owner}`)}</span>
+                  <span className="winch-group__name">{names.vehicle(owner)}</span>
                   {brake(owner)}
                 </div>
               )}
@@ -181,8 +183,8 @@ export const WinchPanel = ({ touch }: { touch: boolean }) => {
                 <span className="winch-row__name">
                   {name}
                   {towed && (
-                    <span className="winch-row__towed" title={t(`vehicle.${towed}`)}>
-                      → {t(`vehicle.${towed}`)}
+                    <span className="winch-row__towed" title={names.vehicle(towed)}>
+                      → {names.vehicle(towed)}
                     </span>
                   )}
                 </span>
