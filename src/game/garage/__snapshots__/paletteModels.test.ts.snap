@@ -1,0 +1,203 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`parts.glb > reads only known keys, on cell centers, and the expected ones 1`] = `
+{
+  "beacon_bar_base": [
+    "black",
+  ],
+  "beacon_bar_lens": [
+    "amber",
+  ],
+  "beacon_dome_base": [
+    "black",
+  ],
+  "beacon_dome_lens": [
+    "amber",
+  ],
+  "chassis_axle_housing": [
+    "steel",
+  ],
+  "chassis_bracket": [
+    "steel",
+  ],
+  "chassis_coil": [
+    "spring",
+  ],
+  "chassis_crossmember": [
+    "steel",
+  ],
+  "chassis_link": [
+    "steel",
+  ],
+  "chassis_rail": [
+    "steel",
+  ],
+  "chassis_spring_seat": [
+    "steel",
+  ],
+  "chassis_tank_box": [
+    "trim",
+  ],
+  "chassis_tank_drum": [
+    "trim",
+  ],
+  "cockpit_seat_bench_back": [
+    "seat",
+  ],
+  "cockpit_seat_bench_base": [
+    "trim",
+  ],
+  "cockpit_seat_bench_cushion": [
+    "seat",
+  ],
+  "cockpit_seat_bucket_back": [
+    "seat",
+  ],
+  "cockpit_seat_bucket_base": [
+    "trim",
+  ],
+  "cockpit_seat_bucket_cushion": [
+    "seat",
+  ],
+  "cockpit_steer_modern3": [
+    "black",
+    "trim",
+  ],
+  "cockpit_steer_truck2": [
+    "black",
+    "trim",
+  ],
+  "hitch_ball": [
+    "black",
+    "chrome",
+  ],
+  "hitch_combined": [
+    "black",
+    "chrome",
+  ],
+  "hitch_fifth_plate": [
+    "black",
+    "trim",
+  ],
+  "hitch_fifth_riser": [
+    "black",
+  ],
+  "hitch_gooseneck": [
+    "black",
+    "chrome",
+  ],
+  "hitch_hook": [
+    "black",
+  ],
+  "mech_diff": [
+    "steel",
+  ],
+  "mech_engine_inline": [
+    "alu",
+    "black",
+    "steel",
+  ],
+  "mech_engine_v8": [
+    "alu",
+    "black",
+    "steel",
+  ],
+  "mech_gearbox": [
+    "alu",
+  ],
+  "mech_shaft": [
+    "shaft",
+  ],
+  "mech_sump": [
+    "steel",
+  ],
+  "mech_transfer": [
+    "steel",
+  ],
+  "recovery_tow_dring": [
+    "shackle",
+    "towMount",
+  ],
+  "recovery_tow_eye": [
+    "chrome",
+    "towMount",
+  ],
+  "recovery_winch": [
+    "black",
+    "chrome",
+    "trim",
+  ],
+}
+`;
+
+exports[`pickup.glb > reads only known keys, on cell centers, and the expected ones 1`] = `
+{
+  "body": [
+    "accent1",
+    "amber",
+    "bumper",
+    "carpet",
+    "cladding",
+    "dash",
+    "grille",
+    "grilleFrame",
+    "lamp",
+    "liner",
+    "paint",
+    "plate",
+    "step",
+    "trim",
+    "under",
+    "upper",
+  ],
+  "door_frontLeft": [
+    "accent1",
+    "chrome",
+    "cladding",
+    "interior",
+    "paint",
+  ],
+  "door_frontRight": [
+    "accent1",
+    "chrome",
+    "cladding",
+    "interior",
+    "paint",
+  ],
+  "door_rearLeft": [
+    "accent1",
+    "cladding",
+    "interior",
+    "paint",
+  ],
+  "door_rearRight": [
+    "accent1",
+    "cladding",
+    "interior",
+    "paint",
+  ],
+  "door_tailgate": [
+    "accent1",
+    "cladding",
+    "liner",
+    "paint",
+    "trim",
+  ],
+  "flap_fuel": [
+    "accent1",
+  ],
+  "lamp_head": [
+    "lamp",
+  ],
+  "lamp_tail": [
+    "red",
+  ],
+  "wheel_rim": [
+    "rim",
+    "trim",
+  ],
+  "wheel_tire": [
+    "tyre",
+  ],
+}
+`;

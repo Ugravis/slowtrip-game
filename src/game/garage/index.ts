@@ -6,6 +6,8 @@ export {
   HEAD_PALETTE,
   GARAGE_PUMP_RATE,
   HITCH_OPTIONS,
+  LENS_SMOKES,
+  LIT_SMOKE,
   TAIL_PALETTE,
   UNLIT_SHADE,
   factoryFit,
@@ -20,3 +22,39 @@ export {
 } from './fit'
 export { hotspotsOf, type Hotspot, type HotspotKind } from './hotspots'
 export { groundUnder, showroomMapping, type Pose } from './showroom'
+export {
+  BODY_COLOR,
+  FACTORY_GLASS,
+  FINISHES,
+  FINISH_SURFACE,
+  GLASS_PALETTE,
+  GLASS_SHADES,
+  MOTIFS,
+  MOTIF_IDS,
+  PAINT_PIECES,
+  PIECE_SIDE,
+  PALETTE,
+  PALETTE_CELLS,
+  PIECE_SWATCHES,
+  PIECE_ZONES,
+  colorOf,
+  createPaletteTexels,
+  sameGlass,
+  sameMotifs,
+  samePaint,
+  writePaletteTexels,
+  zonePieces,
+  type Finish,
+  type GlassTint,
+  type Motif,
+  type PaintPiece,
+  type PaintSide,
+  type PaintScheme,
+  type PaletteKey,
+  type PaletteTexels,
+  type PiecePaint,
+  type VehiclePaint,
+} from './paint'
+export { PAINTED_IDS, paintSpecOf, shownPieces, themesOf, type PaintSpec } from './paintSpecs'
+export { THEMES, THEME_BASE, THEME_IDS, themeLook, type Theme, type ThemeId, type ThemeLook } from './themes'
+export { KEY_OF_CELL, PALETTE_STAMP, paletteUse, stampMismatch, type PaletteStamp, type PaletteUse } from './paletteCells'
