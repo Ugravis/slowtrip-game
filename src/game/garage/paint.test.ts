@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { VEHICLES, prodOf, type VehicleId } from '@/game/vehicle'
 import { factoryFit, sameFit } from './fit'
 import { PALETTE_STAMP, paletteUse, stampMismatch } from './paletteCells'
-import { BODY_COLOR, FINISH_SURFACE, MOTIFS, PAINT_PIECES, PALETTE, PALETTE_CELLS, PIECE_SWATCHES, PIECE_ZONES, writePaletteTexels } from './paint'
+import { BODY_COLOR, FINISH_SURFACE, GLASS_SHADES, interiorGlassOpacity, MOTIFS, PAINT_PIECES, PALETTE, PALETTE_CELLS, PIECE_SWATCHES, PIECE_ZONES, writePaletteTexels } from './paint'
 import { PAINTED_IDS, themesOf } from './paintSpecs'
 import { THEMES, THEME_IDS, themeLook } from './themes'
 
@@ -112,5 +112,18 @@ describe('palette cells', () => {
     expect(stampMismatch(undefined)).not.toBeNull()
     expect(stampMismatch({ ...PALETTE_STAMP, keys: { ...PALETTE_STAMP.keys, paint: 31 } })).toContain('paint')
     expect(stampMismatch({ ...PALETTE_STAMP, keys: { ...PALETTE_STAMP.keys, extra: 30 } })).toContain('extra')
+  })
+})
+
+describe('interiorGlassOpacity', () => {
+  it('keeps every shade lighter from the cab, in the same order, never past the cap', () => {
+    let previous = 0
+    for (const shade of GLASS_SHADES) {
+      const inside = interiorGlassOpacity(shade)
+      expect(inside).toBeLessThan(shade)
+      expect(inside).toBeLessThanOrEqual(0.25)
+      expect(inside).toBeGreaterThanOrEqual(previous)
+      previous = inside
+    }
   })
 })

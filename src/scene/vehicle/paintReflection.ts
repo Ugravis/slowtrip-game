@@ -1,4 +1,4 @@
-import { Color, type MeshStandardMaterial } from 'three'
+import { Color, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms } from 'three'
 
 /**
  * The drawn vehicles' sky reflection, without an environment map: the reflected direction's height picks a color
@@ -45,19 +45,20 @@ const REFLECT = /* glsl */ `
 }
 `
 
+/** Adds the sky reflection to a standard material's shader, for materials that patch it further (see `glassShader`). */
+export const patchSkyReflection = (shader: WebGLProgramParametersWithUniforms): void => {
+  Object.assign(shader.uniforms, SKY_REFLECTION)
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+    .replace('#include <lights_fragment_maps>', REFLECT)
+}
+
 /** Gives a standard material the sky reflection, or takes it off: one shader rebuild either way. */
 export const setSkyReflection = (m: MeshStandardMaterial, on: boolean): void => {
   const has = m.userData.skyReflection === true
   if (has === on) return
   m.userData.skyReflection = on
-  m.onBeforeCompile = on
-    ? (shader) => {
-        Object.assign(shader.uniforms, SKY_REFLECTION)
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
-          .replace('#include <lights_fragment_maps>', REFLECT)
-      }
-    : () => {}
+  m.onBeforeCompile = on ? patchSkyReflection : () => {}
   m.customProgramCacheKey = on ? () => 'skyReflection' : () => ''
   m.needsUpdate = true
 }

@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { DataTexture, DoubleSide, MeshStandardMaterial, NearestFilter, RGBAFormat, SRGBColorSpace } from 'three'
-import { PALETTE_CELLS, createPaletteTexels, paintSpecOf, writePaletteTexels, type GlassTint, type Motif, type PaintScheme, type VehiclePaint as Paint } from '@/game/garage'
+import { PALETTE_CELLS, createPaletteTexels, interiorGlassOpacity, paintSpecOf, writePaletteTexels, type GlassTint, type Motif, type PaintScheme, type VehiclePaint as Paint } from '@/game/garage'
 import { modelOf, tierOf, type VehicleUnitId } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
 import { useDebugStore } from '@/state/debugStore'
+import { usePlayerStore } from '@/state/playerStore'
+import { useVehicleStore } from '@/state/vehicleStore'
+import { setGlassShader } from './glassShader'
 import { setSkyReflection } from './paintReflection'
 
 /** A drawn vehicle's own materials, painted from its fit: the palette (body model, rims, kit parts) and the glass. */
@@ -42,9 +45,10 @@ export interface PaintLook {
 
 /**
  * Materials painted with a look, or null when `enabled` is false. Their two tiny textures are rewritten when the
- * look changes: one draw call and one shader as before, never a new material.
+ * look changes: one draw call and one shader as before, never a new material. `fromCab`: the glass is seen from the
+ * driver's seat, lighter and without the sky's reflection (see `interiorGlassOpacity`).
  */
-export const usePaintLook = (enabled: boolean, { paint, motifs, glass }: PaintLook, scheme: PaintScheme): PaintMaterials | null => {
+export const usePaintLook = (enabled: boolean, { paint, motifs, glass }: PaintLook, scheme: PaintScheme, fromCab = false): PaintMaterials | null => {
   const sky = useDebugStore((s) => s.skyReflection)
 
   const own = useMemo(() => {
@@ -66,10 +70,10 @@ export const usePaintLook = (enabled: boolean, { paint, motifs, glass }: PaintLo
     own.color.needsUpdate = true
     own.surface.needsUpdate = true
     own.materials.glass.color.set(glass.color)
-    own.materials.glass.opacity = glass.opacity
+    own.materials.glass.opacity = fromCab ? interiorGlassOpacity(glass.opacity) : glass.opacity
     // Gloss and metal read by what they reflect: the sky, worked out in the shader (see `paintReflection`).
     setSkyReflection(own.materials.palette, sky)
-    setSkyReflection(own.materials.glass, sky)
+    setGlassShader(own.materials.glass, sky && !fromCab)
   }
 
   useEffect(
@@ -94,6 +98,11 @@ export const VehiclePaint = ({ id, children }: { id: VehicleUnitId; children: Re
   const paint = useFitStore((s) => s.vehicles[id].paint)
   const motifs = useFitStore((s) => s.vehicles[id].motifs)
   const glass = useFitStore((s) => s.vehicles[id].glass)
-  const materials = usePaintLook(tierOf(modelOf(id)) === 'prod', { paint, motifs, glass }, paintSpecOf(modelOf(id)).scheme)
+  // Driven from the cockpit view: the player looks out through this vehicle's glass.
+  const cockpit = usePlayerStore((s) => s.mode === 'driving' && s.vehicleView === 'cockpit')
+  const playerCamera = useDebugStore((s) => s.cameraMode === 'player')
+  const active = useVehicleStore((s) => s.active === id)
+  const fromCab = cockpit && playerCamera && active
+  const materials = usePaintLook(tierOf(modelOf(id)) === 'prod', { paint, motifs, glass }, paintSpecOf(modelOf(id)).scheme, fromCab)
   return <PaintContext.Provider value={materials}>{children}</PaintContext.Provider>
 }
