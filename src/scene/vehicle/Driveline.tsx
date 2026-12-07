@@ -85,15 +85,19 @@ export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage:
 }
 
 const XRAY_NEUTRAL = new Color(XRAY_SHELL_COLOR)
+/** Engine x-ray opacity at full show: neutral as the drive parts, a bit more solid green or red. */
+const ENGINE_XRAY_NEUTRAL = XRAY_OPACITY * XRAY_SHELL
+const ENGINE_XRAY_LIT = ENGINE_XRAY_NEUTRAL * 1.5
 
 /**
- * Shows the ignition on an engine x-ray's color, its opacity left to the x-ray (see `showXray`): flickering green
- * while it cranks (red broken), green running, red broken, else the drive parts' neutral look.
+ * Shows the ignition on an engine x-ray's color: green while it cranks (red broken), flickering with the starter,
+ * green running, red broken, else the drive parts' neutral look. Returns its opacity at full show (see `showXray`).
  */
-const paintEngineXray = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number): void => {
-  const crank = ignition.progress
-  if (crank > 0) m.color.lerpColors(XRAY_NEUTRAL, damage.broken ? ENGINE_BROKEN : ENGINE_GOOD, crankGlow(crank, time))
-  else m.color.copy(ignition.on ? ENGINE_GOOD : damage.broken ? ENGINE_BROKEN : XRAY_NEUTRAL)
+const paintEngineXray = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number): number => {
+  const lit = ignition.progress > 0 || ignition.on || damage.broken
+  m.color.copy(!lit ? XRAY_NEUTRAL : damage.broken && !ignition.on ? ENGINE_BROKEN : ENGINE_GOOD)
+  if (!lit) return ENGINE_XRAY_NEUTRAL
+  return ignition.progress > 0 ? ENGINE_XRAY_LIT * crankGlow(1, time) : ENGINE_XRAY_LIT
 }
 
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
@@ -475,8 +479,8 @@ const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaft
     x.update(delta, ignition, dt.effectiveState)
     const { primed } = res
     res.primed = true
-    if (x.engine.level > 0) paintEngineXray(res.engine, ignition, damage, clock.elapsedTime)
-    showXray(engine, res.engine, x.engine.level, primed, XRAY_OPACITY * XRAY_SHELL)
+    const opacity = x.engine.level > 0 ? paintEngineXray(res.engine, ignition, damage, clock.elapsedTime) : 0
+    showXray(engine, res.engine, x.engine.level, primed, opacity)
     // One look for every drive part: the strongest setting shown sets it, each part shows with its own.
     const drive = x.drive
     res.drive.opacity = XRAY_OPACITY * XRAY_SHELL * drive
@@ -540,8 +544,8 @@ export const EngineXrayView = ({
     const mesh = ref.current
     if (!mesh) return
     const level = res.state.step(delta, ignition)
-    if (level > 0) paintEngineXray(res.material, ignition, damage, clock.elapsedTime)
-    showXray(mesh, res.material, level, res.primed, XRAY_OPACITY * XRAY_SHELL)
+    const opacity = level > 0 ? paintEngineXray(res.material, ignition, damage, clock.elapsedTime) : 0
+    showXray(mesh, res.material, level, res.primed, opacity)
     res.primed = true
   })
   return <mesh ref={ref} geometry={geometry} material={res.material} position={position} scale={scale} renderOrder={XRAY_RENDER_ORDER} />
