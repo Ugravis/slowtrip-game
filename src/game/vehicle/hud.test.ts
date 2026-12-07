@@ -10,6 +10,7 @@ import {
   blinkOn,
   hudArcs,
   hudButtonAt,
+  hudHalfAngle,
   hudDriveReadout,
   hudLayout,
   hudReadout,
@@ -75,6 +76,11 @@ describe('hudArcs', () => {
     expect(button.center).toBeCloseTo(hudButtonAt(l, main.arc / 2))
     expect(hudButtonAt(l, right.center + right.arc / 2) - button.arc / 2).toBeGreaterThan(right.center + right.arc / 2)
     expect(buttonLift + HUD_BUTTON_SIZE / 2).toBeCloseTo(l.height / 2)
+  })
+
+  it('spans out to the button\'s far edge, wider once extended', () => {
+    expect(hudHalfAngle(l, false)).toBeCloseTo(button.center + button.arc / 2)
+    expect(hudHalfAngle(l, true)).toBeGreaterThan(right.center + right.arc / 2 + button.arc)
   })
 })
 

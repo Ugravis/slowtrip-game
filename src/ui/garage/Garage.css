@@ -553,6 +553,15 @@
 .garage__button--primary:hover {
   background: var(--garage-accent-hover);
 }
+.garage__apply-all {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.garage__apply-all:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
 .garage__button--danger {
   background: #c83c2c;
 }

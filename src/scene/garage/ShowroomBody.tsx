@@ -75,6 +75,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleUnitId }) => {
   const poses = useMemo(() => (live ? showroomPoses(live) : []), [live])
   const lit = useGarageStore((s) => s.lit)
   const dim = useGarageStore((s) => s.focus === 'fitout')
+  const hudPreview = useGarageStore((s) => s.focus === 'hud')
   const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit
   const lenses = useVehicleLenses(id, lights)
   // A garage layout swaps `spec.interior`: redraw with it.
@@ -126,7 +127,7 @@ export const ShowroomVehicle = ({ id }: { id: VehicleUnitId }) => {
           {!articulated && <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} kit={kit} />}
           <VehicleHitch id={id} kit={kit} />
           {spec.kind === 'independent' && !articulated && <IndependentRig spec={spec} sim={sim} />}
-          <CockpitView id={id} cockpit={spec.cockpit} sim={sim} parts={spec.parts} />
+          <CockpitView id={id} cockpit={spec.cockpit} sim={sim} parts={spec.parts} hudPreview={hudPreview} />
           {articulated ? null : spec.kind === 'tracked' ? (
             <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={null} />
           ) : (

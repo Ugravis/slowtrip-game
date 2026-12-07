@@ -22,6 +22,8 @@ export interface VehicleFit {
   /** The motifs on (among those its model is cut for). */
   motifs: readonly Motif[]
   glass: GlassTint
+  /** Ink of the cockpit head-up display: its lines and text. */
+  hudColor: string
 }
 
 /** What the garage changes on a trailer: its tail lamp color, its fit-out layout (null: it has none). */
@@ -42,6 +44,10 @@ export const FURNITURE_PALETTE: readonly string[] = [FACTORY_FURNITURE, '#f2efe8
 /** Lamp presets offered first; any other color comes from the free picker. */
 export const HEAD_PALETTE: readonly string[] = [FACTORY_HEAD, '#f4f8ff', '#ffd75a', '#ffb347', '#a8d8ff', '#c7a8ff']
 export const TAIL_PALETTE: readonly string[] = [FACTORY_TAIL, '#c8100a', '#ff5a3c', '#ff3b8b', '#ff8a1a', '#b026ff']
+
+/** Head-up display ink as built (white), then hologram blue, hacker green, amber; any other color from the free picker. */
+export const FACTORY_HUD = '#ffffff'
+export const HUD_PALETTE: readonly string[] = [FACTORY_HUD, '#4fd8ff', '#39ff6e', '#ffb32b']
 
 /** Lit lens over unlit lens brightness: a dark lamp keeps a hint of its color. */
 export const UNLIT_SHADE = 0.33
@@ -95,6 +101,7 @@ export const factoryFit = (spec: FactoryHitches, layout: string | null = null, t
   tailColor: FACTORY_TAIL,
   layout,
   furnitureColor: FACTORY_FURNITURE,
+  hudColor: FACTORY_HUD,
   ...themeLook(theme),
 })
 
@@ -124,7 +131,7 @@ export const fitHitches = (spec: FactoryHitches, fit: VehicleFit): Hitches => {
 export const sameHitches = (a: VehicleFit, b: VehicleFit): boolean => a.hitch === b.hitch && a.gooseneck === b.gooseneck
 
 export const sameFit = (a: VehicleFit, b: VehicleFit): boolean =>
-  sameHitches(a, b) && a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase() && a.headSmoke === b.headSmoke && a.tailSmoke === b.tailSmoke && samePaint(a.paint, b.paint) && sameMotifs(a.motifs, b.motifs) && sameGlass(a.glass, b.glass)
+  sameHitches(a, b) && a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase() && a.hudColor.toLowerCase() === b.hudColor.toLowerCase() && a.headSmoke === b.headSmoke && a.tailSmoke === b.tailSmoke && samePaint(a.paint, b.paint) && sameMotifs(a.motifs, b.motifs) && sameGlass(a.glass, b.glass)
 
 export const sameTrailerFit = (a: TrailerFit, b: TrailerFit): boolean => a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
 

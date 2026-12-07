@@ -5,7 +5,7 @@ import { vehicleSpecs } from './liveSpecs'
 import { vehicleCargo } from './cargoStore'
 import { interiorDoors } from './interiorStore'
 import { FACTORY_FITS, fittedHitches, useFitStore } from './fitStore'
-import { closeGarage, fitVehicle, openGarage, resetGarage } from './garageActions'
+import { closeGarage, fitAllHuds, fitVehicle, openGarage, resetGarage } from './garageActions'
 import { GARAGE_ANIMATION_MS, isGarageOpen, useGarageStore } from './garageStore'
 
 afterEach(() => {
@@ -76,5 +76,11 @@ describe('fit-out layouts', () => {
     vehicleCargo['van4x4:1'].unload('firewood', 9)
     closeGarage(false)
     vi.advanceTimersByTime(GARAGE_ANIMATION_MS)
+  })
+
+  it('gives the head-up display color to every vehicle', () => {
+    fitAllHuds('#7fe7ff')
+    expect(Object.values(useFitStore.getState().vehicles).every((f) => f.hudColor === '#7fe7ff')).toBe(true)
+    fitAllHuds(FACTORY_FITS.pickup.hudColor)
   })
 })

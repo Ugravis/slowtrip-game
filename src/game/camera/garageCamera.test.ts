@@ -40,4 +40,18 @@ describe('garage camera', () => {
     zoomOrbit(cam, 1000)
     expect(cam.goal.distance).toBe(40)
   })
+
+  it('frames the head-up display from the driver\'s eyes, zooming in that close', () => {
+    const hud = { eye: { x: -0.4, y: 1.2, z: -0.3 }, radius: 0.7, pitch: 0.3 }
+    const view = focusView('hud', { ...frame, hud }, 0, at({ x: 0, y: 0, z: 0 }))
+    const eye = orbitEye(view, { x: 0, y: 0, z: 0 })
+    expect(eye.x).toBeCloseTo(hud.eye.x)
+    expect(eye.y).toBeCloseTo(hud.eye.y)
+    expect(eye.z).toBeCloseTo(hud.eye.z)
+    const cam = createGarageCamera(view)
+    setGoal(cam, view)
+    expect(cam.goal.distance).toBeCloseTo(0.7)
+    zoomOrbit(cam, 0.1)
+    expect(cam.goal.distance).toBeCloseTo(0.7)
+  })
 })

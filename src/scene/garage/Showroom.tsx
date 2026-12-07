@@ -9,7 +9,7 @@ import { useFitStore } from '@/state/fitStore'
 import { useGarageStore } from '@/state/garageStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HotspotProjector } from './HotspotProjector'
-import { ShowroomCamera } from './ShowroomCamera'
+import { SHOWROOM_FOV, ShowroomCamera } from './ShowroomCamera'
 import { ShowroomTrailer, ShowroomVehicle } from './ShowroomBody'
 
 /** The lab's floor and sky, as in the game. */
@@ -93,7 +93,7 @@ export const Showroom = ({ onReady }: { onReady: () => void }) => {
   if (!vehicle) return null
   return (
     // offsetSize: sized from layout, not the opening animation's scaled box.
-    <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: 40, near: 0.1, far: 200 }} gl={{ antialias: true }} resize={{ offsetSize: true }}>
+    <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: SHOWROOM_FOV, near: 0.1, far: 200 }} gl={{ antialias: true }} resize={{ offsetSize: true }}>
       <color attach="background" args={[SKY_COLOR]} />
       <fog attach="fog" args={[SKY_COLOR, FOG.near, FOG.far]} />
       <hemisphereLight args={['#dbeeff', '#5b4a32', 0.9]} />

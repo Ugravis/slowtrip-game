@@ -88,6 +88,12 @@ export const hudArcs = (l: HudLayout): { main: HudArc; left: HudArc; right: HudA
 /** The button's angle beside a right edge at `edge` (radians): the main panel's, or the right panel's once it is out. */
 export const hudButtonAt = (l: HudLayout, edge: number): number => edge + (HUD_BUTTON_GAP + HUD_BUTTON_SIZE / 2) / l.radius
 
+/** Half the display's angular width (radians), out to the extend button's far edge: main panel alone, or extended. */
+export const hudHalfAngle = (l: HudLayout, extended: boolean): number => {
+  const { main, right, button } = hudArcs(l)
+  return hudButtonAt(l, extended ? right.center + right.arc / 2 : main.arc / 2) + button.arc / 2
+}
+
 /** Fuel cells on the display. */
 export const HUD_FUEL_CELLS = 10
 /** Warning lamps blink this many times a second. */
