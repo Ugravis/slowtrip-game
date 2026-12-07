@@ -12,6 +12,7 @@ import { CAMPER_FITOUT, CAMPER_GARAGE } from '@/game/interior/camperFitout'
 import type { InteriorSpec } from '@/game/interior/interiorSpec'
 import type { HitchSpec } from '@/game/trailer/hitch'
 import type { CockpitSpec } from './cockpit'
+import type { HudAnchor } from './hud'
 import type { TipperSpec } from '@/game/mechanism'
 import type { FuelFlapSpec, VehicleDoorSpec } from './doors'
 
@@ -32,6 +33,8 @@ interface VehicleSpecBase {
    * the seated mannequin's head (see `cockpitEye`). Every vehicle has one (`VehicleDefinition`); trailers none.
    */
   cockpit?: CockpitSpec
+  /** Head-up display on the drawn dashboard (see `HudAnchor`); omitted, it stands on the steering wheel's top. */
+  hud?: HudAnchor
   /** Distance between the front axle and the rear axle (or rear bogie center), in meters. */
   wheelBase: number
   /** Axles from front to back: position along the chassis and role. */
@@ -452,6 +455,8 @@ const PICKUP_LOOKS = {
   tailLampPillars: { x: 0.883, y: 0.53, height: 0.345, width: 0.166 },
   // Hinged on its front edge, the free edge swinging out and back (the flap is on the left flank).
   fuelFlap: { axis: { x: 0, y: -1, z: 0 }, openAngle: 1.9 },
+  // On the instrument hood's top (y 0.86, z -1.36 to -1.5 on the model), behind the steering wheel.
+  hud: { y: 0.86, z: -1.45 },
   parts: {
     steeringWheel: 'modern3',
     seat: 'bucket',

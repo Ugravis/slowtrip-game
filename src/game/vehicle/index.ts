@@ -67,6 +67,27 @@ export {
   type SeatBox,
   type SteeringWheelSpec,
 } from './cockpit'
+export {
+  HUD_ASPECT,
+  HUD_FUEL_CELLS,
+  HUD_BUTTON_SIZE,
+  HUD_SIDE_WIDTH,
+  HUD_WIDTH,
+  hudArcs,
+  hudButtonAt,
+  hudDriveReadout,
+  hudLayout,
+  hudReadout,
+  hudTerrainReadout,
+  sameReadout,
+  type HudAnchor,
+  type HudArc,
+  type HudDriveReadout,
+  type HudInput,
+  type HudLayout,
+  type HudReadout,
+  type HudTerrainReadout,
+} from './hud'
 export { attitudeOf, gradePercent, headingOf, rotateForward } from './attitude'
 export { IndependentVehicle } from './independentVehicle'
 export { ArticulatedVehicle, createIndependentSim, isArticulated, onFrontFrame } from './articulatedVehicle'

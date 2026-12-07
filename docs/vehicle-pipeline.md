@@ -89,7 +89,8 @@ Scripts:
 1. In Blender: `slowtrip_export.run()` writes `public/models/<vehicle>.glb` (meshopt). The nodes are `body`, `glass`, `door_<id>`, `lamp_head`, `lamp_tail`, `flap_fuel`, `wheel_tire`, `wheel_rim`.
 2. `BODY_MODELS[<prod id>]` points at the file.
 3. Game side (`BodyModel`): the scene is cloned. Its materials are swapped for the vehicle's own paint materials (`VehiclePaint`); without them the palette uses nearest filtering and no mipmaps. Glass doesn't write depth. Doors turn from their `DoorSet`. The game's own engine block and bay outline are hidden under the hood (`covered`).
-4. Check in game: Test lab (both tiers side by side), World (prod only) and the garage (the showroom draws the prod body, kit and paint).
+4. Head-up display: set the prod looks' `hud` (`HudAnchor`) to the top of the dashboard in front of the driver (height and position along the chassis, read on the model's `dash` faces), so the cockpit view's display stands on it, behind the steering wheel. Without it the display stands on the steering wheel's top.
+5. Check in game: Test lab (both tiers side by side), World (prod only) and the garage (the showroom draws the prod body, kit and paint).
 
 ## 4. Shared parts kit
 
