@@ -17,8 +17,10 @@ import type { Vec3 } from '@/game/core/math'
 import { createDriverPose, seatBoxes, steeringWheelAngle, updateDriverPose, type CockpitSpec, type DriverPose, type VehicleUnitId, type VehicleParts, type VehicleSim } from '@/game/vehicle'
 import { KitPart, WithKit, seatParts, steeringWheelPart } from '@/scene/parts/partsKit'
 import { useDebugStore } from '@/state/debugStore'
+import { vehicleSpecs } from '@/state/liveSpecs'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
+import { HeadUpDisplay } from './HeadUpDisplay'
 import { metal } from './materials'
 
 const RIM_TUBE = 0.016
@@ -96,6 +98,10 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
     [c, parts],
   )
   const wireframe = useDebugStore((s) => s.wireframe)
+  // The head-up display, only in the driver's own view.
+  const inCockpit = usePlayerStore((s) => s.mode === 'driving' && s.vehicleView === 'cockpit')
+  const isActive = useVehicleStore((s) => s.active === id)
+  const playerCamera = useDebugStore((s) => s.cameraMode === 'player')
   const assets = useMemo(
     () => ({
       wheel: createSteeringWheelGeometry(c.wheel.radius),
@@ -149,6 +155,11 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
     const ownEyes = seated && vehicleView === 'cockpit' && useDebugStore.getState().cameraMode === 'player'
     body.visible = seated
     head.visible = seated && !ownEyes
+    // In the driver's own view, drawn after the head-up display (drawn over the cab): the hands stay in front of it.
+    if (assets.skin.transparent !== ownEyes) {
+      assets.skin.transparent = ownEyes
+      body.renderOrder = ownEyes ? 3 : 0
+    }
     body.count = ownEyes ? SEGMENTS.length - 1 : SEGMENTS.length
     // The pose only changes with the wheel: no work while it holds still.
     if (!seated || (state.seated && turn === state.turn)) {
@@ -206,6 +217,7 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
       </group>
       <instancedMesh ref={bodyRef} args={[assets.box, assets.skin, SEGMENTS.length]} visible={false} />
       <mesh ref={headRef} geometry={assets.head} material={assets.skin} visible={false} />
+      {inCockpit && isActive && playerCamera && <HeadUpDisplay id={id} cockpit={c} anchor={vehicleSpecs[id].hud} />}
     </group>
   )
 }
