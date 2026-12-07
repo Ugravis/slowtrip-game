@@ -46,6 +46,17 @@ describe('DrivelineXray', () => {
     expect(x.engine.level).toBe(0)
   })
 
+  it('shows the engine briefly as it stops', () => {
+    const x = new DrivelineXray()
+    const running = { on: true, progress: 0, failed: false }
+    run(XRAY_HOLD + XRAY_FADE_OUT + DT, () => x.update(DT, running, null))
+    expect(x.engine.level).toBe(0)
+    run(0.5, () => x.update(DT, OFF, null))
+    expect(x.engine.level).toBe(1)
+    run(XRAY_HOLD + XRAY_FADE_OUT, () => x.update(DT, OFF, null))
+    expect(x.engine.level).toBe(0)
+  })
+
   it('shows the parts each setting changes, not on the first settings seen', () => {
     const x = new DrivelineXray()
     const step = (d: DrivetrainState) => x.update(DT, OFF, d)

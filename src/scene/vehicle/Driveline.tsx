@@ -52,7 +52,7 @@ const ENGINE_OPACITY = 0.28
 const ENGINE_LIT_OPACITY = 0.55
 
 /**
- * Shows the ignition on an engine block's material: glowing while it cranks, blue running, red
+ * Shows the ignition on an engine block's material: glowing while it cranks, green running, red
  * broken, dark off. `last` is the state last drawn (see the return): unchanged, nothing is repainted.
  * Returns the state drawn: -1 off, 2 running, 3 broken, else the crank progress.
  */
@@ -82,6 +82,18 @@ export const paintEngine = (m: MeshStandardMaterial, ignition: Ignition, damage:
     m.opacity = ENGINE_OPACITY
   }
   return engine
+}
+
+const XRAY_NEUTRAL = new Color(XRAY_SHELL_COLOR)
+
+/**
+ * Shows the ignition on an engine x-ray's color, its opacity left to the x-ray (see `showXray`): flickering green
+ * while it cranks (red broken), green running, red broken, else the drive parts' neutral look.
+ */
+const paintEngineXray = (m: MeshStandardMaterial, ignition: Ignition, damage: VehicleDamage, time: number): void => {
+  const crank = ignition.progress
+  if (crank > 0) m.color.lerpColors(XRAY_NEUTRAL, damage.broken ? ENGINE_BROKEN : ENGINE_GOOD, crankGlow(crank, time))
+  else m.color.copy(ignition.on ? ENGINE_GOOD : damage.broken ? ENGINE_BROKEN : XRAY_NEUTRAL)
 }
 
 /** Engine compartment edges drawn this far inside its box, in meters: clear of the body's own edges. */
@@ -440,7 +452,7 @@ const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaft
   const transferRef = useRef<Mesh>(null)
   const shaftsX = useRef<InstancedMesh>(null)
   const diffsX = useRef<InstancedMesh>(null)
-  const res = useMemo(() => ({ state: new DrivelineXray(), engine: xray('#ffffff', XRAY_ENGINE), drive: xray(XRAY_SHELL_COLOR, XRAY_DRIVE), primed: false }), [])
+  const res = useMemo(() => ({ state: new DrivelineXray(), engine: xray(XRAY_SHELL_COLOR, XRAY_ENGINE), drive: xray(XRAY_SHELL_COLOR, XRAY_DRIVE), primed: false }), [])
   useEffect(
     () => () => {
       res.engine.dispose()
@@ -463,9 +475,8 @@ const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaft
     x.update(delta, ignition, dt.effectiveState)
     const { primed } = res
     res.primed = true
-    // The ignition's colors: never equal to a drawn state, so repainted every frame it shows.
-    if (x.engine.level > 0) paintEngine(res.engine, ignition, damage, clock.elapsedTime, Number.NaN)
-    showXray(engine, res.engine, x.engine.level, primed)
+    if (x.engine.level > 0) paintEngineXray(res.engine, ignition, damage, clock.elapsedTime)
+    showXray(engine, res.engine, x.engine.level, primed, XRAY_OPACITY * XRAY_SHELL)
     // One look for every drive part: the strongest setting shown sets it, each part shows with its own.
     const drive = x.drive
     res.drive.opacity = XRAY_OPACITY * XRAY_SHELL * drive
@@ -480,8 +491,8 @@ const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaft
       copyInstance(shafts, mainShafts, axleCount + a * 2 + 1, shown)
       copyInstance(diffs, mainDiffs, a, shown)
     }
-    // The gearbox's shaft to the transfer case: no setting changes it.
-    shafts.setMatrixAt(inputShaft, HIDDEN)
+    // The gearbox's shaft to the transfer case: with the transfer case.
+    copyInstance(shafts, mainShafts, inputShaft, x.transferCase > 0)
     shafts.instanceMatrix.needsUpdate = true
     diffs.instanceMatrix.needsUpdate = true
   })
@@ -523,14 +534,14 @@ export const EngineXrayView = ({
   scale?: number | readonly [number, number, number]
 }) => {
   const ref = useRef<Mesh>(null)
-  const res = useMemo(() => ({ state: new EngineXray(), material: xray('#ffffff', XRAY_ENGINE), primed: false }), [])
+  const res = useMemo(() => ({ state: new EngineXray(), material: xray(XRAY_SHELL_COLOR, XRAY_ENGINE), primed: false }), [])
   useEffect(() => () => res.material.dispose(), [res])
   useFrame(({ clock }, delta) => {
     const mesh = ref.current
     if (!mesh) return
     const level = res.state.step(delta, ignition)
-    if (level > 0) paintEngine(res.material, ignition, damage, clock.elapsedTime, Number.NaN)
-    showXray(mesh, res.material, level, res.primed)
+    if (level > 0) paintEngineXray(res.material, ignition, damage, clock.elapsedTime)
+    showXray(mesh, res.material, level, res.primed, XRAY_OPACITY * XRAY_SHELL)
     res.primed = true
   })
   return <mesh ref={ref} geometry={geometry} material={res.material} position={position} scale={scale} renderOrder={XRAY_RENDER_ORDER} />

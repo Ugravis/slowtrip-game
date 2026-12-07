@@ -30,14 +30,17 @@ export class XrayPulse {
   }
 }
 
-/** The engine's x-ray: shown while it cranks, red or not, `XRAY_CRANK_HOLD` after, and `XRAY_HOLD` once it catches. */
+/**
+ * The engine's x-ray: shown while it cranks, red or not, `XRAY_CRANK_HOLD` after, and `XRAY_HOLD` once it catches or
+ * stops.
+ */
 export class EngineXray extends XrayPulse {
   private wasOn = false
 
   /** Call once per frame; returns the level. */
   step(dt: number, ignition: Pick<Ignition, 'on' | 'progress' | 'failed'>): number {
     if (ignition.progress > 0 || ignition.failed) this.show(XRAY_CRANK_HOLD)
-    if (ignition.on && !this.wasOn) this.show(XRAY_HOLD)
+    if (ignition.on !== this.wasOn) this.show(XRAY_HOLD)
     this.wasOn = ignition.on
     return this.update(dt)
   }
@@ -46,8 +49,8 @@ export class EngineXray extends XrayPulse {
 /**
  * The driveline's x-rays: the engine while it cranks (and after it catches or fails), the drive parts when
  * the driver changes a setting, each with the parts it works. All-wheel drive: the propshafts, half-shafts,
- * differentials and transfer case. Diff lock: the driven axles' differentials and half-shafts. Low range: the
- * transfer case. Never the gearbox nor its shaft to the transfer case: no setting changes them.
+ * differentials, transfer case and its input shaft. Diff lock: the driven axles' differentials and half-shafts. Low
+ * range: the transfer case and its input shaft. Never the gearbox: no setting changes it.
  */
 export class DrivelineXray {
   readonly engine = new EngineXray()
