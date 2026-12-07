@@ -4,14 +4,12 @@ import { BoxGeometry, CylinderGeometry, Quaternion, Vector3, type BufferGeometry
 import { FuelXray, type TankVolume, type VehicleUnitId, type VehicleSpec } from '@/game/vehicle'
 import { vehicleFuel } from '@/state/vehicleStore'
 import { CHASSIS_PARTS, KitGeometries, type KitGeometry } from '@/scene/parts/partsKit'
-import { XRAY_RENDER_ORDER, ghost, metal, showXray, xray } from './materials'
+import { XRAY_RENDER_ORDER, XRAY_SHELL, XRAY_SHELL_COLOR, ghost, metal, showXray, xray } from './materials'
 
 const FUEL_COLOR = '#d9a21b'
 /** Liquid sits this much inside the shell, so both faces never overlap. */
 const INSET = 0.97
 const NECK_RADIUS = 0.025
-/** The tank's shell seen through the body: this share of the x-ray opacity, so the fuel inside reads. */
-const XRAY_SHELL = 0.4
 
 const shellGeometry = (t: TankVolume): BufferGeometry =>
   t.shape === 'box'
@@ -61,7 +59,7 @@ const TankView = ({ id, spec, kit }: { id: VehicleUnitId; spec: VehicleSpec; kit
       shellMat: ghost('#c8d2da'),
       fuelMat: ghost(FUEL_COLOR),
       capMat: metal(FUEL_COLOR, 0.4),
-      xrayShell: xray('#c8d2da'),
+      xrayShell: xray(XRAY_SHELL_COLOR),
       xrayFuel: xray(FUEL_COLOR),
       xray: new FuelXray(),
       primed: false,

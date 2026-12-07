@@ -45,20 +45,17 @@ export class EngineXray extends XrayPulse {
 
 /**
  * The driveline's x-rays: the engine while it cranks (and after it catches or fails), the drive parts when
- * the driver changes a setting. Each part group shows with every setting that changes it: shafts with all
- * three, differentials with the drive and the locks, gearbox and transfer case with the drive and the range.
+ * the driver changes a setting, each with the parts it works. All-wheel drive: the propshafts, half-shafts,
+ * differentials and transfer case. Diff lock: the driven axles' differentials and half-shafts. Low range: the
+ * transfer case. Never the gearbox nor its shaft to the transfer case: no setting changes them.
  */
 export class DrivelineXray {
   readonly engine = new EngineXray()
-  readonly shafts = new XrayPulse()
-  readonly diffs = new XrayPulse()
-  readonly boxes = new XrayPulse()
+  readonly allWheelDrive = new XrayPulse()
+  readonly diffLock = new XrayPulse()
+  readonly lowRange = new XrayPulse()
   /** Settings last seen (`seen`): copied, not allocated, each frame. */
-  private readonly last: DrivetrainState = {
-    allWheelDrive: false,
-    diffLock: false,
-    lowRange: false,
-  }
+  private readonly last: DrivetrainState = { allWheelDrive: false, diffLock: false, lowRange: false }
   private seen = false
 
   /** Call once per frame. `drive`: the settings in effect (null: none yet); the first ones seen show nothing. */
@@ -66,12 +63,9 @@ export class DrivelineXray {
     if (drive) {
       const last = this.last
       if (this.seen) {
-        const awd = drive.allWheelDrive !== last.allWheelDrive
-        const lock = drive.diffLock !== last.diffLock
-        const range = drive.lowRange !== last.lowRange
-        if (awd || lock || range) this.shafts.show(XRAY_HOLD)
-        if (awd || lock) this.diffs.show(XRAY_HOLD)
-        if (awd || range) this.boxes.show(XRAY_HOLD)
+        if (drive.allWheelDrive !== last.allWheelDrive) this.allWheelDrive.show(XRAY_HOLD)
+        if (drive.diffLock !== last.diffLock) this.diffLock.show(XRAY_HOLD)
+        if (drive.lowRange !== last.lowRange) this.lowRange.show(XRAY_HOLD)
       }
       last.allWheelDrive = drive.allWheelDrive
       last.diffLock = drive.diffLock
@@ -79,9 +73,29 @@ export class DrivelineXray {
       this.seen = true
     }
     this.engine.step(dt, ignition)
-    this.shafts.update(dt)
-    this.diffs.update(dt)
-    this.boxes.update(dt)
+    this.allWheelDrive.update(dt)
+    this.diffLock.update(dt)
+    this.lowRange.update(dt)
+  }
+
+  /** Propshafts' level. */
+  get propshafts(): number {
+    return this.allWheelDrive.level
+  }
+
+  /** An axle's differential and half-shafts' level; `driven`: the axle is (only those lock). */
+  axle(driven: boolean): number {
+    return Math.max(this.allWheelDrive.level, driven ? this.diffLock.level : 0)
+  }
+
+  /** Transfer case's level. */
+  get transferCase(): number {
+    return Math.max(this.allWheelDrive.level, this.lowRange.level)
+  }
+
+  /** Any drive part's level: the drive parts share one look. */
+  get drive(): number {
+    return Math.max(this.allWheelDrive.level, this.diffLock.level, this.lowRange.level)
   }
 }
 

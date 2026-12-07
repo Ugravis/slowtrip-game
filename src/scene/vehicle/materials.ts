@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Material, type Object3D } from 'three'
+import { MeshStandardMaterial, NotEqualStencilFunc, ReplaceStencilOp, type Material, type Object3D } from 'three'
 
 /**
  * Visual convention: opaque parts are used by the simulation (anchors, springs,
@@ -24,15 +24,35 @@ export const XRAY_OPACITY = 0.6
  */
 export const XRAY_RENDER_ORDER = 1.5
 
-/** A mechanical part seen through everything in front of it (no depth test): hidden until shown (see `showXray`). */
-export const xray = (color = '#ffffff'): MeshStandardMaterial =>
-  new MeshStandardMaterial({ color, roughness: 0.6, transparent: true, opacity: 0, depthTest: false, depthWrite: false })
+/** A tank's shell, and the drive parts, seen through the body: their color, and this share of `XRAY_OPACITY`. */
+export const XRAY_SHELL_COLOR = '#c8d2da'
+export const XRAY_SHELL = 0.4
+
+/**
+ * A mechanical part seen through everything in front of it (no depth test): hidden until shown (see `showXray`).
+ * `union`: a stencil value shared by parts drawn as one shape (an engine block and its sump): each pixel is
+ * drawn once whatever the overlaps, so the shape reads as its outline, without darker seams. Free: no extra pass.
+ */
+export const xray = (color = '#ffffff', union?: number): MeshStandardMaterial => {
+  const m = new MeshStandardMaterial({ color, roughness: 0.6, transparent: true, opacity: 0, depthTest: false, depthWrite: false })
+  if (union !== undefined) {
+    m.stencilWrite = true
+    m.stencilRef = union
+    m.stencilFunc = NotEqualStencilFunc
+    m.stencilZPass = ReplaceStencilOp
+  }
+  return m
+}
+
+/** Stencil values of the parts drawn as one shape (see `xray`): the engine, the drive parts. */
+export const XRAY_ENGINE = 1
+export const XRAY_DRIVE = 2
 
 /**
  * Shows an x-ray mesh at `level`, 0 to 1: hidden at 0, so it costs no draw call. `primed`: false on the first
  * frame, which draws it unseen instead, so its shader compiles at mount rather than at its first show.
  */
-export const showXray = (obj: Object3D, m: Material, level: number, primed: boolean): void => {
+export const showXray = (obj: Object3D, m: Material, level: number, primed: boolean, opacity = XRAY_OPACITY): void => {
   obj.visible = level > 0 || !primed
-  m.opacity = XRAY_OPACITY * level
+  m.opacity = opacity * level
 }
