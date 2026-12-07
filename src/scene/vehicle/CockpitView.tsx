@@ -155,6 +155,11 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
     const ownEyes = seated && vehicleView === 'cockpit' && useDebugStore.getState().cameraMode === 'player'
     body.visible = seated
     head.visible = seated && !ownEyes
+    // In the driver's own view, drawn after the head-up display (drawn over the cab): the hands stay in front of it.
+    if (assets.skin.transparent !== ownEyes) {
+      assets.skin.transparent = ownEyes
+      body.renderOrder = ownEyes ? 3 : 0
+    }
     body.count = ownEyes ? SEGMENTS.length - 1 : SEGMENTS.length
     // The pose only changes with the wheel: no work while it holds still.
     if (!seated || (state.seated && turn === state.turn)) {

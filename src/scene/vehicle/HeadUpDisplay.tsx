@@ -50,9 +50,9 @@ const POLL = 0.1
 const SEGMENTS = 10
 const OPACITY = 0.9
 /** The side panels slide out (or back) along the curve in this many seconds. */
-const OPEN_TIME = 0.28
-/** Share of a side panel's travel over which it fades in, from the moment it shows past the cut. */
-const FADE_SPAN = 0.5
+const OPEN_TIME = 0.45
+/** Share of a side panel's travel over which it fades in, from the moment it shows past the cut: all of it. */
+const FADE_SPAN = 1
 /** Extend button: dim at rest, full when the pointer is on it. */
 const BUTTON_OPACITY = { rest: 0.55, hover: 1 }
 /** Reach around the button, in screen pixels: a finger is wider than the cursor. */
@@ -375,7 +375,7 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
       const mesh = group.children[0] as Mesh | undefined
       // Fades in only once out past the cut: the travel's first part is hidden behind the main panel.
       const shows = (clipAt - (arcs.main.arc / 2)) / Math.abs(arc.center - start)
-      const fade = Math.min(1, Math.max(0, (e - shows) / FADE_SPAN))
+      const fade = Math.min(1, Math.max(0, (e - shows) / ((1 - shows) * FADE_SPAN)))
       if (mesh) (mesh.material as MeshBasicMaterial).opacity = OPACITY * smoothstep(fade)
     }
     if (buttonRef.current) buttonRef.current.rotation.y = -hudButtonAt(layout, rightEdge)
