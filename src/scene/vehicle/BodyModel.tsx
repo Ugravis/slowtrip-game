@@ -6,6 +6,7 @@ import type { DoorSet, FuelFlap } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { WHEEL_PARTS } from './bodyModels'
 import type { LampLenses } from './Headlights'
+import { usePaintMaterials } from './VehiclePaint'
 
 /** Longest frame step the doors take: a stall never flings them. */
 const MAX_DOOR_DT = 0.1
@@ -46,14 +47,22 @@ export interface ModelFuelFlap {
  */
 export const BodyModel = ({ url, doors, lenses, fuelFlap }: { url: string; doors?: DoorSet; lenses?: LampLenses; fuelFlap?: ModelFuelFlap }) => {
   const { scene } = useGLTF(url)
+  const paint = usePaintMaterials()
   const { model, hinges, flap } = useMemo(() => {
+    // The vehicle's own paint where it has one: the glass (the blended material) and the palette.
+    const painted = (m: Material): Material => {
+      if (paint) return m.transparent ? paint.glass : paint.palette
+      prepareModelMaterial(m)
+      return m
+    }
     const root = scene.clone(true)
     for (const name of WHEEL_PARTS) root.getObjectByName(name)?.removeFromParent()
     root.traverse((o) => {
       if (!(o instanceof Mesh)) return
       if (lenses && o.name === 'lamp_head') o.material = lenses.head
       else if (lenses && o.name === 'lamp_tail') o.material = lenses.tail
-      else for (const m of [o.material].flat() as Material[]) prepareModelMaterial(m)
+      // An array only where there was one: a single-material mesh has no groups to draw an array with.
+      else o.material = Array.isArray(o.material) ? o.material.map(painted) : painted(o.material as Material)
     })
     const hinges = (doors?.doors ?? []).map((d) => ({
       node: root.getObjectByName(`door_${d.id}`) ?? null,
@@ -62,7 +71,7 @@ export const BodyModel = ({ url, doors, lenses, fuelFlap }: { url: string; doors
     const a = fuelFlap?.flap.spec.axis
     const flap = { node: root.getObjectByName('flap_fuel') ?? null, axis: a ? new Vector3(a.x, a.y, a.z) : new Vector3(0, 1, 0) }
     return { model: root, hinges, flap }
-  }, [scene, doors, lenses, fuelFlap])
+  }, [scene, doors, lenses, fuelFlap, paint])
   const view = useDebugStore((s) => s.bodyModel)
 
   // Dev panel: see-through on its own material copies (the loaded ones are shared), or hidden; technical parts stay.

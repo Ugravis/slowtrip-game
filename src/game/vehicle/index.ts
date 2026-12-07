@@ -6,6 +6,7 @@ export {
   DEV_IDS,
   PROD_IDS,
   tierOf,
+  prodOf,
   axleRestOffset,
   bodyBounds,
   buildWheelSpecs,

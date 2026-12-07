@@ -29,6 +29,7 @@ import {
 import type { Vec3 } from '@/game/core/math'
 import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
 import { MECH_SHAFT, mechParts, useKit } from '@/scene/parts/partsKit'
+import { usePaintMaterials } from './VehiclePaint'
 import { placeBetween } from './suspensionLayout'
 
 export const BLUE = '#2a6fdb'
@@ -170,14 +171,14 @@ type DrivelineProps = {
   covered?: boolean
 }
 
-/** The kit's mechanical parts on the driveline's boxes, in the kit's own colors: no state shown (ignition, drive, locks). */
+/** The kit's mechanical parts on the driveline's boxes, in the vehicle's paint (or the kit's colors): no state shown (ignition, drive, locks). */
 const KitDriveline = ({ engine, ...props }: DrivelineProps & { engine: EnginePart }) => {
   const kit = useKit()
   const geometry = useMemo(() => {
     const names = { ...mechParts(engine), shaft: MECH_SHAFT }
     return Object.fromEntries(Object.entries(names).map(([k, n]) => [k, kit[n]?.geometry])) as DrivelineGeometry
   }, [kit, engine])
-  const material = kit[MECH_SHAFT]?.material as Material | undefined
+  const material = usePaintMaterials()?.palette ?? (kit[MECH_SHAFT]?.material as Material | undefined)
   return <DrivelineView {...props} geometry={geometry} material={material} />
 }
 

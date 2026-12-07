@@ -43,6 +43,11 @@ export const useRenderControls = (): void => {
       hint: 'Drawn vehicles (prod): see-through or hidden, to look at the kit parts under the body.',
       onChange: onEdit<BodyModelView>((v) => s.setFlags({ bodyModel: v })),
     },
+    'sky reflection': {
+      value: s.skyReflection,
+      hint: 'Drawn vehicles: the sky gradient their gloss and metal reflect (no env map, a few shader operations). Off takes it out of their shader, to compare.',
+      onChange: onEdit<boolean>((v) => s.setFlags({ skyReflection: v })),
+    },
     stats: { value: s.showStats, onChange: onEdit<boolean>((v) => s.setFlags({ showStats: v })) },
     Fog: folder(
       {

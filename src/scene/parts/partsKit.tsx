@@ -4,6 +4,7 @@ import type { BufferGeometry, Material, Mesh } from 'three'
 import type { HitchKind } from '@/game/trailer'
 import type { BeaconPart, EnginePart, SeatPart, SteeringWheelPart } from '@/game/vehicle'
 import { prepareModelMaterial } from '@/scene/vehicle/BodyModel'
+import { usePaintMaterials } from '@/scene/vehicle/VehiclePaint'
 
 /**
  * The shared parts kit (Blender `parts.blend`, built by `tools/blender/slowtrip_kit_build.py`): one node per
@@ -76,7 +77,7 @@ interface KitPartProps {
   position?: readonly [number, number, number]
   rotation?: readonly [number, number, number]
   scale?: number | readonly [number, number, number]
-  /** The game's own material (a part whose color shows a state); the kit's palette otherwise. */
+  /** The game's own material (a part whose color shows a state); the vehicle's paint, or else the kit's palette, otherwise. */
   material?: Material
   /** Drawn when the kit has no such part. */
   fallback?: ReactNode
@@ -85,15 +86,16 @@ interface KitPartProps {
 /** One kit part; its fallback (or nothing) if the kit has no such part. */
 export const KitPart = ({ name, position, rotation, scale = 1, material, fallback = null }: KitPartProps) => {
   const mesh = useKit()[name]
+  const paint = usePaintMaterials()
   if (!mesh) return <>{fallback}</>
-  return <mesh geometry={mesh.geometry} material={material ?? mesh.material} position={position} rotation={rotation} scale={scale} />
+  return <mesh geometry={mesh.geometry} material={material ?? paint?.palette ?? mesh.material} position={position} rotation={rotation} scale={scale} />
 }
 
 /** Kit parts while the kit loads or when `use` is off: the game's own drawing (`fallback`) instead. */
 export const WithKit = ({ use, fallback, children }: { use: boolean; fallback: ReactNode; children: ReactNode }) =>
   use ? <Suspense fallback={fallback}>{children}</Suspense> : <>{fallback}</>
 
-/** Kit geometries by key, and the kit's palette material. */
+/** Kit geometries by key, and the palette material: the vehicle's paint, or else the kit's own. */
 export interface KitGeometry<K extends string> {
   geometry: Partial<Record<K, BufferGeometry>>
   material: Material
@@ -101,12 +103,13 @@ export interface KitGeometry<K extends string> {
 
 const LoadedKit = <K extends string>({ names, children }: { names: Record<K, string>; children: (kit?: KitGeometry<K>) => ReactNode }) => {
   const kit = useKit()
+  const paint = usePaintMaterials()
   const value = useMemo(() => {
     const geometry: Partial<Record<K, BufferGeometry>> = {}
     for (const key of Object.keys(names) as K[]) geometry[key] = kit[names[key]]?.geometry
     const any = Object.values(kit)[0]
-    return any ? { geometry, material: any.material as Material } : undefined
-  }, [kit, names])
+    return any ? { geometry, material: paint?.palette ?? (any.material as Material) } : undefined
+  }, [kit, names, paint])
   return <>{children(value)}</>
 }
 

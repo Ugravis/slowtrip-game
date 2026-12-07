@@ -52,6 +52,7 @@
 }
 .quick-panel__options {
   flex: 1;
+  min-width: 0;
   display: flex;
   gap: 4px;
 }
@@ -72,11 +73,15 @@
   color: #fefefe;
   background: #007bff;
 }
+/* Shares the row; cut with an ellipsis when the panel is too narrow. */
 .quick-panel__link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 24px;
+  text-align: center;
   color: #fefefe;
   text-decoration: none;
 }

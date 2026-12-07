@@ -1,0 +1,197 @@
+{
+  "cells": 64,
+  "keys": {
+    "paint": {
+      "cell": 0,
+      "color": "#a8432e",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "black": {
+      "cell": 1,
+      "color": "#1b1c1f",
+      "roughness": 0.8,
+      "metalness": 0
+    },
+    "trim": {
+      "cell": 2,
+      "color": "#3a3d42",
+      "roughness": 0.7,
+      "metalness": 0
+    },
+    "chrome": {
+      "cell": 3,
+      "color": "#b9bec5",
+      "roughness": 0.25,
+      "metalness": 0.5
+    },
+    "lamp": {
+      "cell": 4,
+      "color": "#f3efdc",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "red": {
+      "cell": 5,
+      "color": "#c0212b",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "amber": {
+      "cell": 6,
+      "color": "#e8901c",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "grille": {
+      "cell": 7,
+      "color": "#121315",
+      "roughness": 0.7,
+      "metalness": 0
+    },
+    "liner": {
+      "cell": 8,
+      "color": "#2b2b2d",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "under": {
+      "cell": 9,
+      "color": "#202022",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "plate": {
+      "cell": 10,
+      "color": "#e9e9e4",
+      "roughness": 0.5,
+      "metalness": 0
+    },
+    "interior": {
+      "cell": 11,
+      "color": "#4a4a4f",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "tyre": {
+      "cell": 12,
+      "color": "#18181a",
+      "roughness": 0.95,
+      "metalness": 0
+    },
+    "rim": {
+      "cell": 13,
+      "color": "#8e939a",
+      "roughness": 0.3,
+      "metalness": 0.5
+    },
+    "steel": {
+      "cell": 14,
+      "color": "#5d636b",
+      "roughness": 0.55,
+      "metalness": 0
+    },
+    "alu": {
+      "cell": 15,
+      "color": "#a7abaf",
+      "roughness": 0.45,
+      "metalness": 0.4
+    },
+    "bumper": {
+      "cell": 16,
+      "color": "#b9bec5",
+      "roughness": 0.3,
+      "metalness": 0.5
+    },
+    "grilleFrame": {
+      "cell": 17,
+      "color": "#b9bec5",
+      "roughness": 0.3,
+      "metalness": 0.5
+    },
+    "cladding": {
+      "cell": 18,
+      "color": "#1b1c1f",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "dash": {
+      "cell": 19,
+      "color": "#1b1c1f",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "carpet": {
+      "cell": 20,
+      "color": "#2b2b2d",
+      "roughness": 0.95,
+      "metalness": 0
+    },
+    "seat": {
+      "cell": 21,
+      "color": "#4a4a4f",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "shaft": {
+      "cell": 22,
+      "color": "#8e939a",
+      "roughness": 0.45,
+      "metalness": 0.3
+    },
+    "spring": {
+      "cell": 23,
+      "color": "#c0212b",
+      "roughness": 0.55,
+      "metalness": 0
+    },
+    "shackle": {
+      "cell": 24,
+      "color": "#c0212b",
+      "roughness": 0.55,
+      "metalness": 0
+    },
+    "upper": {
+      "cell": 25,
+      "color": "#a8432e",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "step": {
+      "cell": 26,
+      "color": "#2b2b2d",
+      "roughness": 0.85,
+      "metalness": 0
+    },
+    "towMount": {
+      "cell": 27,
+      "color": "#1b1c1f",
+      "roughness": 0.55,
+      "metalness": 0
+    },
+    "accent1": {
+      "cell": 28,
+      "color": "#e9e7e0",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "accent2": {
+      "cell": 29,
+      "color": "#e9e7e0",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "accent3": {
+      "cell": 30,
+      "color": "#e9e7e0",
+      "roughness": 0.3,
+      "metalness": 0
+    },
+    "accent4": {
+      "cell": 31,
+      "color": "#e9e7e0",
+      "roughness": 0.3,
+      "metalness": 0
+    }
+  }
+}

@@ -1,18 +1,16 @@
-import { Html, Line, OrbitControls } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Box3, Vector3, type Group } from 'three'
+import { Line, OrbitControls } from '@react-three/drei'
+import { Canvas, useThree } from '@react-three/fiber'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { Vec3 } from '@/game/core/math'
 import { VEHICLES, buildDrivelineLayout, seatBoxes, type Box, type SolidAxleSpec, type VehicleSpec } from '@/game/vehicle'
 import { CHASSIS_PARTS, FIFTH_WHEEL, KitPart, beaconParts, mechParts, seatParts, useKit } from '@/scene/parts/partsKit'
 import { ChassisFrame } from '@/scene/vehicle/ChassisFrame'
 import { springAnchors } from '@/scene/vehicle/SolidAxleRig'
+import { AssetsNav } from './AssetsNav'
+import { CELL, Cell } from './layout'
 import { MechanismExample } from './MechanismExample'
 import './parts.css'
 
-/** Grid pitch and the size every item is scaled to fit, in meters. */
-const CELL = 1.8
-const FIT = 0.9
 /** Assembled parts: bigger, a long one (frame, axle) still reads. */
 const FIT_ASSEMBLED = 1.5
 
@@ -103,31 +101,6 @@ const ASSEMBLIES: Record<Family, Assembly[]> = {
   ],
 }
 
-/** Scales and centers its content into a `size` cube, once drawn. */
-const Fit = ({ size: fit = FIT, children }: { size?: number; children: ReactNode }) => {
-  const outer = useRef<Group>(null)
-  const inner = useRef<Group>(null)
-  const done = useRef(false)
-  // On the first frame: the kit's meshes are attached by then.
-  useFrame(() => {
-    if (done.current || !outer.current || !inner.current) return
-    done.current = true
-    inner.current.updateWorldMatrix(true, true)
-    const box = new Box3().setFromObject(inner.current)
-    const size = box.getSize(new Vector3())
-    const scale = fit / Math.max(size.x, size.y, size.z, 1e-3)
-    outer.current.scale.setScalar(scale)
-    // Box in world space, the outer group unscaled yet: back to its own space by its position.
-    const at = outer.current.getWorldPosition(new Vector3())
-    inner.current.position.copy(box.getCenter(new Vector3()).sub(at).negate())
-  })
-  return (
-    <group ref={outer}>
-      <group ref={inner}>{children}</group>
-    </group>
-  )
-}
-
 const FRAME_COLOR = '#f0c419'
 
 /** The pieces' names past the words they share (`cockpit_seat_bench_`), to keep the labels short. */
@@ -137,16 +110,6 @@ const shortNames = (names: string[]): string[] => {
   while (words.every((w) => w.length > shared + 1 && w[shared] === words[0]![shared])) shared++
   return words.map((w) => w.slice(Math.max(shared, 1)).join('_'))
 }
-
-/** One item fitted in its cell, its label under it. */
-const Cell = ({ name, node, x, z, size }: { name: string; node: ReactNode; x: number; z: number; size?: number }) => (
-  <group position={[x, 0.6, z]}>
-    <Fit size={size}>{node}</Fit>
-    <Html position={[0, -0.55, 0]} center className="parts-label">
-      {name}
-    </Html>
-  </group>
-)
 
 /**
  * One tab's parts: each assembly on its own row, its pieces inside a frame and the assembled part beside it;
@@ -213,7 +176,8 @@ export const PartsPage = () => {
   return (
     <div className="parts-page">
       <header>
-        Parts kit <span>parts.glb · Blender parts.blend</span>
+        <AssetsNav at="parts" />
+        <span>parts.glb · Blender parts.blend</span>
         <nav>
           {FAMILIES.map((f) => (
             <button key={f} className={f === tab ? 'on' : ''} onClick={() => setTab(f)}>

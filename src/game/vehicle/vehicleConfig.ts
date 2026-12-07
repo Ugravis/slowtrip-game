@@ -643,6 +643,8 @@ export interface VehicleDefinition {
   use?: VehicleUse
   /** dev when absent. */
   tier?: VehicleTier
+  /** A prod vehicle's test vehicle: the dev entry it is drawn from. */
+  base?: VehicleId
   spec: VehicleSpec & { cockpit: CockpitSpec }
   tuning: VehicleTuning
 }
@@ -2340,7 +2342,7 @@ export const VEHICLES: Record<VehicleId, VehicleDefinition> = {
     },
   },
   // Drawn vehicles (prod): instances of the test ones above.
-  pickup: { ...SOLID_AXLE_4X4, tier: 'prod', spec: { ...SOLID_AXLE_4X4.spec, ...PICKUP_LOOKS, name: 'Pickup' } },
+  pickup: { ...SOLID_AXLE_4X4, tier: 'prod', base: 'solidAxle', spec: { ...SOLID_AXLE_4X4.spec, ...PICKUP_LOOKS, name: 'Pickup' } },
 }
 
 const isTracked = (id: VehicleId): boolean => VEHICLES[id].spec.kind === 'tracked'
@@ -2355,6 +2357,8 @@ export const tierOf = (id: VehicleId): VehicleTier => VEHICLES[id].tier ?? 'dev'
 /** Test vehicles, then drawn ones; each in spawn order. */
 export const DEV_IDS = VEHICLE_IDS.filter((id) => tierOf(id) === 'dev')
 export const PROD_IDS = VEHICLE_IDS.filter((id) => tierOf(id) === 'prod')
+/** The drawn vehicle made from a test one, if any. */
+export const prodOf = (id: VehicleId): VehicleId | undefined => PROD_IDS.find((p) => VEHICLES[p].base === id)
 
 /** Order: axle by axle from the front, left wheel then right. */
 export const buildWheelSpecs = (spec: VehicleSpec): WheelSpec[] => {

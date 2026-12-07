@@ -18,7 +18,7 @@ export interface ContourSettings {
   step: number
 }
 
-type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates' | 'showInteractionPoints' | 'bodyModel'
+type DebugFlag = 'wireframe' | 'showColliders' | 'showStats' | 'showAnchorCandidates' | 'showInteractionPoints' | 'bodyModel' | 'skyReflection'
 
 /** player: chase camera behind the vehicle. fly: free-fly camera. map: orbit camera over the whole map. */
 export type CameraMode = 'player' | 'fly' | 'map'
@@ -42,6 +42,8 @@ interface DebugState {
   /** A white dot on every interaction: doors, switches, helms, vehicle doors, zones (fuel, repair, cargo). */
   showInteractionPoints: boolean
   bodyModel: BodyModelView
+  /** Drawn vehicles' sky reflection (`paintReflection`); off takes it out of their shader. */
+  skyReflection: boolean
   cameraMode: CameraMode
   biomeView: BiomeView
   fog: FogSettings
@@ -77,6 +79,7 @@ export const useDebugStore = create<DebugState>()((set) => ({
   showAnchorCandidates: false,
   showInteractionPoints: false,
   bodyModel: 'shown',
+  skyReflection: true,
   cameraMode: 'player',
   biomeView: 'off',
   fog: { enabled: true, density: 0.005 },

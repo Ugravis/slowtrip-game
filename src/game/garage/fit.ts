@@ -1,15 +1,27 @@
 import { FIFTH_WHEEL_STEP, isFifthWheel, type HitchKind, type HitchSpec, type Hitches } from '@/game/trailer/hitch'
 import type { VehicleId } from '@/game/vehicle'
+import { sameGlass, sameMotifs, samePaint, type GlassTint, type Motif, type VehiclePaint } from './paint'
+import { themeLook, type ThemeId } from './themes'
 
-/** What the garage changes on a vehicle: its rear hitch (null: none), the gooseneck ball, the lamp colors, its fit-out layout (null: it has none). */
+/**
+ * What the garage changes on a vehicle: its rear hitch (null: none), the gooseneck ball, the lamp colors, its fit-out
+ * layout (null: it has none), its paint, motifs and glass (seen on a drawn vehicle only).
+ */
 export interface VehicleFit {
   hitch: HitchKind | null
   gooseneck: boolean
   headColor: string
   tailColor: string
+  /** How smoked the head and tail lenses are (`LENS_SMOKES`): 0 clear. */
+  headSmoke: number
+  tailSmoke: number
   layout: string | null
   /** Cabinetry color of its fit-out. */
   furnitureColor: string
+  paint: VehiclePaint
+  /** The motifs on (among those its model is cut for). */
+  motifs: readonly Motif[]
+  glass: GlassTint
 }
 
 /** What the garage changes on a trailer: its tail lamp color, its fit-out layout (null: it has none). */
@@ -33,6 +45,14 @@ export const TAIL_PALETTE: readonly string[] = [FACTORY_TAIL, '#c8100a', '#ff5a3
 
 /** Lit lens over unlit lens brightness: a dark lamp keeps a hint of its color. */
 export const UNLIT_SHADE = 0.33
+
+/**
+ * Lens smoke: clear, smoked, dark; the share of light the tint takes. Unlit, a smoked lens goes near black; lit, the
+ * lamp still shows through, dimmed.
+ */
+export const LENS_SMOKES: readonly number[] = [0, 0.75, 0.95]
+/** Share of the smoke a lit lens keeps. */
+export const LIT_SMOKE = 0.85
 
 /**
  * Rear hitches each vehicle may wear, by build: a ball only where its mount sits near the ball height,
@@ -67,13 +87,15 @@ export interface FactoryHitches {
   gooseneck?: HitchSpec
 }
 
-export const factoryFit = (spec: FactoryHitches, layout: string | null = null): VehicleFit => ({
+/** As built: its factory hitches and layout, its paint in its factory theme. */
+export const factoryFit = (spec: FactoryHitches, layout: string | null = null, theme: ThemeId = 'factory'): VehicleFit => ({
   hitch: spec.hitch?.kind ?? null,
   gooseneck: spec.gooseneck !== undefined,
   headColor: FACTORY_HEAD,
   tailColor: FACTORY_TAIL,
   layout,
   furnitureColor: FACTORY_FURNITURE,
+  ...themeLook(theme),
 })
 
 export const factoryTrailerFit = (layout: string | null = null): TrailerFit => ({ tailColor: FACTORY_TAIL, layout, furnitureColor: FACTORY_FURNITURE })
@@ -102,7 +124,7 @@ export const fitHitches = (spec: FactoryHitches, fit: VehicleFit): Hitches => {
 export const sameHitches = (a: VehicleFit, b: VehicleFit): boolean => a.hitch === b.hitch && a.gooseneck === b.gooseneck
 
 export const sameFit = (a: VehicleFit, b: VehicleFit): boolean =>
-  sameHitches(a, b) && a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
+  sameHitches(a, b) && a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.headColor.toLowerCase() === b.headColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase() && a.headSmoke === b.headSmoke && a.tailSmoke === b.tailSmoke && samePaint(a.paint, b.paint) && sameMotifs(a.motifs, b.motifs) && sameGlass(a.glass, b.glass)
 
 export const sameTrailerFit = (a: TrailerFit, b: TrailerFit): boolean => a.layout === b.layout && a.furnitureColor.toLowerCase() === b.furnitureColor.toLowerCase() && a.tailColor.toLowerCase() === b.tailColor.toLowerCase()
 
