@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
 import { SKY_COLOR } from '@/scene/environment/Lighting'
+import { resetSkyReflection } from '@/scene/vehicle/paintReflection'
 import { GRID_TILE, createGridTexture } from '@/scene/world/testLab/labTextures'
 import { useFitStore } from '@/state/fitStore'
 import { useGarageStore } from '@/state/garageStore'
@@ -87,6 +88,8 @@ export const Showroom = ({ onReady }: { onReady: () => void }) => {
   const vehicle = useGarageStore((s) => s.vehicle)
   const trailer = useGarageStore((s) => s.trailer)
   const tab = useGarageStore((s) => s.tab)
+  // The game's canvas, paused, left its hour's reflection: the showroom is always in daylight.
+  useEffect(resetSkyReflection, [])
   if (!vehicle) return null
   return (
     // offsetSize: sized from layout, not the opening animation's scaled box.
