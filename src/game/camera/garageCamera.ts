@@ -9,6 +9,8 @@ export interface OrbitView {
   pitch: number
   distance: number
   target: Vec3
+  /** Closest zoom, if nearer than `MIN_DISTANCE` (seated in the cab). */
+  minDistance?: number
 }
 
 export interface GarageCameraState {
@@ -16,8 +18,8 @@ export interface GarageCameraState {
   goal: OrbitView
 }
 
-/** What the garage frames: the whole body, the hitch, the head or tail lamps, the fit-out room. */
-export type GarageFocus = 'overview' | 'hitch' | 'head' | 'tail' | 'fitout'
+/** What the garage frames: the whole body, the hitch, the head or tail lamps, the fit-out room, the head-up display. */
+export type GarageFocus = 'overview' | 'hitch' | 'head' | 'tail' | 'fitout' | 'hud'
 
 /** Chassis-space features of the body framed. */
 export interface FocusFrame {
@@ -31,6 +33,8 @@ export interface FocusFrame {
   tailY: number
   /** The fitted-out room, if any. */
   room?: { min: Vec3; max: Vec3 }
+  /** The head-up display as the driver sees it: their eyes, its distance from them, how far down it stands. */
+  hud?: { eye: Vec3; radius: number; pitch: number }
 }
 
 export const MIN_DISTANCE = 1.5
@@ -41,7 +45,7 @@ export const DRAG_SPEED = 0.008
 const EASE = 7
 const SETTLED = 1e-3
 
-const copyView = (v: OrbitView): OrbitView => ({ yaw: v.yaw, pitch: v.pitch, distance: v.distance, target: { ...v.target } })
+const copyView = (v: OrbitView): OrbitView => ({ yaw: v.yaw, pitch: v.pitch, distance: v.distance, target: { ...v.target }, minDistance: v.minDistance })
 
 export const createGarageCamera = (view: OrbitView): GarageCameraState => ({ current: copyView(view), goal: copyView(view) })
 
@@ -63,6 +67,12 @@ export const focusView = (focus: GarageFocus, frame: FocusFrame, heading: number
     // From above and the doorway's side, down into the room.
     return local(Math.PI / 2 - 0.3, 0.95, Math.max(4, Math.hypot(room.max.z - room.min.z, room.max.x - room.min.x) * 1.5), c)
   }
+  const hud = focus === 'hud' ? frame.hud : undefined
+  if (hud) {
+    // From the driver's eyes, onto the display's center.
+    const target = { x: hud.eye.x, y: hud.eye.y - hud.radius * Math.sin(hud.pitch), z: hud.eye.z - hud.radius * Math.cos(hud.pitch) }
+    return { ...local(0, hud.pitch, hud.radius, target), minDistance: hud.radius }
+  }
   switch (focus) {
     case 'hitch':
       if (frame.hitch) return local(0.55, frame.saddle ? 0.75 : 0.3, frame.saddle ? 5 : 4, frame.hitch)
@@ -82,7 +92,8 @@ export const setGoal = (state: GarageCameraState, view: OrbitView): void => {
   const { current, goal } = state
   goal.yaw = current.yaw + wrap(view.yaw - current.yaw)
   goal.pitch = current.pitch + wrap(view.pitch - current.pitch)
-  goal.distance = clamp(view.distance, MIN_DISTANCE, MAX_DISTANCE)
+  goal.minDistance = view.minDistance
+  goal.distance = clamp(view.distance, Math.min(MIN_DISTANCE, view.minDistance ?? MIN_DISTANCE), MAX_DISTANCE)
   Object.assign(goal.target, view.target)
 }
 
@@ -98,7 +109,8 @@ export const dragOrbit = (state: GarageCameraState, dx: number, dy: number): voi
 
 /** Zooms by `factor` (above 1 moves away). */
 export const zoomOrbit = (state: GarageCameraState, factor: number): void => {
-  state.goal.distance = clamp(state.goal.distance * factor, MIN_DISTANCE, MAX_DISTANCE)
+  const { goal } = state
+  goal.distance = clamp(goal.distance * factor, Math.min(MIN_DISTANCE, goal.minDistance ?? MIN_DISTANCE), MAX_DISTANCE)
 }
 
 /** Eases the camera toward its goal; returns whether it still moves. */

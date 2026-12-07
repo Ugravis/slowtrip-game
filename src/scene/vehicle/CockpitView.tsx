@@ -78,6 +78,8 @@ interface Props {
   sim: RefObject<VehicleSim | null>
   /** A drawn vehicle's kit parts: its steering wheel and seat instead of the game's. */
   parts?: VehicleParts
+  /** The garage shows the head-up display, seen from the driver's eyes. */
+  hudPreview?: boolean
 }
 
 /**
@@ -85,7 +87,7 @@ interface Props {
  * player's mannequin) in the vehicle being driven, hands on the rim; head and neck hidden from the
  * driver's own eyes. Two draw calls for the driver, one for the wheel, one for the seat.
  */
-export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
+export const CockpitView = ({ id, cockpit: c, sim, parts, hudPreview = false }: Props) => {
   // The driver's seat, then the passengers' (kit only): each fitted at its hip, a bench widened.
   const seats = useMemo(
     () => [
@@ -152,7 +154,8 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
     if (!body || !head) return
     const { mode, vehicleView } = usePlayerStore.getState()
     const seated = mode === 'driving' && useVehicleStore.getState().active === id
-    const ownEyes = seated && vehicleView === 'cockpit' && useDebugStore.getState().cameraMode === 'player'
+    // The garage's head-up display preview looks from the driver's eyes too.
+    const ownEyes = seated && ((vehicleView === 'cockpit' && useDebugStore.getState().cameraMode === 'player') || hudPreview)
     body.visible = seated
     head.visible = seated && !ownEyes
     // In the driver's own view, drawn after the head-up display (drawn over the cab): the hands stay in front of it.
@@ -217,7 +220,7 @@ export const CockpitView = ({ id, cockpit: c, sim, parts }: Props) => {
       </group>
       <instancedMesh ref={bodyRef} args={[assets.box, assets.skin, SEGMENTS.length]} visible={false} />
       <mesh ref={headRef} geometry={assets.head} material={assets.skin} visible={false} />
-      {inCockpit && isActive && playerCamera && <HeadUpDisplay id={id} cockpit={c} anchor={vehicleSpecs[id].hud} />}
+      {((inCockpit && isActive && playerCamera) || hudPreview) && <HeadUpDisplay id={id} cockpit={c} anchor={vehicleSpecs[id].hud} preview={hudPreview} />}
     </group>
   )
 }

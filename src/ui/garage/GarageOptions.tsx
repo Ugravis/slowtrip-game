@@ -5,12 +5,14 @@ import {
   FACTORY_FURNITURE,
   FACTORY_GLASS,
   FACTORY_HEAD,
+  FACTORY_HUD,
   FACTORY_TAIL,
   FINISHES,
   FURNITURE_PALETTE,
   GLASS_PALETTE,
   GLASS_SHADES,
   HEAD_PALETTE,
+  HUD_PALETTE,
   HITCH_OPTIONS,
   LENS_SMOKES,
   PIECE_SIDE,
@@ -34,12 +36,12 @@ import { trailerModelOf, type HitchKind, type TrailerUnitId } from '@/game/trail
 import { modelOf, prodOf, tierOf, type VehicleId, type VehicleUnitId } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
 import { useFitStore } from '@/state/fitStore'
-import { fitTrailer, fitVehicle } from '@/state/garageActions'
+import { fitAllHuds, fitTrailer, fitVehicle } from '@/state/garageActions'
 import { useTrailerStore } from '@/state/trailerStore'
 import { ColorChoice } from './ColorChoice'
 import { LayoutCards } from './LayoutCards'
 
-export type GarageSection = 'theme' | 'paint' | 'interior' | 'motifs' | 'glass' | 'hitch' | 'head' | 'tail' | 'fitout' | 'furniture' | 'trailerFitout' | 'trailerFurniture' | 'trailerTail'
+export type GarageSection = 'theme' | 'paint' | 'interior' | 'motifs' | 'glass' | 'hud' | 'hitch' | 'head' | 'tail' | 'fitout' | 'furniture' | 'trailerFitout' | 'trailerFurniture' | 'trailerTail'
 
 /** What the look sections show for a vehicle: its own; a test vehicle's drawn one; none when it has none. */
 const looksOf = (vehicle: VehicleUnitId): VehicleId | undefined => {
@@ -58,6 +60,7 @@ export const vehicleSections = (vehicle: VehicleUnitId): readonly GarageSection[
     ...(looks ? (['theme', 'paint', 'interior'] as const) : []),
     ...(looks && paintSpecOf(looks).motifs.length > 0 ? (['motifs'] as const) : []),
     ...(looks ? (['glass'] as const) : []),
+    'hud',
     'hitch',
     'head',
     'tail',
@@ -66,7 +69,7 @@ export const vehicleSections = (vehicle: VehicleUnitId): readonly GarageSection[
 export const trailerSections = (trailer: TrailerUnitId): readonly GarageSection[] => [...(layoutsOf(trailerModelOf(trailer)).length > 1 ? (['trailerFitout', 'trailerFurniture'] as const) : []), 'trailerTail']
 
 /** What the camera frames while a section is unfolded. */
-export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { theme: 'overview', paint: 'overview', interior: 'overview', motifs: 'overview', glass: 'overview', hitch: 'hitch', head: 'head', tail: 'tail', fitout: 'fitout', furniture: 'fitout', trailerFitout: 'fitout', trailerFurniture: 'fitout', trailerTail: 'tail' }
+export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { theme: 'overview', paint: 'overview', interior: 'overview', motifs: 'overview', glass: 'overview', hud: 'hud', hitch: 'hitch', head: 'head', tail: 'tail', fitout: 'fitout', furniture: 'fitout', trailerFitout: 'fitout', trailerFurniture: 'fitout', trailerTail: 'tail' }
 
 const TITLES: Record<GarageSection, MessageKey> = {
   theme: 'garage.section.theme',
@@ -74,6 +77,7 @@ const TITLES: Record<GarageSection, MessageKey> = {
   interior: 'garage.section.interior',
   motifs: 'garage.section.motifs',
   glass: 'garage.section.glass',
+  hud: 'garage.section.hud',
   hitch: 'garage.section.hitch',
   head: 'garage.section.head',
   tail: 'garage.section.tail',
@@ -234,6 +238,21 @@ const GlassOptions = ({ vehicle }: { vehicle: VehicleUnitId }) => {
   )
 }
 
+/** The head-up display's ink, this vehicle's; a secondary button gives it to every vehicle. */
+const HudOptions = ({ vehicle }: { vehicle: VehicleUnitId }) => {
+  const t = useT()
+  const color = useFitStore((s) => s.vehicles[vehicle].hudColor)
+  const everywhere = useFitStore((s) => Object.values(s.vehicles).every((f) => f.hudColor === color))
+  return (
+    <>
+      <ColorChoice label={t('garage.section.hud')} value={color} palette={HUD_PALETTE} factory={FACTORY_HUD} onChange={(hudColor) => fitVehicle({ hudColor })} />
+      <button className="garage__button garage__apply-all" disabled={everywhere} onClick={() => fitAllHuds(color)}>
+        {t('garage.hud.applyAll')}
+      </button>
+    </>
+  )
+}
+
 interface Props {
   open: ReadonlySet<GarageSection>
   onToggle: (id: GarageSection) => void
@@ -289,6 +308,9 @@ export const VehicleOptions = ({ vehicle, open, onToggle }: Props & { vehicle: V
           </Fold>
         </>
       )}
+      <Fold id="hud" {...fold} summary={<Dot color={fit.hudColor} />}>
+        <HudOptions vehicle={vehicle} />
+      </Fold>
       <Fold id="hitch" {...fold} summary={summary}>
         {options.rear.length < 2 && !options.gooseneck ? (
           <p className="garage__note">{t('garage.hitch.unavailable')}</p>

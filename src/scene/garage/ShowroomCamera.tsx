@@ -4,13 +4,35 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { createGarageCamera, focusView, orbitEye, orbitUp, setGoal, stepGarageCamera, type FocusFrame, type OrbitView } from '@/game/camera/garageCamera'
 import type { Vec3 } from '@/game/core/math'
 import type { InteriorSpec } from '@/game/interior'
-import { bodyBounds, type VehicleSpec, type VehicleSim } from '@/game/vehicle'
+import { clamp } from '@/game/core/math'
+import { bodyBounds, hudHalfAngle, hudLayout, type VehicleSpec, type VehicleSim } from '@/game/vehicle'
 import { toWorld } from '@/game/vehicle/attitude'
 import { fittedHitches } from '@/state/fitStore'
 import { garageView, useGarageStore } from '@/state/garageStore'
+import { useHudStore } from '@/state/hudStore'
 import { trailers, vehicleSims } from '@/state/trailerStore'
 import { showroomPoses } from './showroomPoses'
 import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
+
+/** The showroom's vertical field of view, in degrees; widened (never past `MAX_FOV`) to fit the extended head-up display. */
+export const SHOWROOM_FOV = 40
+const MAX_FOV = 90
+/** Room left either side of the head-up display: its share of the display's half width. */
+const HUD_MARGIN = 1.15
+/** Easing rate of the field of view, per second. */
+const FOV_EASE = 7
+
+/**
+ * Field of view framing the garage's head-up display preview across, from the driver's eyes: the main panel alone
+ * fits the showroom's own; extended, the view zooms out. The showroom's own for any other focus.
+ */
+const showroomFov = (aspect: number): number => {
+  const { vehicle, tab, focus } = useGarageStore.getState()
+  if (!vehicle || tab !== 'vehicle' || focus !== 'hud') return SHOWROOM_FOV
+  const spec = vehicleSpecs[vehicle]
+  const half = hudHalfAngle(hudLayout(spec.cockpit, spec.hud), useHudStore.getState().previewExtended) * HUD_MARGIN
+  return clamp((2 * Math.atan(Math.tan(half) / aspect) * 180) / Math.PI, SHOWROOM_FOV, MAX_FOV)
+}
 
 /** Longest frame step eased, in seconds: the first frame after a quiet spell would jump. */
 const MAX_DT = 1 / 30
@@ -90,10 +112,12 @@ const currentFocus = (aspect: number, fov: number): OrbitView | null => {
     const { hitch, gooseneck } = fittedHitches[vehicle]
     const shown = hitch ?? gooseneck
     frame = { ...lampFrame(spec, min, max), room: roomOf(spec.interior), hitch: shown?.mount, saddle: shown?.kind.startsWith('fifth') ?? false }
+    if (focus === 'hud') frame.hud = hudLayout(spec.cockpit, spec.hud)
   }
   const world = (local: Vec3) => toWorld(pose.p, pose.q, local)
   const view = focusView(focus, frame, 0, world)
-  const fitted = { ...view, distance: view.distance * Math.min(2, Math.max(1, FRAMED_ASPECT / aspect)) }
+  // Seen from the driver's seat: no backing off, whatever the window's shape.
+  const fitted = focus === 'hud' ? view : { ...view, distance: view.distance * Math.min(2, Math.max(1, FRAMED_ASPECT / aspect)) }
   if (focus !== 'overview') return fitted
   const { min, max } = bounds
   const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => world({ x, y, z }))))
@@ -109,11 +133,24 @@ export const ShowroomCamera = () => {
   const camera = useThree((s) => s.camera)
   const invalidate = useThree((s) => s.invalidate)
   const get = useThree((s) => s.get)
-  const tmp = useMemo(() => ({ eye: { x: 0, y: 0, z: 0 }, target: new Vector3() }), [])
+  const tmp = useMemo(() => ({ eye: { x: 0, y: 0, z: 0 }, target: new Vector3(), fov: SHOWROOM_FOV }), [])
+  const aspect = useThree((s) => s.viewport.aspect)
+
+  // The field of view to ease to: on a focus, the preview extended or folded, the window resized.
+  useEffect(() => {
+    const update = () => {
+      tmp.fov = showroomFov(aspect)
+      invalidate()
+    }
+    update()
+    const offs = [useGarageStore.subscribe((s, prev) => (s.focus !== prev.focus || s.tab !== prev.tab) && update()), useHudStore.subscribe((s, prev) => s.previewExtended !== prev.previewExtended && update())]
+    return () => offs.forEach((off) => off())
+  }, [aspect, invalidate, tmp])
 
   useEffect(() => {
     const aspect = () => get().viewport.aspect
-    const fov = () => (get().camera as PerspectiveCamera).fov
+    // The overview's framing, made for the showroom's own field of view (a wider one only frames the head-up display).
+    const fov = () => SHOWROOM_FOV
     const first = currentFocus(aspect(), fov())
     if (first) garageView.camera = createGarageCamera(first)
     garageView.invalidate = invalidate
@@ -139,7 +176,15 @@ export const ShowroomCamera = () => {
   useFrame((_, delta) => {
     const cam = garageView.camera
     if (!cam) return
-    const moving = stepGarageCamera(cam, Math.min(delta, MAX_DT))
+    const dt = Math.min(delta, MAX_DT)
+    let moving = stepGarageCamera(cam, dt)
+    const lens = camera as PerspectiveCamera
+    if (lens.fov !== tmp.fov) {
+      const gap = tmp.fov - lens.fov
+      lens.fov = Math.abs(gap) < 0.05 ? tmp.fov : lens.fov + gap * (1 - Math.exp(-FOV_EASE * dt))
+      lens.updateProjectionMatrix()
+      moving = true
+    }
     const eye = orbitEye(cam.current, tmp.eye)
     camera.position.set(eye.x, eye.y, eye.z)
     // Over the top of the orbit the view turns upside down, not back.

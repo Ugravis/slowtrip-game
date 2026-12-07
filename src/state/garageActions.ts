@@ -5,6 +5,7 @@ import type { InteriorSpec } from '@/game/interior'
 import { applyLayout } from './fitout'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, setTrailerFit, setVehicleFit, useFitStore } from './fitStore'
 import { GARAGE_ANIMATION_MS, garageView, showroomDoors, useGarageStore, type GarageTab, type ShowHotspot } from './garageStore'
+import { useHudStore } from './hudStore'
 import { trailerOf, uncoupleFrom } from './trailerStore'
 import { TRAILER_UNITS, trailerModelOf, type TrailerUnitId } from '@/game/trailer'
 import { VEHICLE_UNITS, modelOf, type VehicleUnitId } from '@/game/vehicle'
@@ -18,6 +19,8 @@ export const openGarage = (vehicle: VehicleUnitId): void => {
   closeTimer = null
   const trailer = trailerOf(vehicle)
   const fits = useFitStore.getState()
+  // The head-up display preview opens folded.
+  useHudStore.setState({ previewExtended: false })
   useGarageStore.setState({
     phase: 'open',
     vehicle,
@@ -94,6 +97,12 @@ export const fitTrailer = (patch: Partial<TrailerFit>): void => {
   const { trailer } = useGarageStore.getState()
   if (!trailer) return
   putTrailerFit(trailer, { ...useFitStore.getState().trailers[trailer], ...patch })
+}
+
+/** The head-up display's color on every vehicle, not only the one in the garage (Back restores only that one). */
+export const fitAllHuds = (hudColor: string): void => {
+  const fits = useFitStore.getState().vehicles
+  for (const id of VEHICLE_UNITS) if (fits[id].hudColor !== hudColor) setVehicleFit(id, { ...fits[id], hudColor })
 }
 
 /** Back to the factory setup, the vehicle's and its trailer's. */

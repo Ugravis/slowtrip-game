@@ -38,7 +38,8 @@ import {
 } from '@/game/vehicle'
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useT } from '@/i18n'
-import { useHudStore } from '@/state/hudStore'
+import { useFitStore } from '@/state/fitStore'
+import { hudExtended, toggleHudExtended, useHudStore } from '@/state/hudStore'
 import { vehicleSpecs } from '@/state/liveSpecs'
 import { vehicleTrip } from '@/state/statsStore'
 import { vehicleTelemetry, useVehicleStore } from '@/state/vehicleStore'
@@ -88,8 +89,11 @@ const createGeometry = (l: HudLayout, arc: number, height: number, lift = 0) => 
   return g
 }
 
-/** A panel's canvas, its texture and material; half the pixels on touch devices (mid-range mobiles). */
-const usePanelAssets = (gridWidth: number, gridHeight: number, opacity: number) => {
+/**
+ * A panel's canvas, its texture and material; half the pixels on touch devices (mid-range mobiles). Drawn in
+ * white, tinted by the material's `color` (the garage's ink): a new color redraws nothing.
+ */
+const usePanelAssets = (gridWidth: number, gridHeight: number, opacity: number, color: string) => {
   const touch = useIsTouchDevice()
   const assets = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -109,6 +113,9 @@ const usePanelAssets = (gridWidth: number, gridHeight: number, opacity: number) 
     },
     [assets],
   )
+  useEffect(() => {
+    assets.material.color.set(color)
+  }, [assets, color])
   return assets
 }
 
@@ -127,11 +134,12 @@ interface ScreenProps<R extends object> {
   xray?: boolean
   read: () => R
   draw: (ctx: CanvasRenderingContext2D, readout: R) => void
+  color: string
 }
 
 /** One panel: a mesh and its canvas texture, redrawn only when what it prints changes (checked ten times a second), never while hidden. */
-const Screen = <R extends object>({ layout, arc, center = 0, width, groupRef, clip, xray = false, read, draw }: ScreenProps<R>) => {
-  const assets = usePanelAssets(Math.round((GRID_HEIGHT * width) / layout.height), GRID_HEIGHT, OPACITY)
+const Screen = <R extends object>({ layout, arc, center = 0, width, groupRef, clip, xray = false, read, draw, color }: ScreenProps<R>) => {
+  const assets = usePanelAssets(Math.round((GRID_HEIGHT * width) / layout.height), GRID_HEIGHT, OPACITY, color)
   const geometry = useMemo(() => createGeometry(layout, arc, layout.height), [layout, arc])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => {
@@ -168,11 +176,11 @@ const Screen = <R extends object>({ layout, arc, center = 0, width, groupRef, cl
  * Extend button beside the display's top right corner (moved by the display as the right panel slides). Pressed like a winch anchor: where the cursor is,
  * or at the center dot while the mouse is captured, or under a finger. Brightens while aimed at.
  */
-const ExtendButton = ({ layout, arc, center, lift, meshRef }: { layout: HudLayout; arc: number; center: number; lift: number; meshRef: RefObject<Mesh | null> }) => {
-  const assets = usePanelAssets(BUTTON_GRID, BUTTON_GRID, BUTTON_OPACITY.rest)
+const ExtendButton = ({ layout, arc, center, lift, meshRef, color, preview }: { layout: HudLayout; arc: number; center: number; lift: number; meshRef: RefObject<Mesh | null>; color: string; preview: boolean }) => {
+  const assets = usePanelAssets(BUTTON_GRID, BUTTON_GRID, BUTTON_OPACITY.rest, color)
   const geometry = useMemo(() => createGeometry(layout, arc, HUD_BUTTON_SIZE, lift), [layout, arc, lift])
   useEffect(() => () => geometry.dispose(), [geometry])
-  const extended = useHudStore((s) => s.extended)
+  const extended = useHudStore((s) => hudExtended(s, preview))
   useEffect(() => {
     drawButton(assets.ctx, extended)
     assets.texture.needsUpdate = true
@@ -220,7 +228,7 @@ const ExtendButton = ({ layout, arc, center, lift, meshRef }: { layout: HudLayou
       // Taken: no camera look, no mouse capture.
       e.stopImmediatePropagation()
       e.preventDefault()
-      useHudStore.getState().toggleExtended()
+      toggleHudExtended(preview)
     }
     const onMove = (e: PointerEvent): void => {
       state.pointer = e.pointerType === 'touch' || !onView(e, canvas) ? null : { x: e.clientX, y: e.clientY }
@@ -232,7 +240,7 @@ const ExtendButton = ({ layout, arc, center, lift, meshRef }: { layout: HudLayou
       window.removeEventListener('pointermove', onMove)
       if (state.hovered) canvas.style.cursor = ''
     }
-  }, [camera, canvas])
+  }, [camera, canvas, preview])
 
   useFrame(() => {
     updateScreenBox()
@@ -305,6 +313,8 @@ interface Props {
   id: VehicleUnitId
   cockpit: CockpitSpec
   anchor?: HudAnchor
+  /** Shown in the garage, rendered on demand: asks for frames while the side panels slide. */
+  preview?: boolean
 }
 
 /** Eased 0 to 1. */
@@ -318,15 +328,17 @@ const smoothstep = (t: number): number => t * t * (3 - 2 * t)
  * canvas texture per panel, the hidden ones neither drawn nor redrawn.
  * Mounted only while the driver looks through their own eyes.
  */
-export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
+export const HeadUpDisplay = ({ id, cockpit, anchor, preview = false }: Props) => {
   const t = useT()
+  const color = useFitStore((s) => s.vehicles[id].hudColor)
+  const invalidate = useThree((s) => s.invalidate)
   const layout = useMemo(() => hudLayout(cockpit, anchor), [cockpit, anchor])
   const arcs = useMemo(() => hudArcs(layout), [layout])
   const displayRef = useRef<Group>(null)
   const leftRef = useRef<Group>(null)
   const rightRef = useRef<Group>(null)
   const buttonRef = useRef<Mesh>(null)
-  const motion = useMemo(() => ({ open: useHudStore.getState().extended ? 1 : 0, shown: -1 }), [])
+  const motion = useMemo(() => ({ open: hudExtended(useHudStore.getState(), preview) ? 1 : 0, shown: -1 }), [preview])
   // Where the side panels show from: their places' inner edges, a gap past the main panel's ends; in the
   // display's frame (planes through the eyes' vertical axis), and in the world.
   const clips = useMemo(() => {
@@ -340,13 +352,16 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
   useEffect(() => {
     gl.localClippingEnabled = true
   }, [gl])
+  // Rendered on demand: the button's press starts the slide.
+  useEffect(() => (preview ? useHudStore.subscribe(() => invalidate()) : undefined), [preview, invalidate])
 
   // Side panels: sliding out from behind the main panel's ends, shown only once a gap past them, fading in;
   // the reverse to close. The button rides the right panel's outer edge.
   useFrame((_, dt) => {
-    const target = useHudStore.getState().extended ? 1 : 0
+    const target = hudExtended(useHudStore.getState(), preview) ? 1 : 0
     const step = dt / OPEN_TIME
     motion.open = target > motion.open ? Math.min(target, motion.open + step) : Math.max(target, motion.open - step)
+    if (preview && motion.open !== target) invalidate()
     const display = displayRef.current
     // The cuts follow the vehicle while a side panel shows.
     if (display && motion.open > 0) {
@@ -426,10 +441,10 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
   return (
     <>
       <group ref={displayRef} position={[layout.eye.x, layout.eye.y, layout.eye.z]} rotation-x={-layout.pitch}>
-        <Screen layout={layout} arc={arcs.main.arc} width={HUD_WIDTH} read={readMain} draw={drawMain} />
-        <Screen layout={layout} arc={arcs.left.arc} width={HUD_SIDE_WIDTH} groupRef={leftRef} clip={clips.left.world} xray read={readDrive} draw={drawDriveHits} />
-        <Screen layout={layout} arc={arcs.right.arc} width={HUD_SIDE_WIDTH} groupRef={rightRef} clip={clips.right.world} xray read={readTerrain} draw={drawTerrainLabeled} />
-        <ExtendButton layout={layout} arc={arcs.button.arc} center={arcs.button.center} lift={arcs.buttonLift} meshRef={buttonRef} />
+        <Screen layout={layout} arc={arcs.main.arc} width={HUD_WIDTH} read={readMain} draw={drawMain} color={color} />
+        <Screen layout={layout} arc={arcs.left.arc} width={HUD_SIDE_WIDTH} groupRef={leftRef} clip={clips.left.world} xray read={readDrive} draw={drawDriveHits} color={color} />
+        <Screen layout={layout} arc={arcs.right.arc} width={HUD_SIDE_WIDTH} groupRef={rightRef} clip={clips.right.world} xray read={readTerrain} draw={drawTerrainLabeled} color={color} />
+        <ExtendButton layout={layout} arc={arcs.button.arc} center={arcs.button.center} lift={arcs.buttonLift} meshRef={buttonRef} color={color} preview={preview} />
         <DriveBadges panelRef={leftRef} hits={badgeHits} gridWidth={Math.round((GRID_HEIGHT * HUD_SIDE_WIDTH) / layout.height)} ready={opened} />
       </group>
     </>

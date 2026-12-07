@@ -75,6 +75,7 @@ export {
   HUD_WIDTH,
   hudArcs,
   hudButtonAt,
+  hudHalfAngle,
   hudDriveReadout,
   hudLayout,
   hudReadout,
