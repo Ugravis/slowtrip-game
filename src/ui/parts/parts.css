@@ -61,3 +61,117 @@
 .parts-page nav button:not(.example) + button.example {
   margin-left: 12px;
 }
+
+/* Links between the 3D asset debug pages. */
+.assets-nav {
+  display: inline-flex;
+  gap: 10px;
+  margin-right: 16px;
+}
+
+.assets-nav a {
+  color: inherit;
+  opacity: 0.6;
+  text-decoration: none;
+}
+
+.assets-nav a.on {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Paint keys: the legend over the canvas, right side (bottom on a narrow screen). */
+.paint-legend {
+  position: absolute;
+  top: 48px;
+  right: 8px;
+  /* Over the labels (drei's Html stacks up to 16777271). */
+  z-index: 16777272;
+  width: 300px;
+  max-height: calc(100% - 56px);
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgb(20 22 26 / 85%);
+}
+
+.paint-legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paint-legend li {
+  display: grid;
+  grid-template-columns: 16px auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.paint-legend li:hover,
+.paint-legend li.on {
+  background: #3a3e46;
+}
+
+.paint-legend li.unused {
+  opacity: 0.4;
+}
+
+.paint-legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.paint-legend span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.6;
+}
+
+.paint-legend em {
+  font: 11px ui-monospace, monospace;
+  font-style: normal;
+  opacity: 0.7;
+}
+
+.paint-alert {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #7a1f2b;
+}
+
+.paint-alert p,
+.paint-note {
+  margin: 2px 0;
+}
+
+.paint-note {
+  margin-top: 8px;
+  opacity: 0.5;
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .paint-legend {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 35%;
+  }
+}
+
+/* Paint keys: kit parts on the vehicle, a checkbox after the modes. */
+.parts-page nav .paint-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 12px;
+  cursor: pointer;
+}
