@@ -4,7 +4,7 @@ import { BoxGeometry, CylinderGeometry, InstancedMesh, type Mesh, MeshStandardMa
 import type { Vec3 } from '@/game/core/math'
 import { distance } from '@/game/mechanism'
 import { isArticulated, swingPoint, totalMass, type ArticulationSpec, type IndependentSpec, type Ignition, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
-import { BayEdges, DRIVEN_PART, DRIVEN_SHAFT, FINAL_DRIVE, IDLE, LOCKED, SHAFT_AXIS, createShaftMaterial, createStripeTexture, paintEngine } from './Driveline'
+import { BayEdges, DRIVEN_PART, DRIVEN_SHAFT, FINAL_DRIVE, IDLE, LOCKED, SHAFT_AXIS, createShaftMaterial, createStripeTexture, EngineXrayView, paintEngine } from './Driveline'
 import { ANCHOR_COLOR, SPRING_COLOR, ghost, metal } from './materials'
 import { placeBetween } from './suspensionLayout'
 import { createRimGeometry, createSpringGeometry, createTireGeometry } from './vehicleGeometry'
@@ -318,6 +318,7 @@ export const ArticulatedRig = ({ spec, sim, ignition, damage }: Props) => {
       {/* The center of mass, which moves toward the side the front frame swings to. */}
       <mesh ref={comRef} geometry={assets.comBall} material={assets.com} position={at({ center: spec.centerOfMass })} />
       <mesh geometry={assets.box} material={assets.engineBlock} position={at(engine)} scale={[engine.size.x, engine.size.y, engine.size.z]} renderOrder={1} />
+      <EngineXrayView ignition={ignition} damage={damage} geometry={assets.box} position={at(engine)} scale={[engine.size.x, engine.size.y, engine.size.z]} />
       <mesh geometry={assets.box} material={assets.gearbox} position={at(GEARBOX)} scale={[GEARBOX.size.x, GEARBOX.size.y, GEARBOX.size.z]} renderOrder={1} />
       {PINS.map(([from, to], i) => (
         <mesh key={i} geometry={assets.link} material={assets.steel} position={[0, (from + to) / 2, a.pivotZ]} scale={[PIN_RADIUS, to - from, PIN_RADIUS]} />

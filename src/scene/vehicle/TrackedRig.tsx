@@ -18,7 +18,7 @@ import {
 } from 'three'
 import { beltLoop, beltPointCount, buildWheelSpecs, loadColor, onHouse, partOnHouse, totalMass, type Ignition, type Slew, type TrackedSpec, type TrackedVehicle, type VehicleDamage, type VehicleSim } from '@/game/vehicle'
 import { ChassisFrame, RAIL_X } from './ChassisFrame'
-import { BayEdges, paintEngine } from './Driveline'
+import { BayEdges, EngineXrayView, paintEngine } from './Driveline'
 import { SlewGroup } from './SlewGroup'
 import { TrackDriveParts } from './TrackDriveParts'
 import { TIRE_SHADE } from './Wheel'
@@ -454,6 +454,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
           <SlewGroup slew={slew} fixed={!onHouse(slew.ring, e.y)}>
             <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
             <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
+            <EngineXrayView ignition={ignition} damage={damage} geometry={assets.engine} position={[e.x, e.y, e.z]} />
           </SlewGroup>
         </>
       ) : (
@@ -461,6 +462,7 @@ export const TrackedRig = ({ spec, sim, ignition, damage, slew }: Props) => {
           <TrackDriveParts spec={spec} sim={sim} engineMat={assets.engineMat} />
           <BayEdges bay={{ center: bay.center, size: [bay.size.x, bay.size.y, bay.size.z] }} box={assets.box} />
           <mesh geometry={assets.engine} material={assets.engineMat} position={[e.x, e.y, e.z]} renderOrder={1} />
+          <EngineXrayView ignition={ignition} damage={damage} geometry={assets.engine} position={[e.x, e.y, e.z]} />
         </>
       )}
       <instancedMesh ref={bracketsRef} args={[assets.box, assets.bracketMat, wheels.length]} frustumCulled={false} />

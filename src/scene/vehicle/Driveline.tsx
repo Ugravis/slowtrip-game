@@ -8,6 +8,7 @@ import {
   CylinderGeometry,
   InstancedMesh,
   Matrix4,
+  type Mesh,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
@@ -23,11 +24,13 @@ import {
   buildDrivelineLayout,
   buildWheelSpecs,
   crankGlow,
+  DrivelineXray,
+  EngineXray,
   type Box,
   type EnginePart,
   type Ignition, type VehicleDamage, type VehicleSim, type VehicleSpec } from '@/game/vehicle'
 import type { Vec3 } from '@/game/core/math'
-import { BOX_EDGE_WIDTH, ghost, metal } from './materials'
+import { BOX_EDGE_WIDTH, XRAY_RENDER_ORDER, ghost, metal, showXray, xray } from './materials'
 import { MECH_SHAFT, mechParts, useKit } from '@/scene/parts/partsKit'
 import { usePaintMaterials } from './VehiclePaint'
 import { placeBetween } from './suspensionLayout'
@@ -392,6 +395,140 @@ const DrivelineView = ({
       )}
       <instancedMesh ref={shaftsRef} args={[geometry?.shaft ?? assets.shaft, material ?? assets.shaftMat, inputShaft + 1]} frustumCulled={false} />
       <instancedMesh ref={diffsRef} args={[geometry?.diff ?? assets.box, material ?? assets.part, axleCount]} frustumCulled={false} />
+      <DrivelineXrayView
+        sim={sim}
+        ignition={ignition}
+        damage={damage}
+        layout={layout}
+        geometry={geometry}
+        box={assets.box}
+        shaftGeometry={geometry?.shaft ?? assets.shaft}
+        shaftsRef={shaftsRef}
+        diffsRef={diffsRef}
+        axleCount={axleCount}
+        inputShaft={inputShaft}
+      />
     </group>
   )
+}
+
+/** Gearbox and transfer case seen through the body: amber in low range. */
+const LOW_RANGE = new Color('#f0a030')
+const HIGH_RANGE = new Color(BLUE)
+
+type DrivelineXrayProps = Pick<DrivelineProps, 'sim' | 'ignition' | 'damage'> & {
+  layout: Pick<ReturnType<typeof buildDrivelineLayout>, 'engine' | 'sump' | 'gearbox' | 'transferCase'>
+  geometry?: DrivelineGeometry
+  box: BoxGeometry
+  shaftGeometry: BufferGeometry
+  /** The driveline's own shafts and differentials: their instance matrices are shared, not copied. */
+  shaftsRef: RefObject<InstancedMesh | null>
+  diffsRef: RefObject<InstancedMesh | null>
+  axleCount: number
+  inputShaft: number
+}
+
+/**
+ * The driveline's parts seen through the body and the dashboard, briefly, when the driver works them (see
+ * `DrivelineXray`): the engine as it cranks, in the ignition's colors; the shafts, differentials, gearbox and
+ * transfer case when a drive setting changes, in the drive's. Hidden the rest of the time: no draw call.
+ */
+const DrivelineXrayView = ({ sim, ignition, damage, layout, geometry, box, shaftGeometry, shaftsRef, diffsRef, axleCount, inputShaft }: DrivelineXrayProps) => {
+  const engineRef = useRef<Group>(null)
+  const boxesRef = useRef<Group>(null)
+  const shaftsX = useRef<InstancedMesh>(null)
+  const diffsX = useRef<InstancedMesh>(null)
+  const res = useMemo(() => ({ state: new DrivelineXray(), engine: xray(), boxes: xray(), shafts: xray(), diffs: xray(), primed: false }), [])
+  useEffect(
+    () => () => {
+      for (const m of [res.engine, res.boxes, res.shafts, res.diffs]) m.dispose()
+    },
+    [res],
+  )
+  // Same matrices as the driveline's own instances: placed once by it, uploaded once.
+  useEffect(() => {
+    if (shaftsX.current && shaftsRef.current) shaftsX.current.instanceMatrix = shaftsRef.current.instanceMatrix
+    if (diffsX.current && diffsRef.current) diffsX.current.instanceMatrix = diffsRef.current.instanceMatrix
+    // Colors from the start: the first frame compiles the shader with them (see `showXray`).
+    for (const m of [shaftsX.current, diffsX.current]) for (let i = 0; m && i < m.count; i++) m.setColorAt(i, IDLE)
+  }, [shaftsRef, diffsRef])
+
+  useFrame(({ clock }, delta) => {
+    const s = sim.current
+    const engine = engineRef.current
+    const boxes = boxesRef.current
+    const shafts = shaftsX.current
+    const diffs = diffsX.current
+    if (!s || !engine || !boxes || !shafts || !diffs) return
+    const x = res.state
+    const dt = s.drivetrain
+    x.update(delta, ignition, dt.effectiveState)
+    const { primed } = res
+    res.primed = true
+    // The ignition's colors: never equal to a drawn state, so repainted every frame it shows.
+    if (x.engine.level > 0) paintEngine(res.engine, ignition, damage, clock.elapsedTime, Number.NaN)
+    showXray(engine, res.engine, x.engine.level, primed)
+    showXray(boxes, res.boxes, x.boxes.level, primed)
+    showXray(shafts, res.shafts, x.shafts.level, primed)
+    showXray(diffs, res.diffs, x.diffs.level, primed)
+    if (x.boxes.level > 0) res.boxes.color.copy(dt.lowRange ? LOW_RANGE : HIGH_RANGE)
+    if (x.shafts.level > 0 || x.diffs.level > 0) {
+      for (let a = 0; a < axleCount; a++) {
+        const driven = dt.driven[a * 2]!
+        const shaft = driven ? DRIVEN_PART : IDLE
+        shafts.setColorAt(a, shaft)
+        shafts.setColorAt(axleCount + a * 2, shaft)
+        shafts.setColorAt(axleCount + a * 2 + 1, shaft)
+        diffs.setColorAt(a, !driven ? IDLE : dt.diffLock ? LOCKED : DRIVEN_PART)
+      }
+      shafts.setColorAt(inputShaft, DRIVEN_PART)
+      if (shafts.instanceColor) shafts.instanceColor.needsUpdate = true
+      if (diffs.instanceColor) diffs.instanceColor.needsUpdate = true
+    }
+  })
+
+  const { engine, sump, gearbox, transferCase } = layout
+  const at = (b: Box) => [b.center.x, b.center.y, b.center.z] as const
+  return (
+    <>
+      <group ref={engineRef}>
+        <mesh geometry={geometry?.engine ?? box} material={res.engine} position={at(engine)} scale={engine.size} renderOrder={XRAY_RENDER_ORDER} />
+        {sump && <mesh geometry={geometry?.sump ?? box} material={res.engine} position={at(sump)} scale={sump.size} renderOrder={XRAY_RENDER_ORDER} />}
+      </group>
+      <group ref={boxesRef}>
+        <mesh geometry={geometry?.gearbox ?? box} material={res.boxes} position={at(gearbox)} scale={gearbox.size} renderOrder={XRAY_RENDER_ORDER} />
+        {transferCase && (
+          <mesh geometry={geometry?.transferCase ?? box} material={res.boxes} position={at(transferCase)} scale={transferCase.size} renderOrder={XRAY_RENDER_ORDER} />
+        )}
+      </group>
+      <instancedMesh ref={shaftsX} args={[shaftGeometry, res.shafts, inputShaft + 1]} frustumCulled={false} renderOrder={XRAY_RENDER_ORDER} />
+      <instancedMesh ref={diffsX} args={[geometry?.diff ?? box, res.diffs, axleCount]} frustumCulled={false} renderOrder={XRAY_RENDER_ORDER} />
+    </>
+  )
+}
+
+/** An engine block seen through the body as it cranks, in the ignition's colors (see `EngineXray`): a vehicle without a `Driveline` (tracked, articulated). */
+export const EngineXrayView = ({
+  ignition,
+  damage,
+  geometry,
+  position,
+  scale = 1,
+}: Pick<DrivelineProps, 'ignition' | 'damage'> & {
+  geometry: BufferGeometry
+  position: readonly [number, number, number]
+  scale?: number | readonly [number, number, number]
+}) => {
+  const ref = useRef<Mesh>(null)
+  const res = useMemo(() => ({ state: new EngineXray(), material: xray(), primed: false }), [])
+  useEffect(() => () => res.material.dispose(), [res])
+  useFrame(({ clock }, delta) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const level = res.state.step(delta, ignition)
+    if (level > 0) paintEngine(res.material, ignition, damage, clock.elapsedTime, Number.NaN)
+    showXray(mesh, res.material, level, res.primed)
+    res.primed = true
+  })
+  return <mesh ref={ref} geometry={geometry} material={res.material} position={position} scale={scale} renderOrder={XRAY_RENDER_ORDER} />
 }
