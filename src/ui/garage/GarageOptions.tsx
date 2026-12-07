@@ -1,9 +1,37 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { GarageFocus } from '@/game/camera/garageCamera'
-import { FACTORY_FURNITURE, FACTORY_HEAD, FACTORY_TAIL, FURNITURE_PALETTE, HEAD_PALETTE, HITCH_OPTIONS, TAIL_PALETTE } from '@/game/garage'
+import {
+  BODY_COLOR,
+  FACTORY_FURNITURE,
+  FACTORY_GLASS,
+  FACTORY_HEAD,
+  FACTORY_TAIL,
+  FINISHES,
+  FURNITURE_PALETTE,
+  GLASS_PALETTE,
+  GLASS_SHADES,
+  HEAD_PALETTE,
+  HITCH_OPTIONS,
+  LENS_SMOKES,
+  PIECE_SIDE,
+  TAIL_PALETTE,
+  colorOf,
+  paintSpecOf,
+  sameGlass,
+  sameMotifs,
+  samePaint,
+  shownPieces,
+  themeLook,
+  themesOf,
+  type PaintPiece,
+  type PaintSide,
+  type PiecePaint,
+  type ThemeId,
+  type VehicleFit,
+} from '@/game/garage'
 import { layoutsOf } from '@/game/interior'
 import type { HitchKind, TrailerId } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import { prodOf, tierOf, type VehicleId } from '@/game/vehicle'
 import { useT, type MessageKey } from '@/i18n'
 import { useFitStore } from '@/state/fitStore'
 import { fitTrailer, fitVehicle } from '@/state/garageActions'
@@ -11,16 +39,38 @@ import { useTrailerStore } from '@/state/trailerStore'
 import { ColorChoice } from './ColorChoice'
 import { LayoutCards } from './LayoutCards'
 
-export type GarageSection = 'hitch' | 'head' | 'tail' | 'fitout' | 'furniture' | 'trailerFitout' | 'trailerFurniture' | 'trailerTail'
+export type GarageSection = 'theme' | 'paint' | 'interior' | 'motifs' | 'glass' | 'hitch' | 'head' | 'tail' | 'fitout' | 'furniture' | 'trailerFitout' | 'trailerFurniture' | 'trailerTail'
 
-/** The sections of a tab: the fit-out one only where the body has layouts to choose from. */
-export const vehicleSections = (vehicle: VehicleId): readonly GarageSection[] => [...(layoutsOf(vehicle).length > 1 ? (['fitout', 'furniture'] as const) : []), 'hitch', 'head', 'tail']
+/** What the look sections show for a vehicle: its own; a test vehicle's drawn one; none when it has none. */
+const looksOf = (vehicle: VehicleId): VehicleId | undefined => (tierOf(vehicle) === 'dev' ? prodOf(vehicle) : vehicle)
+
+/**
+ * The sections of a tab: the fit-out one only where the body has layouts to choose from. The look (theme, paint,
+ * patterns, glass) as the drawn vehicle has it, greyed out on a test (dev) one; none on a test vehicle not drawn yet.
+ */
+export const vehicleSections = (vehicle: VehicleId): readonly GarageSection[] => {
+  const looks = looksOf(vehicle)
+  return [
+    ...(layoutsOf(vehicle).length > 1 ? (['fitout', 'furniture'] as const) : []),
+    ...(looks ? (['theme', 'paint', 'interior'] as const) : []),
+    ...(looks && paintSpecOf(looks).motifs.length > 0 ? (['motifs'] as const) : []),
+    ...(looks ? (['glass'] as const) : []),
+    'hitch',
+    'head',
+    'tail',
+  ]
+}
 export const trailerSections = (trailer: TrailerId): readonly GarageSection[] => [...(layoutsOf(trailer).length > 1 ? (['trailerFitout', 'trailerFurniture'] as const) : []), 'trailerTail']
 
 /** What the camera frames while a section is unfolded. */
-export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { hitch: 'hitch', head: 'head', tail: 'tail', fitout: 'fitout', furniture: 'fitout', trailerFitout: 'fitout', trailerFurniture: 'fitout', trailerTail: 'tail' }
+export const SECTION_FOCUS: Record<GarageSection, GarageFocus> = { theme: 'overview', paint: 'overview', interior: 'overview', motifs: 'overview', glass: 'overview', hitch: 'hitch', head: 'head', tail: 'tail', fitout: 'fitout', furniture: 'fitout', trailerFitout: 'fitout', trailerFurniture: 'fitout', trailerTail: 'tail' }
 
 const TITLES: Record<GarageSection, MessageKey> = {
+  theme: 'garage.section.theme',
+  paint: 'garage.section.paint',
+  interior: 'garage.section.interior',
+  motifs: 'garage.section.motifs',
+  glass: 'garage.section.glass',
   hitch: 'garage.section.hitch',
   head: 'garage.section.head',
   tail: 'garage.section.tail',
@@ -38,14 +88,16 @@ interface FoldProps {
   children: ReactNode
   /** Shown after the title: the current choice. */
   summary?: ReactNode
+  /** Greyed out: it still unfolds to show its options, which can't be used. `summary` says why. */
+  disabled?: boolean
 }
 
 /** One option, folded to its title or unfolded to its choices; the body slides open and shut. */
-const Fold = ({ id, open, onToggle, children, summary }: FoldProps) => {
+const Fold = ({ id, open, onToggle, children, summary, disabled = false }: FoldProps) => {
   const t = useT()
   const unfolded = open.has(id)
   return (
-    <section className={`garage__fold ${unfolded ? 'is-open' : ''}`}>
+    <section className={`garage__fold ${unfolded ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}>
       <button className="garage__fold-head" aria-expanded={unfolded} onClick={() => onToggle(id)}>
         <span>{t(TITLES[id])}</span>
         <span className="garage__fold-summary">{summary}</span>
@@ -53,7 +105,7 @@ const Fold = ({ id, open, onToggle, children, summary }: FoldProps) => {
           ›
         </span>
       </button>
-      <div className="garage__fold-body" inert={!unfolded}>
+      <div className="garage__fold-body" inert={!unfolded || disabled}>
         <div className="garage__fold-inner">{children}</div>
       </div>
     </section>
@@ -76,6 +128,109 @@ const Choices = <T,>({ title, options, value, label, onPick }: { title: string; 
   </div>
 )
 
+/** A dot per piece, the theme's main colors. */
+const ThemeDots = ({ id }: { id: ThemeId }) => {
+  const { paint, motifs } = themeLook(id)
+  const pieces: PaintPiece[] = ['body', ...(motifs.includes('upperContrast') ? (['upper'] as const) : []), ...(motifs.includes('twoTone') ? (['accent'] as const) : []), 'bumpers', 'rims']
+  return (
+    <span className="garage__theme-dots">
+      {pieces.map((p) => (
+        <Dot key={p} color={colorOf(paint, p)} />
+      ))}
+    </span>
+  )
+}
+
+/** The theme the fit wears as is, if any. */
+const themeOfFit = (vehicle: VehicleId, fit: VehicleFit): ThemeId | null =>
+  themesOf(vehicle).find((id) => {
+    const look = themeLook(id)
+    return samePaint(look.paint, fit.paint) && sameMotifs(look.motifs, fit.motifs) && sameGlass(look.glass, fit.glass) && look.headSmoke === fit.headSmoke && look.tailSmoke === fit.tailSmoke
+  }) ?? null
+
+/** Ready-made looks: every piece, the patterns and the glass at once. */
+const ThemeOptions = ({ vehicle }: { vehicle: VehicleId }) => {
+  const t = useT()
+  const fit = useFitStore((s) => s.vehicles[vehicle])
+  const current = themeOfFit(vehicle, fit)
+  return (
+    <div className="garage__chips" role="radiogroup" aria-label={t('garage.section.theme')}>
+      {themesOf(vehicle).map((id) => (
+        <button key={id} role="radio" aria-checked={id === current} className={`garage__chip garage__chip--theme ${id === current ? 'is-on' : ''}`} onClick={() => fitVehicle(themeLook(id))}>
+          <ThemeDots id={id} />
+          {t(`garage.theme.${id}`)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A drawn vehicle's paint on one side (exterior or interior), piece by piece: color (or the body's) and finish. */
+const PaintOptions = ({ vehicle, side }: { vehicle: VehicleId; side: PaintSide }) => {
+  const t = useT()
+  const paint = useFitStore((s) => s.vehicles[vehicle].paint)
+  const motifs = useFitStore((s) => s.vehicles[vehicle].motifs)
+  const pieces = shownPieces(vehicle, motifs).filter((p) => PIECE_SIDE[p] === side)
+  const [picked, setPiece] = useState<PaintPiece>(pieces[0] ?? 'body')
+  const piece = pieces.includes(picked) ? picked : (pieces[0] ?? 'body')
+  const spec = paintSpecOf(vehicle)
+  const current = paint[piece]
+  const factory = themeLook(spec.factory).paint
+  const factoryColor = colorOf({ ...factory, body: paint.body }, piece)
+  const follows = piece !== 'body' && current.color === BODY_COLOR
+  const shown = colorOf(paint, piece)
+  const palette = [factoryColor, ...spec.swatches[piece].filter((c) => c.toLowerCase() !== factoryColor.toLowerCase())]
+  const set = (patch: Partial<PiecePaint>) => fitVehicle({ paint: { ...paint, [piece]: { ...current, ...patch } } })
+  return (
+    <>
+      <Choices title={t('garage.paint.part')} options={pieces} value={piece} label={(p) => t(`garage.paint.piece.${p}`)} onPick={setPiece} />
+      {piece !== 'body' && (
+        <div className="garage__chips">
+          <button className={`garage__chip ${follows ? 'is-on' : ''}`} aria-pressed={follows} onClick={() => set({ color: follows ? paint.body.color : BODY_COLOR })}>
+            <Dot color={paint.body.color} />
+            {t('garage.paint.followBody')}
+          </button>
+        </div>
+      )}
+      <ColorChoice label={t(`garage.paint.piece.${piece}`)} value={shown} idle={follows} palette={palette} factory={factoryColor} onChange={(color) => set({ color })} />
+      <Choices title={t('garage.paint.finish')} options={FINISHES} value={current.finish} label={(f) => t(`garage.paint.finish.${f}`)} onPick={(finish) => set({ finish })} />
+    </>
+  )
+}
+
+/** The patterns the model is cut for, each on or off. */
+const MotifOptions = ({ vehicle }: { vehicle: VehicleId }) => {
+  const t = useT()
+  const motifs = useFitStore((s) => s.vehicles[vehicle].motifs)
+  return (
+    <div className="garage__chips">
+      {paintSpecOf(vehicle).motifs.map((m) => {
+        const on = motifs.includes(m)
+        return (
+          <button key={m} className={`garage__chip ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => fitVehicle({ motifs: on ? motifs.filter((x) => x !== m) : [...motifs, m] })}>
+            {t(`garage.motif.${m}`)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const SHADE_KEYS = ['light', 'factory', 'smoked', 'dark'] as const
+
+/** A drawn vehicle's window glass: its tint and shade. */
+const GlassOptions = ({ vehicle }: { vehicle: VehicleId }) => {
+  const t = useT()
+  const glass = useFitStore((s) => s.vehicles[vehicle].glass)
+  const shadeName = (o: number) => t(`garage.glass.shade.${SHADE_KEYS[GLASS_SHADES.indexOf(o)] ?? 'factory'}`)
+  return (
+    <>
+      <ColorChoice label={t('garage.glass.tint')} value={glass.color} palette={GLASS_PALETTE} factory={FACTORY_GLASS.color} onChange={(color) => fitVehicle({ glass: { ...glass, color } })} />
+      <Choices title={t('garage.glass.shade')} options={GLASS_SHADES} value={glass.opacity} label={shadeName} onPick={(opacity) => fitVehicle({ glass: { ...glass, opacity } })} />
+    </>
+  )
+}
+
 interface Props {
   open: ReadonlySet<GarageSection>
   onToggle: (id: GarageSection) => void
@@ -91,7 +246,13 @@ export const VehicleOptions = ({ vehicle, open, onToggle }: Props & { vehicle: V
   const gooseName = (on: boolean) => (on ? t('garage.hitch.gooseneckBall') : t('garage.hitch.none'))
   const fold = { open, onToggle }
   const summary = [...(fit.hitch ? [rearName(fit.hitch)] : []), ...(fit.gooseneck ? [t('trailer.hitch.gooseneck')] : [])].join(' + ') || t('garage.hitch.none')
+  const smokeName = (smoke: number) => t(`garage.lens.smoke.${LENS_SMOKES.indexOf(smoke) as 0 | 1 | 2}`)
   const layoutName = (id: string | null) => t(`fitout.${vehicle}.${id}.name` as MessageKey)
+  // A test vehicle has no paint to show: its drawn vehicle's options, greyed out (they unfold, to be seen); none
+  // when it has no drawn vehicle yet (nothing tells what its model will have).
+  const dev = tierOf(vehicle) === 'dev'
+  const looks = looksOf(vehicle)
+  const devNote = <span className="garage__note">{t('garage.devOnly')}</span>
   return (
     <>
       {layoutsOf(vehicle).length > 1 && (
@@ -103,6 +264,27 @@ export const VehicleOptions = ({ vehicle, open, onToggle }: Props & { vehicle: V
         <Fold id="furniture" {...fold} summary={<Dot color={fit.furnitureColor} />}>
           <ColorChoice label={t('garage.section.furniture')} value={fit.furnitureColor} palette={FURNITURE_PALETTE} factory={FACTORY_FURNITURE} onChange={(furnitureColor) => fitVehicle({ furnitureColor })} />
         </Fold>
+      )}
+      {looks && (
+        <>
+          <Fold id="theme" {...fold} disabled={dev} summary={dev ? devNote : t(`garage.theme.${themeOfFit(looks, fit) ?? 'custom'}`)}>
+            <ThemeOptions vehicle={looks} />
+          </Fold>
+          <Fold id="paint" {...fold} disabled={dev} summary={dev ? devNote : <Dot color={fit.paint.body.color} />}>
+            <PaintOptions vehicle={looks} side="outside" />
+          </Fold>
+          <Fold id="interior" {...fold} disabled={dev} summary={dev ? devNote : <Dot color={colorOf(fit.paint, 'interior')} />}>
+            <PaintOptions vehicle={looks} side="inside" />
+          </Fold>
+          {paintSpecOf(looks).motifs.length > 0 && (
+            <Fold id="motifs" {...fold} disabled={dev} summary={dev ? devNote : fit.motifs.map((m) => t(`garage.motif.${m}`)).join(' + ') || t('garage.motif.none')}>
+              <MotifOptions vehicle={looks} />
+            </Fold>
+          )}
+          <Fold id="glass" {...fold} disabled={dev} summary={dev ? devNote : <Dot color={fit.glass.color} />}>
+            <GlassOptions vehicle={looks} />
+          </Fold>
+        </>
       )}
       <Fold id="hitch" {...fold} summary={summary}>
         {options.rear.length < 2 && !options.gooseneck ? (
@@ -117,9 +299,11 @@ export const VehicleOptions = ({ vehicle, open, onToggle }: Props & { vehicle: V
       </Fold>
       <Fold id="head" {...fold} summary={<Dot color={fit.headColor} />}>
         <ColorChoice label={t('garage.section.head')} value={fit.headColor} palette={HEAD_PALETTE} factory={FACTORY_HEAD} onChange={(headColor) => fitVehicle({ headColor })} />
+        <Choices title={t('garage.lens.smoke')} options={LENS_SMOKES} value={fit.headSmoke} label={smokeName} onPick={(headSmoke) => fitVehicle({ headSmoke })} />
       </Fold>
       <Fold id="tail" {...fold} summary={<Dot color={fit.tailColor} />}>
         <ColorChoice label={t('garage.section.tail')} value={fit.tailColor} palette={TAIL_PALETTE} factory={FACTORY_TAIL} onChange={(tailColor) => fitVehicle({ tailColor })} />
+        <Choices title={t('garage.lens.smoke')} options={LENS_SMOKES} value={fit.tailSmoke} label={smokeName} onPick={(tailSmoke) => fitVehicle({ tailSmoke })} />
       </Fold>
     </>
   )

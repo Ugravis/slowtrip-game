@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial } from 'three'
-import { FACTORY_HEAD, FACTORY_TAIL, UNLIT_SHADE } from '@/game/garage'
+import { FACTORY_HEAD, FACTORY_TAIL, LIT_SMOKE, UNLIT_SHADE } from '@/game/garage'
 import type { TrailerId } from '@/game/trailer'
 import { HEAD_LAMP, LAMP_X, LAMP_Y, bodyBounds, lampLayout, type VehicleId, type VehicleSpec } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
@@ -18,7 +18,17 @@ export interface LampLenses {
   bar: MeshBasicMaterial
 }
 
-export const useLampLenses = (on: boolean, headColor: string = FACTORY_HEAD, tailColor: string = FACTORY_TAIL): LampLenses => {
+/**
+ * Lens materials in the fitted colors. Smoke (0–1) is the share of light the tint takes, keeping the hue: all of it
+ * when unlit, `LIT_SMOKE` of it when lit, the lamp shining through the tint.
+ */
+export const useLampLenses = (
+  on: boolean,
+  headColor: string = FACTORY_HEAD,
+  tailColor: string = FACTORY_TAIL,
+  headSmoke = 0,
+  tailSmoke = 0,
+): LampLenses => {
   const lenses = useMemo(
     () => ({
       head: new MeshBasicMaterial({ color: '#5a5a50' }),
@@ -35,14 +45,17 @@ export const useLampLenses = (on: boolean, headColor: string = FACTORY_HEAD, tai
       lenses.head.color.multiplyScalar(UNLIT_SHADE)
       lenses.tail.color.multiplyScalar(UNLIT_SHADE)
     }
-  }, [on, lenses, headColor, tailColor])
+    const shown = on ? LIT_SMOKE : 1
+    lenses.head.color.multiplyScalar(1 - headSmoke * shown)
+    lenses.tail.color.multiplyScalar(1 - tailSmoke * shown)
+  }, [on, lenses, headColor, tailColor, headSmoke, tailSmoke])
   return lenses
 }
 
 /** A vehicle's lens materials in the colors the garage fitted: a drawn model lights its own lamp parts with them. */
 export const useVehicleLenses = (id: VehicleId, on: boolean): LampLenses => {
   const fit = useFitStore((s) => s.vehicles[id])
-  return useLampLenses(on, fit.headColor, fit.tailColor)
+  return useLampLenses(on, fit.headColor, fit.tailColor, fit.headSmoke, fit.tailSmoke)
 }
 
 /**
@@ -56,15 +69,19 @@ export const Headlights = ({
   tailOnly = false,
   headColor = FACTORY_HEAD,
   tailColor = FACTORY_TAIL,
+  headSmoke = 0,
+  tailSmoke = 0,
 }: {
   spec: VehicleSpec
   on: boolean
   tailOnly?: boolean
   headColor?: string
   tailColor?: string
+  headSmoke?: number
+  tailSmoke?: number
 }) => {
   const layout = useMemo(() => lampLayout(spec, tailOnly), [spec, tailOnly])
-  const lenses = useLampLenses(on, headColor, tailColor)
+  const lenses = useLampLenses(on, headColor, tailColor, headSmoke, tailSmoke)
 
   return (
     <group>
@@ -95,7 +112,7 @@ export const Headlights = ({
 /** A vehicle's lamps, in the colors the garage fitted: only they re-render on a fit change. */
 export const VehicleHeadlights = ({ id, spec, on }: { id: VehicleId; spec: VehicleSpec; on: boolean }) => {
   const fit = useFitStore((s) => s.vehicles[id])
-  return <Headlights spec={spec} on={on} headColor={fit.headColor} tailColor={fit.tailColor} />
+  return <Headlights spec={spec} on={on} headColor={fit.headColor} tailColor={fit.tailColor} headSmoke={fit.headSmoke} tailSmoke={fit.tailSmoke} />
 }
 
 /** A trailer's tail lamps, in the color the garage fitted. */

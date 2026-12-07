@@ -445,6 +445,25 @@
 .garage__fold-head:hover {
   background: rgb(255 255 255 / 0.05);
 }
+/* An option the vehicle cannot show (a test vehicle's paint): greyed out, shut. */
+/* A test vehicle's look: it unfolds to show the options, greyed out and inert. */
+.garage__fold.is-disabled .garage__fold-head {
+  opacity: 0.5;
+}
+.garage__fold.is-disabled .garage__fold-inner {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+/* A theme: its main colors before its name. */
+.garage__chip--theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.garage__theme-dots {
+  display: inline-flex;
+  gap: 2px;
+}
 .garage__fold-summary {
   flex: 1;
   text-align: right;

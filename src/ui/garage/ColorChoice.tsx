@@ -8,13 +8,15 @@ interface Props {
   factory: string
   onChange: (color: string) => void
   label: string
+  /** No swatch picked (the color comes from elsewhere, the body's): `value` only seeds the free picker. */
+  idle?: boolean
 }
 
 /** Lamp color: preset swatches, then a free picker for any other color. */
-export const ColorChoice = ({ value, palette, factory, onChange, label }: Props) => {
+export const ColorChoice = ({ value, palette, factory, onChange, label, idle = false }: Props) => {
   const t = useT()
-  const current = value.toLowerCase()
-  const custom = !palette.some((c) => c.toLowerCase() === current)
+  const current = idle ? '' : value.toLowerCase()
+  const custom = !idle && !palette.some((c) => c.toLowerCase() === current)
   return (
     <div className="garage__colors" role="radiogroup" aria-label={label}>
       {palette.map((c) => (
