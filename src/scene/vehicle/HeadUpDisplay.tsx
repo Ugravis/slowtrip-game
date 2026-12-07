@@ -51,8 +51,8 @@ const SEGMENTS = 10
 const OPACITY = 0.9
 /** The side panels slide out (or back) along the curve in this many seconds. */
 const OPEN_TIME = 0.28
-/** Share of the opening over which a side panel fades in. */
-const FADE_SPAN = 0.6
+/** Share of a side panel's travel over which it fades in, from the moment it shows past the cut. */
+const FADE_SPAN = 0.5
 /** Extend button: dim at rest, full when the pointer is on it. */
 const BUTTON_OPACITY = { rest: 0.55, hover: 1 }
 /** Reach around the button, in screen pixels: a finger is wider than the cursor. */
@@ -123,18 +123,23 @@ interface ScreenProps<R extends object> {
   groupRef?: RefObject<Group | null>
   /** Cut away on its negative side, world space (a side panel shows only once out of the main one). */
   clip?: Plane
+  /** Drawn over everything, the cab included (a side panel stays whole across a windscreen pillar): an x-ray. */
+  xray?: boolean
   read: () => R
   draw: (ctx: CanvasRenderingContext2D, readout: R) => void
 }
 
 /** One panel: a mesh and its canvas texture, redrawn only when what it prints changes (checked ten times a second), never while hidden. */
-const Screen = <R extends object>({ layout, arc, center = 0, width, groupRef, clip, read, draw }: ScreenProps<R>) => {
+const Screen = <R extends object>({ layout, arc, center = 0, width, groupRef, clip, xray = false, read, draw }: ScreenProps<R>) => {
   const assets = usePanelAssets(Math.round((GRID_HEIGHT * width) / layout.height), GRID_HEIGHT, OPACITY)
   const geometry = useMemo(() => createGeometry(layout, arc, layout.height), [layout, arc])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => {
     assets.material.clippingPlanes = clip ? [clip] : null
   }, [assets, clip])
+  useEffect(() => {
+    assets.material.depthTest = !xray
+  }, [assets, xray])
   const ownRef = useRef<Group>(null)
   const ref = groupRef ?? ownRef
 
@@ -309,7 +314,7 @@ const smoothstep = (t: number): number => t * t * (3 - 2 * t)
  * Head-up display above the dashboard, in the driver's own view. Main panel: speed, distance covered,
  * average draw, fuel in cells, parking brake, engine and headlight lamps. Extended (the button beside it,
  * see `useHudStore`): the driveline on its left, the ground's slope and the tires on its right, sliding out
- * from behind it on the same curve; the left panel's driveline badges switch on a press. One mesh and one
+ * from behind it on the same curve, drawn over the cab (x-ray); the left panel's driveline badges switch on a press. One mesh and one
  * canvas texture per panel, the hidden ones neither drawn nor redrawn.
  * Mounted only while the driver looks through their own eyes.
  */
@@ -353,6 +358,8 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
     motion.shown = motion.open
     const e = smoothstep(motion.open)
     let rightEdge = arcs.main.arc / 2
+    // The cut's angle from straight ahead: the side panels' places' inner edge.
+    const clipAt = -(arcs.left.center + arcs.left.arc / 2)
     for (const [ref, arc] of [
       [leftRef, arcs.left],
       [rightRef, arcs.right],
@@ -366,7 +373,10 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
       group.visible = e > 0
       group.rotation.y = -center
       const mesh = group.children[0] as Mesh | undefined
-      if (mesh) (mesh.material as MeshBasicMaterial).opacity = OPACITY * smoothstep(Math.min(1, motion.open / FADE_SPAN))
+      // Fades in only once out past the cut: the travel's first part is hidden behind the main panel.
+      const shows = (clipAt - (arcs.main.arc / 2)) / Math.abs(arc.center - start)
+      const fade = Math.min(1, Math.max(0, (e - shows) / FADE_SPAN))
+      if (mesh) (mesh.material as MeshBasicMaterial).opacity = OPACITY * smoothstep(fade)
     }
     if (buttonRef.current) buttonRef.current.rotation.y = -hudButtonAt(layout, rightEdge)
   })
@@ -417,8 +427,8 @@ export const HeadUpDisplay = ({ id, cockpit, anchor }: Props) => {
     <>
       <group ref={displayRef} position={[layout.eye.x, layout.eye.y, layout.eye.z]} rotation-x={-layout.pitch}>
         <Screen layout={layout} arc={arcs.main.arc} width={HUD_WIDTH} read={readMain} draw={drawMain} />
-        <Screen layout={layout} arc={arcs.left.arc} width={HUD_SIDE_WIDTH} groupRef={leftRef} clip={clips.left.world} read={readDrive} draw={drawDriveHits} />
-        <Screen layout={layout} arc={arcs.right.arc} width={HUD_SIDE_WIDTH} groupRef={rightRef} clip={clips.right.world} read={readTerrain} draw={drawTerrainLabeled} />
+        <Screen layout={layout} arc={arcs.left.arc} width={HUD_SIDE_WIDTH} groupRef={leftRef} clip={clips.left.world} xray read={readDrive} draw={drawDriveHits} />
+        <Screen layout={layout} arc={arcs.right.arc} width={HUD_SIDE_WIDTH} groupRef={rightRef} clip={clips.right.world} xray read={readTerrain} draw={drawTerrainLabeled} />
         <ExtendButton layout={layout} arc={arcs.button.arc} center={arcs.button.center} lift={arcs.buttonLift} meshRef={buttonRef} />
         <DriveBadges panelRef={leftRef} hits={badgeHits} gridWidth={Math.round((GRID_HEIGHT * HUD_SIDE_WIDTH) / layout.height)} ready={opened} />
       </group>

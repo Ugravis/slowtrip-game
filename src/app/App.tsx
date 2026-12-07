@@ -77,6 +77,8 @@ export const App = () => {
   // The garage window takes the whole screen: no HUD under it.
   const inGarage = useGarageStore((s) => s.phase !== 'closed')
   const driving = !onFoot && cameraMode === 'player' && !inGarage
+  // The cockpit's head-up display shows the same: no bottom panel in the driver's own view.
+  const cockpitView = usePlayerStore((s) => s.vehicleView === 'cockpit') && driving
   return (
     <div className="app">
       <GameCanvas />
@@ -88,7 +90,7 @@ export const App = () => {
       {driving && <DamageToast />}
       {driving && <ModeToast />}
       {driving && <WinchPanel touch={isTouch} />}
-      {!onFoot && !inGarage && (
+      {!onFoot && !inGarage && !cockpitView && (
         <div className={`vehicle-hud-row ${isTouch ? 'vehicle-hud-row--touch' : ''}`}>
           <VehicleHud touch={isTouch} />
           <TripHud />
