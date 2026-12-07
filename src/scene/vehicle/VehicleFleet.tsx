@@ -8,6 +8,7 @@ import { ArticulatedVehicleBody } from './ArticulatedVehicleBody'
 import { IndependentVehicleBody } from './IndependentVehicleBody'
 import { TrackedVehicleBody } from './TrackedVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
+import { VehiclePaint } from './VehiclePaint'
 
 interface Props {
   spawn: Vec3
@@ -41,7 +42,11 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Pro
         const kind = spec.kind
         const Body =
           kind === 'independent' ? (spec.articulation ? ArticulatedVehicleBody : IndependentVehicleBody) : kind === 'tracked' ? TrackedVehicleBody : SolidAxleVehicleBody
-        return <Body key={id} id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
+        return (
+          <VehiclePaint key={id} id={id}>
+            <Body id={id} spawn={at} groundAt={groundAt} chassisRef={chassisRefs[id]} />
+          </VehiclePaint>
+        )
       })}
       <HeadlightBeams chassisRefs={chassisRefs} />
     </>

@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import { hotspotsOf, type Pose } from '@/game/garage'
 import type { InteriorSpec } from '@/game/interior'
 import { toWorld } from '@/game/vehicle/attitude'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type SolidAxleSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { BodyModel } from '@/scene/vehicle/BodyModel'
+import { BODY_MODELS } from '@/scene/vehicle/bodyModels'
 import { BodyShell, ShellBoxes } from '@/scene/vehicle/BodyShell'
+import { VehiclePaint } from '@/scene/vehicle/VehiclePaint'
 import { SwingRingView } from '@/scene/vehicle/SlewGroup'
 import { TipperView, tippedVolumes } from '@/scene/vehicle/TipperView'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
@@ -13,7 +16,7 @@ import { ChassisFrame } from '@/scene/vehicle/ChassisFrame'
 import { CockpitView } from '@/scene/vehicle/CockpitView'
 import { Driveline } from '@/scene/vehicle/Driveline'
 import { FuelTankView } from '@/scene/vehicle/FuelTankView'
-import { TrailerTailLights, VehicleHeadlights } from '@/scene/vehicle/Headlights'
+import { TrailerTailLights, VehicleHeadlights, useVehicleLenses } from '@/scene/vehicle/Headlights'
 import { VehicleHitch } from '@/scene/vehicle/HitchView'
 import { IndependentRig } from '@/scene/vehicle/IndependentRig'
 import type { ArticulatedSpec } from '@/scene/vehicle/ArticulatedRig'
@@ -61,7 +64,10 @@ const useHotspots = (pose: Pose | undefined, interior: InteriorSpec | undefined)
   }, [pose, interior])
 }
 
-/** The vehicle as it stands in the hangar, redrawn on the showroom floor with its fitted hitch and lamps. */
+/**
+ * The vehicle as it stands in the hangar, redrawn on the showroom floor with its fitted hitch and lamps; a drawn
+ * vehicle as in the world (its model, the kit's parts, its paint), its doors shut.
+ */
 export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const live = vehicleSims[id]
   const sim = useMemo(() => ({ current: live ? awake(live) : null }), [live])
@@ -69,11 +75,14 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   const lit = useGarageStore((s) => s.lit)
   const dim = useGarageStore((s) => s.focus === 'fitout')
   const lights = useVehicleStore((s) => s.vehicles[id].lights) || lit
+  const lenses = useVehicleLenses(id, lights)
   // A garage layout swaps `spec.interior`: redraw with it.
   const layout = useFitStore((s) => s.vehicles[id].layout)
   const furniture = useFitStore((s) => s.vehicles[id].furnitureColor)
   const chassisRef = useRef<Group>(null)
   const spec = VEHICLES[id].spec
+  const model = BODY_MODELS[id]
+  const kit = spec.parts !== undefined
   useHotspots(poses[0], spec.interior)
   const solid = spec.kind === 'solidAxle' ? (spec as SolidAxleSpec) : null
   const articulated = spec.kind === 'independent' && spec.articulation ? (spec as ArticulatedSpec) : null
@@ -87,12 +96,16 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
   }, [spec])
   if (!live || !poses[0]) return null
   return (
-    <>
+    <VehiclePaint id={id}>
       <Placed pose={poses[0]} groupRef={chassisRef}>
         {/* Faint while the fit-out is the subject; the room and the load bay stay as they are. */}
         <DimGroup dim={dim} again={lights}>
           {articulated ? (
             <ArticulatedFrames spec={articulated} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+          ) : model ? (
+            <Suspense fallback={<BodyShell spec={spec} />}>
+              <BodyModel url={model} lenses={lenses} />
+            </Suspense>
           ) : fixed ? (
             <ShellBoxes volumes={fixed} />
           ) : (
@@ -104,18 +117,19 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
             </TipperView>
           )}
           {spec.kind === 'tracked' && spec.swingRing && <SwingRingView ring={spec.swingRing} />}
-          {solid && <ChassisFrame spec={spec} anchors={springTops} />}
-          <VehicleHeadlights id={id} spec={spec} on={lights} />
-          <FuelTankView id={id} spec={spec} />
-          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} />)}
-          {!articulated && <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />}
-          <VehicleHitch id={id} />
+          {solid && <ChassisFrame spec={spec} anchors={springTops} kit={kit} />}
+          {/* A drawn model's lenses are its own lamp parts. */}
+          {!model && <VehicleHeadlights id={id} spec={spec} on={lights} />}
+          <FuelTankView id={id} spec={spec} kit={kit} />
+          {spec.winches?.map((w) => <WinchView key={w.label} spec={w} kit={kit} />)}
+          {!articulated && <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} kit={kit} />}
+          <VehicleHitch id={id} kit={kit} />
           {spec.kind === 'independent' && !articulated && <IndependentRig spec={spec} sim={sim} />}
-          <CockpitView id={id} cockpit={spec.cockpit} sim={sim} />
+          <CockpitView id={id} cockpit={spec.cockpit} sim={sim} parts={spec.parts} />
           {articulated ? null : spec.kind === 'tracked' ? (
             <TrackedRig spec={spec} sim={sim} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} slew={null} />
           ) : (
-            <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
+            <Driveline spec={spec} sim={sim} chassisRef={chassisRef} axleRefs={solid ? axleRefs : undefined} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} covered={model !== undefined} engine={spec.parts?.engine} />
           )}
         </DimGroup>
         {!tipper && <CargoBayView hold={vehicleCargo[id]} vehicle={id} />}
@@ -125,13 +139,13 @@ export const ShowroomVehicle = ({ id }: { id: VehicleId }) => {
         <DimGroup dim={dim}>
           {solid.axles.map((_, axle) => (
             <Placed key={axle} pose={poses[axle + 1]!} groupRef={axleRefs[axle]}>
-              <SolidAxleAssembly spec={solid} axle={axle} sim={sim} />
+              <SolidAxleAssembly spec={solid} axle={axle} sim={sim} model={model} kit={kit} />
             </Placed>
           ))}
-          <SolidAxleSprings spec={solid} sim={sim} chassisRef={chassisRef} axleRefs={axleRefs} />
+          <SolidAxleSprings spec={solid} sim={sim} chassisRef={chassisRef} axleRefs={axleRefs} kit={kit} />
         </DimGroup>
       )}
-    </>
+    </VehiclePaint>
   )
 }
 
