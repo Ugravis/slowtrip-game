@@ -1,11 +1,10 @@
 
 import bpy, os, bmesh
 ns = {}; exec(bpy.data.texts['slowtrip_lib.py'].as_string(), ns)
-PALETTE = ns['PALETTE']
+PALETTE = ns['PALETTE']; CELLS = ns['CELLS']
 # The repo, from the .blend's own folder (assets/blender/): works on any machine.
 REPO = os.path.normpath(bpy.path.abspath('//../..'))
 OUT = os.path.join(REPO, 'public/models/pickup.glb')
-CELLS = 16
 PAL_M = bpy.data.materials['pickup_palette']; GLASS_M = bpy.data.materials['pickup_glass']
 DOORS = ('frontLeft', 'frontRight', 'rearLeft', 'rearRight', 'tailgate')
 # Nodes of their own: lamp lenses (any shape, the game lights them) and technical parts the game moves
@@ -17,10 +16,19 @@ def run():
     img = next((n.image for n in PAL_M.node_tree.nodes if n.type == 'TEX_IMAGE'), None) if PAL_M.use_nodes else None
     if img is None or not (img.packed_file or os.path.exists(bpy.path.abspath(img.filepath))):
         raise RuntimeError(f"palette image not found: {img.filepath if img else 'none'} (keep it beside the .blend)")
+    # The image follows the palette (src/game/vehicle/palette.json): written, then saved beside the .blend.
+    ns['fill_palette_image'](img)
+    img.save()
     s = bpy.context.scene
     for k in list(s.keys()):
         if k.startswith('door_'): s[k] = 0.0
     s.update_tag(); bpy.context.view_layer.update()
+    # The game draws the palette one-sided: a face seen from behind shows a hole, two coplanar faces z-fight.
+    if not PAL_M.use_backface_culling:
+        raise RuntimeError("pickup_palette: turn Backface Culling on (the game draws it one-sided)")
+    fights = ns['zfight_check']()
+    if fights:
+        raise RuntimeError(f"{len(fights)} z-fighting face pairs, fix them first: {fights[:5]}")
     tmp = bpy.data.collections.new('EXPORT_tmp'); s.collection.children.link(tmp)
     dg = bpy.context.evaluated_depsgraph_get()
 
@@ -37,7 +45,7 @@ def run():
         is_glass = [keys[p.material_index] == 'glass' for p in me.polygons]
         for p in me.polygons:
             k = keys[p.material_index]
-            u = (PALETTE.get(k, PALETTE['paint'])[0] + 0.5) / CELLS if k != 'glass' else 0.5 / CELLS
+            u = ns['palette_u'](k, f'{src.name} face {p.index}') if k != 'glass' else 0.5 / CELLS
             for li in p.loop_indices: uv.data[li].uv = (u, 0.5)
         me.materials.clear()
         if all(is_glass):
@@ -75,6 +83,7 @@ def run():
         bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
                                   export_animations=False, export_cameras=False, export_lights=False, export_extras=False,
                                   export_materials='EXPORT', export_meshopt_compression_enable=True)
+        ns['stamp_palette'](OUT)
         return {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in made}
     finally:
         for o in made:

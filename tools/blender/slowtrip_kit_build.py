@@ -1,5 +1,5 @@
 """Shared parts kit: builds every part in the KIT collection of the current scene (game chassis axes:
-x right, y up, -z forward; Blender (x, -z, y)). Run, then `slowtrip_kit_export.run()` writes parts.glb.
+x right, y up, -z forward; Blender (x, -z, y)). Run, then `slowtrip_kit_export.run(lib)` (`lib`: slowtrip_lib's namespace) writes parts.glb.
 
 Names: <family>_<part>[_<variant>]; the family is the page's tab. Two kinds of parts:
 - anchored: real size, origin on the attach point the spec gives (hitch coupling point, winch fairlead,
@@ -157,25 +157,25 @@ def build():
     fin('cockpit_steer_truck2', b)
     # Seats, fitted: cushion, back (front face toward -z, the driver's back against it), base.
     b = Builder()
-    box(b, (-0.5, -0.5, -0.5), (0.5, 0.15, 0.5), 'interior')
-    box(b, (-0.5, 0.15, -0.3), (-0.36, 0.5, 0.5), 'interior')
-    box(b, (0.36, 0.15, -0.3), (0.5, 0.5, 0.5), 'interior')
+    box(b, (-0.5, -0.5, -0.5), (0.5, 0.15, 0.5), 'seat')
+    box(b, (-0.5, 0.15, -0.3), (-0.36, 0.5, 0.5), 'seat')
+    box(b, (0.36, 0.15, -0.3), (0.5, 0.5, 0.5), 'seat')
     fin('cockpit_seat_bucket_cushion', b)
     b = Builder()
-    box(b, (-0.4, -0.5, -0.1), (0.4, 0.62, 0.5), 'interior')
-    box(b, (-0.5, -0.4, -0.5), (-0.4, 0.5, 0.5), 'interior')
-    box(b, (0.4, -0.4, -0.5), (0.5, 0.5, 0.5), 'interior')
-    box(b, (-0.22, 0.66, 0.0), (0.22, 1.0, 0.5), 'interior')
+    box(b, (-0.4, -0.5, -0.1), (0.4, 0.62, 0.5), 'seat')
+    box(b, (-0.5, -0.4, -0.5), (-0.4, 0.5, 0.5), 'seat')
+    box(b, (0.4, -0.4, -0.5), (0.5, 0.5, 0.5), 'seat')
+    box(b, (-0.22, 0.66, 0.0), (0.22, 1.0, 0.5), 'seat')
     fin('cockpit_seat_bucket_back', b)
     b = Builder()
     box(b, (-0.5, 0.35, -0.5), (0.5, 0.5, 0.5), 'trim')
     box(b, (-0.3, -0.5, -0.35), (0.3, 0.35, 0.35), 'trim')
     fin('cockpit_seat_bucket_base', b)
     b = Builder()
-    prism_x(b, [(-0.5, -0.5), (0.3, -0.5), (0.5, -0.38), (0.5, 0.5), (-0.5, 0.5)], -0.5, 0.5, 'interior')
+    prism_x(b, [(-0.5, -0.5), (0.3, -0.5), (0.5, -0.38), (0.5, 0.5), (-0.5, 0.5)], -0.5, 0.5, 'seat')
     fin('cockpit_seat_bench_cushion', b)
     b = Builder()
-    prism_x(b, [(-0.5, -0.1), (0.5, -0.3), (0.5, 0.5), (-0.5, 0.5)], -0.5, 0.5, 'interior')
+    prism_x(b, [(-0.5, -0.1), (0.5, -0.3), (0.5, 0.5), (-0.5, 0.5)], -0.5, 0.5, 'seat')
     fin('cockpit_seat_bench_back', b)
     b = Builder()
     box(b, (-0.5, -0.5, -0.5), (0.5, 0.5, 0.5), 'trim')
@@ -217,12 +217,13 @@ def build():
     fin('recovery_winch', b)
     # Tow points, standing out toward +z (the rear; the game turns them to their face), ring on the origin.
     b = Builder()
-    torus(b, (0, 0, 0), 0.05, 0.013, 8, 4, 'red', plane='yz')
-    box(b, (-0.06, -0.065, -0.1), (0.06, 0.065, -0.05), 'black')
+    # The mounts (`towMount`) take the body's color in the garage, the shackle its own.
+    torus(b, (0, 0, 0), 0.05, 0.013, 8, 4, 'shackle', plane='yz')
+    box(b, (-0.06, -0.065, -0.1), (0.06, 0.065, -0.05), 'towMount')
     fin('recovery_tow_dring', b)
     b = Builder()
     torus(b, (0, 0, 0), 0.032, 0.008, 8, 4, 'chrome', plane='yz')
-    cyl(b, (0, 0, -0.1), (0, 0, -0.03), 0.011, 6, 'chrome')
+    cyl(b, (0, 0, -0.1), (0, 0, -0.03), 0.011, 6, 'towMount')
     fin('recovery_tow_eye', b)
 
     # --- beacon: origin on the base, lens up (+y); base and lens apart, the game flashes the lens -----------
@@ -266,7 +267,7 @@ def build():
     fin('mech_diff', b)
     # Shafts (propshafts, half-shafts): unit cylinder, radius 1 and length 1 along y, scaled between their ends
     # by the game. Plain grey.
-    b = Builder(); cyl(b, (0, -0.5, 0), (0, 0.5, 0), 1.0, 6, 'rim'); fin('mech_shaft', b)
+    b = Builder(); cyl(b, (0, -0.5, 0), (0, 0.5, 0), 1.0, 6, 'shaft'); fin('mech_shaft', b)
 
     # --- chassis, fitted -----------------------------------------------------------------------------
     # Frame rail: a C channel along z, its web outboard (+x; the game mirrors the left one).
@@ -285,7 +286,7 @@ def build():
     # Spring seat (perch) welded on the beam: a block under a plate.
     b = Builder(); box(b, (-0.3, -0.5, -0.3), (0.3, 0.3, 0.3), 'steel'); box(b, (-0.5, 0.3, -0.5), (0.5, 0.5, 0.5), 'steel'); fin('chassis_spring_seat', b)
     # Coil spring: real radius (8.5 cm wire 1.6 cm), unit height along y: the game stretches it between its seats.
-    b = Builder(); helix(b, 0.085, 0.016, 4, 6, 3, 'red'); fin('chassis_coil', b)
+    b = Builder(); helix(b, 0.085, 0.016, 4, 6, 3, 'spring'); fin('chassis_coil', b)
     # Locating link: unit rod (radius 1, length 1 along y), like the shafts.
     b = Builder(); cyl(b, (0, -0.5, 0), (0, 0.5, 0), 1.0, 4, 'steel'); fin('chassis_link', b)
     # Fuel tanks: a box with chamfered edges, a drum along z.

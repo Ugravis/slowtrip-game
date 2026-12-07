@@ -1,7 +1,7 @@
 """Shared parts kit: every mesh in the KIT collection (named <family>_<part>[_<variant>]), exported to public/models/parts.glb.
 
 Each part is baked at its own origin (its attach point, game chassis axes: x right, y up, -z forward), its
-palette keys turned into UVs on the shared 16x1 palette (`kit_palette`). The layout in the .blend is only for
+palette keys turned into UVs on the shared palette (`kit_palette`). The layout in the .blend is only for
 viewing: positions are not exported. The game picks the variants per vehicle and drives them (see
 src/scene/parts/partsKit.ts).
 """
@@ -11,24 +11,18 @@ LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'slowtrip_lib.py'
 # The repo, from the .blend's own folder (assets/blender/): works on any machine.
 REPO = os.path.normpath(bpy.path.abspath('//../..'))
 OUT = os.path.join(REPO, 'public/models/parts.glb')
-CELLS = 16
 # Parts the game textures itself: cylindrical UVs instead of palette cells.
 CYLINDER_UV: set = set()
 
 
-def palette_material(PALETTE):
+def palette_material(PALETTE, CELLS, fill):
+    """The kit's palette material; its image (packed in the .blend) rewritten from the palette on every run."""
+    img = bpy.data.images.get('kit_palette.png') or bpy.data.images.new('kit_palette.png', CELLS, 1)
+    fill(img)
+    img.pack()
     m = bpy.data.materials.get('kit_palette')
     if m:
         return m
-    img = bpy.data.images.get('kit_palette.png') or bpy.data.images.new('kit_palette.png', CELLS, 1)
-    px = [0.0] * (CELLS * 4)
-    for key, (cell, hexa) in PALETTE.items():
-        h = hexa.lstrip('#')
-        for i in range(3):
-            px[cell * 4 + i] = int(h[2 * i:2 * i + 2], 16) / 255
-        px[cell * 4 + 3] = 1.0
-    img.pixels = px
-    img.pack()
     m = bpy.data.materials.new('kit_palette')
     m.use_nodes = True
     nt = m.node_tree
@@ -41,8 +35,9 @@ def palette_material(PALETTE):
     return m
 
 
-def run(PALETTE):
-    pal = palette_material(PALETTE)
+def run(lib):
+    """`lib`: slowtrip_lib's namespace (its palette, image fill, cell u and .glb stamp)."""
+    pal = palette_material(lib['PALETTE'], lib['CELLS'], lib['fill_palette_image'])
     tmp = bpy.data.collections.new('EXPORT_tmp')
     bpy.context.scene.collection.children.link(tmp)
     dg = bpy.context.evaluated_depsgraph_get()
@@ -53,7 +48,7 @@ def run(PALETTE):
             if src.type != 'MESH':
                 continue
             me = bpy.data.meshes.new_from_object(src.evaluated_get(dg), depsgraph=dg)
-            keys = [(m.name[4:] if m and m.name.startswith('pal_') else 'black') for m in me.materials]
+            keys = [(m.name[4:] if m and m.name.startswith('pal_') else None) for m in me.materials]
             while me.uv_layers:
                 me.uv_layers.remove(me.uv_layers[0])
             uv = me.uv_layers.new(name='UVMap')
@@ -73,7 +68,7 @@ def run(PALETTE):
                         uv.data[li].uv = t
             else:
                 for p in me.polygons:
-                    u = (PALETTE.get(keys[p.material_index], PALETTE['black'])[0] + 0.5) / CELLS
+                    u = lib['palette_u'](keys[p.material_index] if keys else None, f'{src.name} face {p.index}')
                     for li in p.loop_indices:
                         uv.data[li].uv = (u, 0.5)
             me.materials.clear()
@@ -92,6 +87,7 @@ def run(PALETTE):
         bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True,
                                   export_animations=False, export_cameras=False, export_lights=False, export_extras=False,
                                   export_materials='EXPORT', export_meshopt_compression_enable=True)
+        lib['stamp_palette'](OUT)
         return {o.name: len(o.data.polygons) for o, _ in made}
     finally:
         for o, src in made:

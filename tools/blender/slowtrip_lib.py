@@ -1,27 +1,56 @@
 
-import bpy, bmesh, math
+import bpy, bmesh, math, json, os
 from mathutils import Vector, Matrix
 
-# Palette: key -> (cell index, hex). Cell index = column in the 16x1 palette texture.
-PALETTE = {
-    'paint':   (0,  '#a8432e'),
-    'black':   (1,  '#1b1c1f'),
-    'trim':    (2,  '#3a3d42'),
-    'chrome':  (3,  '#b9bec5'),
-    'lamp':    (4,  '#f3efdc'),
-    'red':     (5,  '#c0212b'),
-    'amber':   (6,  '#e8901c'),
-    'grille':  (7,  '#121315'),
-    'liner':   (8,  '#2b2b2d'),
-    'under':   (9,  '#202022'),
-    'plate':   (10, '#e9e9e4'),
-    'interior':(11, '#4a4a4f'),
-    'tyre':    (12, '#18181a'),
-    'rim':     (13, '#8e939a'),
-    # Mechanical parts: painted steel (frame, axle, engine block) and cast aluminium (cases, heads).
-    'steel':   (14, '#5d636b'),
-    'alu':     (15, '#a7abaf'),
-}
+# Palette: key -> (cell index, hex). Cell index = column in the CELLS x 1 palette texture. The one source is
+# the game's src/game/vehicle/palette.json (also the roughness and metalness the game gives each cell); the
+# repo is found from the .blend's own folder (assets/blender/).
+_PALETTE_JSON = os.path.join(os.path.normpath(bpy.path.abspath('//../..')), 'src/game/vehicle/palette.json')
+with open(_PALETTE_JSON) as _f:
+    _pal = json.load(_f)
+CELLS = _pal['cells']
+PALETTE = {k: (v['cell'], v['color']) for k, v in _pal['keys'].items()}
+
+
+def fill_palette_image(img):
+    """Writes PALETTE into `img` (resized to CELLS x 1); unused cells black."""
+    if tuple(img.size) != (CELLS, 1):
+        img.scale(CELLS, 1)
+    px = [0.0, 0.0, 0.0, 1.0] * CELLS
+    for cell, hexa in PALETTE.values():
+        h = hexa.lstrip('#')
+        for i in range(3):
+            px[cell * 4 + i] = int(h[2 * i:2 * i + 2], 16) / 255
+    img.pixels = px
+    img.update()
+
+def palette_u(key, where=''):
+    """The u of a palette key's cell center. An unknown key stops the export: it would read some other cell."""
+    if key not in PALETTE:
+        raise KeyError(f"unknown palette key {key!r}{' in ' + where if where else ''}: add it to palette.json or fix the face's material")
+    return (PALETTE[key][0] + 0.5) / CELLS
+
+
+def stamp_palette(path):
+    """Writes the palette's layout (key -> cell) into the exported .glb's `asset.extras.palette`: the game's tests
+    compare it with palette.json, so a palette changed without re-exporting fails them."""
+    import struct
+    with open(path, 'rb') as f:
+        data = f.read()
+    magic, version, _ = struct.unpack_from('<III', data, 0)
+    size, kind = struct.unpack_from('<II', data, 12)
+    if magic != 0x46546C67 or kind != 0x4E4F534A:
+        raise RuntimeError(f'not a glb: {path}')
+    doc = json.loads(data[20:20 + size])
+    doc.setdefault('asset', {}).setdefault('extras', {})['palette'] = {
+        'cells': CELLS, 'keys': {k: c for k, (c, _) in sorted(PALETTE.items())}}
+    chunk = json.dumps(doc, separators=(',', ':')).encode()
+    chunk += b' ' * (-len(chunk) % 4)
+    rest = data[20 + size:]
+    out = struct.pack('<III', magic, version, 12 + 8 + len(chunk) + len(rest)) + struct.pack('<II', len(chunk), kind) + chunk + rest
+    with open(path, 'wb') as f:
+        f.write(out)
+
 
 def srgb(h):
     h = h.lstrip('#')
@@ -167,10 +196,12 @@ def obox(b, center, size, rx, key):
     for idx in ([0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[3,0,4,7],[1,2,6,5]):
         b.face([V[i] for i in idx], key)
 
-def zfight_check(prefixes=('body_', 'lamp_', 'door_', 'flap_'), skip=('body_glass',), tol=0.002):
-    """Faces of different materials lying in the same plane, facing the same way and overlapping: they z-fight in
-    game. Axis-aligned faces only (most of a low-poly body). Returns (object, face, material) pairs to fix."""
+def zfight_check(prefixes=('body_', 'lamp_', 'door_', 'flap_'), skip=('body_glass',), tol=0.0015, min_overlap=1e-5, back_to_back=False):
+    """Faces of different materials lying in the same plane and overlapping: they z-fight in game. Any plane. The
+    game draws the palette one-sided (`use_backface_culling`): back to back faces are fine, unless `back_to_back`.
+    Doors as they stand (shut them first). Returns (object, face, material) pairs to fix."""
     from collections import defaultdict
+    from mathutils import Vector
     faces = []
     for o in bpy.data.objects:
         if o.type != 'MESH' or not o.name.startswith(prefixes) or o.name in skip or not o.material_slots:
@@ -179,20 +210,55 @@ def zfight_check(prefixes=('body_', 'lamp_', 'door_', 'flap_'), skip=('body_glas
         for pi, p in enumerate(o.data.polygons):
             vs = [mw @ o.data.vertices[i].co for i in p.vertices]
             n = (R @ p.normal).normalized()
-            ax = max(range(3), key=lambda k: abs(n[k]))
-            if abs(n[ax]) < 0.95:
+            if n.length < 0.5:
                 continue
-            faces.append((o.name, pi, o.material_slots[p.material_index].material.name, ax, sum(v[ax] for v in vs) / len(vs),
-                          [min(v[k] for v in vs) for k in range(3)], [max(v[k] for v in vs) for k in range(3)], n[ax] > 0))
+            # One orientation per plane: back to back faces share it.
+            ax = max(range(3), key=lambda k: abs(n[k]))
+            flip = n[ax] < 0
+            if flip:
+                n = -n
+            mat = o.material_slots[p.material_index].material
+            faces.append((o.name, pi, mat.name if mat else '', n, n.dot(vs[0]), vs, flip))
+    # Buckets by plane, each face also in its neighbors' (a plane near a bucket edge).
+    def key(n, d):
+        return (round(n.x, 1), round(n.y, 1), round(n.z, 1), round(d / (tol * 4)))
     planes = defaultdict(list)
     for f in faces:
-        planes[(f[3], round(f[4], 2))].append(f)
+        for k in {key(f[3], f[4] - tol), key(f[3], f[4] + tol)}:
+            planes[k].append(f)
+
+    def project(f, u, v):
+        return [(p.dot(u), p.dot(v)) for p in f[5]]
+
+    def overlap(pa, pb):
+        """Overlap depth of two convex polygons (separating axis): 0 when apart or only touching."""
+        depth = float('inf')
+        for poly in (pa, pb):
+            for i in range(len(poly)):
+                x0, y0 = poly[i]; x1, y1 = poly[(i + 1) % len(poly)]
+                ax_, ay_ = y0 - y1, x1 - x0
+                ln = (ax_ * ax_ + ay_ * ay_) ** 0.5
+                if ln < 1e-9:
+                    continue
+                ax_ /= ln; ay_ /= ln
+                a = [x * ax_ + y * ay_ for x, y in pa]; b = [x * ax_ + y * ay_ for x, y in pb]
+                depth = min(depth, min(max(a), max(b)) - max(min(a), min(b)))
+                if depth <= tol:
+                    return 0.0
+        return depth
+
     pairs = []
+    seen = set()
     for fs in planes.values():
         for i, a in enumerate(fs):
             for c in fs[i + 1:]:
-                if abs(a[4] - c[4]) > tol or a[2] == c[2] or a[7] != c[7]:
+                if a[2] == c[2] or (a[0], a[1], c[0], c[1]) in seen:
                     continue
-                if all(min(a[6][j], c[6][j]) - max(a[5][j], c[5][j]) > tol for j in range(3) if j != a[3]):
+                if a[3].dot(c[3]) < 0.999 or abs(a[4] - c[4]) > tol or (a[6] != c[6] and not back_to_back):
+                    continue
+                n = a[3]
+                u = n.cross(Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))).normalized(); v = n.cross(u)
+                if overlap(project(a, u, v), project(c, u, v)) > min_overlap:
+                    seen.add((a[0], a[1], c[0], c[1]))
                     pairs.append(((a[0], a[1], a[2]), (c[0], c[1], c[2])))
     return pairs
