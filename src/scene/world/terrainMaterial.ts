@@ -12,6 +12,8 @@ export interface TerrainOverlayUniforms {
   uBands: { value: [number, number, number, number] }
   uContours: { value: number }
   uContourStep: { value: number }
+  uSeasonColor: { value: Color }
+  uSeasonMix: { value: number }
 }
 
 const VERTEX_HEAD = /* glsl */ `
@@ -30,6 +32,8 @@ uniform float uBiomeMode; // 0 off, 1 gradient, 2 solid
 uniform vec4 uBands; // mountainStart, mountainFull, lakeStart, lakeFull
 uniform float uContours;
 uniform float uContourStep;
+uniform vec3 uSeasonColor;
+uniform float uSeasonMix;
 uniform vec3 uPlainsColor;
 uniform vec3 uMountainColor;
 uniform vec3 uLakeColor;
@@ -44,6 +48,7 @@ float isoLine(float v, float widthPx) {
 `
 const FRAGMENT_TINT = /* glsl */ `
 #include <color_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, uSeasonColor, uSeasonMix);
 if (uBiomeMode > 0.5 && uBiomeMode < 1.5) {
   float m = smoothstep(uBands.x, uBands.y, vBiome);
   float l = smoothstep(uBands.z, uBands.w, -vBiome);
@@ -75,6 +80,8 @@ export const createTerrainMaterial = (): { material: MeshLambertMaterial; unifor
     uBands: { value: [0, 1, 0, 1] },
     uContours: { value: 0 },
     uContourStep: { value: 5 },
+    uSeasonColor: { value: new Color() },
+    uSeasonMix: { value: 0 },
   }
   const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
   material.onBeforeCompile = (shader) => {
@@ -93,6 +100,14 @@ export const createTerrainMaterial = (): { material: MeshLambertMaterial; unifor
   material.customProgramCacheKey = () => 'terrain-overlays'
   return { material, uniforms }
 }
+
+/** Ground color of each season, mixed over the natural one. */
+export const SEASON_GROUND = {
+  spring: { color: '#6fae4a', mix: 0.15 },
+  summer: { color: '#000000', mix: 0 },
+  autumn: { color: '#a8782f', mix: 0.3 },
+  winter: { color: '#e8eef2', mix: 0.65 },
+} as const
 
 export const bandsToUniform = (b: BiomeBands): [number, number, number, number] => [
   b.mountainStart,

@@ -1,6 +1,7 @@
 import { BLUEPRINTS_PATH, PAINT_PATH, PARTS_PATH } from '@/app/routes'
 import type { MapId } from '@/state/mapStorage'
 import { useDebugStore, type CameraMode } from '@/state/debugStore'
+import { ClimateRow } from './ClimateRow'
 
 const MAPS: { id: MapId; label: string }[] = [
   { id: 'world', label: 'World' },
@@ -32,6 +33,7 @@ export const QuickPanel = () => {
     <div className="quick-panel">
       <Row label="map" options={MAPS} value={map} onPick={setMap} />
       <Row label="camera" options={CAMERAS.map((id) => ({ id, label: id }))} value={cameraMode} onPick={setCameraMode} />
+      <ClimateRow />
       <div className="quick-panel__row">
         <span className="quick-panel__label">pages</span>
         <div className="quick-panel__options">

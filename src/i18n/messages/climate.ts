@@ -1,0 +1,38 @@
+/** Climate row of the quick panel and its settings. */
+export const climateEn = {
+  'climate.title': 'Climate',
+  'climate.season': 'Season',
+  'climate.spring': 'Spring',
+  'climate.summer': 'Summer',
+  'climate.autumn': 'Autumn',
+  'climate.winter': 'Winter',
+  'climate.hour': 'Time',
+  'climate.cycle': 'Day length',
+  'climate.minutes': '{minutes} min',
+  'climate.dawn': 'Dawn',
+  'climate.noon': 'Noon',
+  'climate.dusk': 'Dusk',
+  'climate.night': 'Night',
+  'climate.pause': 'Stop time',
+  'climate.resume': 'Resume time',
+  'climate.settings': 'Climate settings',
+}
+
+export const climateFr: Record<keyof typeof climateEn, string> = {
+  'climate.title': 'Climat',
+  'climate.season': 'Saison',
+  'climate.spring': 'Printemps',
+  'climate.summer': 'Été',
+  'climate.autumn': 'Automne',
+  'climate.winter': 'Hiver',
+  'climate.hour': 'Heure',
+  'climate.cycle': 'Durée d’un cycle',
+  'climate.minutes': '{minutes} min',
+  'climate.dawn': 'Aube',
+  'climate.noon': 'Midi',
+  'climate.dusk': 'Soir',
+  'climate.night': 'Nuit',
+  'climate.pause': 'Arrêter le temps',
+  'climate.resume': 'Relancer le temps',
+  'climate.settings': 'Réglages du climat',
+}
