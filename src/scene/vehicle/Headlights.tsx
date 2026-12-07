@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { MeshBasicMaterial } from 'three'
+import { MeshLambertMaterial } from 'three'
 import { FACTORY_HEAD, FACTORY_TAIL, LIT_SMOKE, UNLIT_SHADE } from '@/game/garage'
 import type { TrailerUnitId } from '@/game/trailer'
 import { HEAD_LAMP, LAMP_X, LAMP_Y, bodyBounds, lampLayout, type VehicleUnitId, type VehicleSpec } from '@/game/vehicle'
@@ -11,11 +11,15 @@ export const headLampPosition = (spec: VehicleSpec, side: -1 | 1): { x: number; 
   return head ? { x: side * head.x, y: head.y, z: head.z } : { x: side * LAMP_X, y: spec.lampY ?? LAMP_Y, z: bodyBounds(spec).min.z }
 }
 
-/** Lens materials (head, tail, the tail lamps' bar), in the fitted colors; unlit, a darker shade of them. */
+/**
+ * Lens materials (head, tail, the tail lamps' bar), in the fitted colors; unlit, a darker shade of them. Lit, the color
+ * is emitted; unlit, the scene's lights shade it, so an unlit lamp goes dark at night. Switching only changes
+ * uniforms: no shader rebuilt.
+ */
 export interface LampLenses {
-  head: MeshBasicMaterial
-  tail: MeshBasicMaterial
-  bar: MeshBasicMaterial
+  head: MeshLambertMaterial
+  tail: MeshLambertMaterial
+  bar: MeshLambertMaterial
 }
 
 /**
@@ -31,9 +35,9 @@ export const useLampLenses = (
 ): LampLenses => {
   const lenses = useMemo(
     () => ({
-      head: new MeshBasicMaterial({ color: '#5a5a50' }),
-      tail: new MeshBasicMaterial({ color: '#4a1010' }),
-      bar: new MeshBasicMaterial({ color: '#2b2e33' }),
+      head: new MeshLambertMaterial({ color: '#5a5a50' }),
+      tail: new MeshLambertMaterial({ color: '#4a1010' }),
+      bar: new MeshLambertMaterial({ color: '#2b2e33' }),
     }),
     [],
   )
@@ -48,6 +52,12 @@ export const useLampLenses = (
     const shown = on ? LIT_SMOKE : 1
     lenses.head.color.multiplyScalar(1 - headSmoke * shown)
     lenses.tail.color.multiplyScalar(1 - tailSmoke * shown)
+    for (const m of [lenses.head, lenses.tail]) {
+      if (on) {
+        m.emissive.copy(m.color)
+        m.color.setRGB(0, 0, 0)
+      } else m.emissive.setRGB(0, 0, 0)
+    }
   }, [on, lenses, headColor, tailColor, headSmoke, tailSmoke])
   return lenses
 }

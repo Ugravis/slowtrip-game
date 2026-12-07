@@ -6,14 +6,23 @@ import { Color, type MeshStandardMaterial } from 'three'
  * prefiltering). It feeds the specular radiance only: metal and gloss pick it up through their Fresnel, the matte
  * diffuse is left as the lights make it. Rougher surfaces see a flatter average.
  *
- * The colors are uniforms shared by every painted material: the day and night cycle will set them (and the
- * intensity) once a frame, no shader rebuilt.
+ * The colors are uniforms shared by every painted material: the day and night cycle sets them once a frame
+ * (Lighting), no shader rebuilt.
  */
+export const DAY_REFLECTION = { ground: new Color('#2a2219'), horizon: new Color('#dce9f2'), zenith: new Color('#5d8fc2') }
+
 export const SKY_REFLECTION = {
-  skyGround: { value: new Color('#2a2219') },
-  skyHorizon: { value: new Color('#dce9f2') },
-  skyZenith: { value: new Color('#5d8fc2') },
+  skyGround: { value: DAY_REFLECTION.ground.clone() },
+  skyHorizon: { value: DAY_REFLECTION.horizon.clone() },
+  skyZenith: { value: DAY_REFLECTION.zenith.clone() },
   skyIntensity: { value: 1 },
+}
+
+/** Back to the daylight reflection, for the scenes without a clock (garage showroom). */
+export const resetSkyReflection = (): void => {
+  SKY_REFLECTION.skyGround.value.copy(DAY_REFLECTION.ground)
+  SKY_REFLECTION.skyHorizon.value.copy(DAY_REFLECTION.horizon)
+  SKY_REFLECTION.skyZenith.value.copy(DAY_REFLECTION.zenith)
 }
 
 const PARS = /* glsl */ `

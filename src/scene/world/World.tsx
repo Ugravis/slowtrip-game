@@ -2,6 +2,7 @@ import { createRef, useCallback, useLayoutEffect, useMemo, useRef, type RefObjec
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
 import { FLEET_SPAWN, PROD_SPAWN, VEHICLE_UNITS, type SpawnLayout, type VehicleUnitId } from '@/game/vehicle'
+import { LAB_TREES, WORLD_TREES } from '@/game/climate'
 import { sampleHeight } from '@/game/world/terrain'
 import { LAB_START, buildLab } from '@/game/world/lab'
 import { getTestLab, labHeightAt } from '@/game/world/testLab'
@@ -23,6 +24,7 @@ import { ParkingSigns } from './ParkingSigns'
 import { SpawnMarker } from './SpawnMarker'
 import { Terrain } from './Terrain'
 import { TestLab } from './testLab/TestLab'
+import { Trees } from './Trees'
 import { useTerrain } from './useTerrain'
 import { Water } from './Water'
 import { InteractionMarkers } from './InteractionMarkers'
@@ -96,6 +98,7 @@ const TerrainMap = () => {
     <>
       <Terrain data={terrain} />
       {biomeView === 'off' && <Water level={terrain.config.waterLevel} size={map.size} />}
+      <Trees spots={WORLD_TREES} origin={map.spawn} groundAt={groundAt} />
       <Actors spawn={spawn} groundAt={groundAt} size={map.size} layouts={PROD_LAYOUTS} />
     </>
   )
@@ -108,6 +111,7 @@ const TestLabMap = () => {
   return (
     <>
       <TestLab layout={layout} />
+      <Trees spots={LAB_TREES} groundAt={groundAt} />
       <Actors spawn={layout.spawn} groundAt={groundAt} size={layout.size} />
     </>
   )
