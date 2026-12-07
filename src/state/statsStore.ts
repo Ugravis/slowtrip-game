@@ -1,4 +1,4 @@
-import { Odometer, VEHICLE_IDS, sumTrips, tripOf, type Trip, type VehicleId } from '@/game/vehicle'
+import { Odometer, VEHICLE_UNITS, perVehicle, sumTrips, tripOf, type Trip, type VehicleUnitId } from '@/game/vehicle'
 import { usePauseStore } from './pauseStore'
 import { vehicleFuel } from './vehicleStore'
 
@@ -6,8 +6,7 @@ import { vehicleFuel } from './vehicleStore'
  * Each vehicle's odometer, stepped with the physics, so kept out of React state like the fuel; the HUD,
  * the garage and the pause menu poll it. Kept across hot updates.
  */
-export const vehicleOdometers: Record<VehicleId, Odometer> =
-  import.meta.hot?.data.odometers ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new Odometer()])) as Record<VehicleId, Odometer>)
+export const vehicleOdometers: Record<VehicleUnitId, Odometer> = import.meta.hot?.data.odometers ?? perVehicle(() => new Odometer())
 if (import.meta.hot) import.meta.hot.data.odometers = vehicleOdometers
 
 /** Seconds of game played: the garage counts, the pause menu does not. */
@@ -33,14 +32,14 @@ export const startPlayClock = (): (() => void) => {
 }
 
 /** What `id` has done since the game began. */
-export const vehicleTrip = (id: VehicleId): Trip => tripOf(vehicleOdometers[id], vehicleFuel[id])
+export const vehicleTrip = (id: VehicleUnitId): Trip => tripOf(vehicleOdometers[id], vehicleFuel[id])
 
 /** What the whole fleet has done since the game began. */
-export const fleetTrip = (): Trip => sumTrips(VEHICLE_IDS.map(vehicleTrip))
+export const fleetTrip = (): Trip => sumTrips(VEHICLE_UNITS.map(vehicleTrip))
 
 /** A new game: odometers, fuel totals and the clock back to zero. */
 export const resetStats = (): void => {
-  for (const id of VEHICLE_IDS) {
+  for (const id of VEHICLE_UNITS) {
     vehicleOdometers[id].reset()
     vehicleFuel[id].resetTotals()
   }

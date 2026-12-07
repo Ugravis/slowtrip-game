@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/game/core/math'
-import type { VehicleId } from '@/game/vehicle'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { InteractableZone, type Interactor, type ZoneOffer } from './interactableZone'
 
 /** Entering the garage needs the vehicle at rest: below this speed, in m/s. */
@@ -23,7 +23,7 @@ export class GarageZone extends InteractableZone {
   constructor(
     id: string,
     center: Vec3,
-    private readonly onOpen: (vehicle: VehicleId) => void,
+    private readonly onOpen: (vehicle: VehicleUnitId) => void,
   ) {
     super(id, center, GARAGE_REACH)
   }

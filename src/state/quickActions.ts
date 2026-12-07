@@ -1,7 +1,7 @@
 import { NEUTRAL_AXES, inputManager, type InputAction } from '@/game/input'
-import { TRAILERS } from '@/game/trailer'
-import { PRESSURE_PRESETS, VEHICLES, slewControlOf, swingRingOf } from '@/game/vehicle'
-import type { MessageKey, Translate } from '@/i18n'
+import { PRESSURE_PRESETS, slewControlOf, swingRingOf } from '@/game/vehicle'
+import { trailerName, useLangStore, type MessageKey, type Translate } from '@/i18n'
+import { trailerSpecs, vehicleSpecs } from './liveSpecs'
 import { useDebugStore } from './debugStore'
 import { usePlayerStore } from './playerStore'
 import {
@@ -119,7 +119,7 @@ const shortcut = (id: string, icon: QuickIcon, key: string, label: (t: Translate
 const mechanics = (): QuickAction[] => {
   const { active, vehicles, setDrivetrain, setRearSteer, setTirePressure } = useVehicleStore.getState()
   const toggles = vehicles[active]
-  const { spec } = VEHICLES[active]
+  const spec = vehicleSpecs[active]
   const list: QuickAction[] = []
   if (spec.driveline.allWheelDrive) {
     list.push({ id: 'awd', group: 'mechanics', icon: 'awd', label: (t) => t('hud.allWheelDrive'), on: toggles.allWheelDrive, run: () => setDrivetrain({ allWheelDrive: !toggles.allWheelDrive }) })
@@ -157,7 +157,7 @@ const mechanics = (): QuickAction[] => {
   const { coupled, offer, stopped, ramps, onDeck, strapped } = useTrailerStore.getState()
   const stopFirst: MessageKey | undefined = stopped ? undefined : 'trailer.stopFirst'
   if (coupled) {
-    if (TRAILERS[coupled].spec.carrier) {
+    if (trailerSpecs[coupled].carrier) {
       const rampsOut = ramps === 'down' || ramps === 'lowering'
       list.push(
         rampsOut
@@ -179,7 +179,7 @@ const mechanics = (): QuickAction[] => {
     }
     list.push({ id: 'uncouple', group: 'mechanics', icon: 'uncouple', label: (t) => t('trailer.uncouple'), disabled: stopFirst, run: () => uncoupleActive(active) })
   } else if (offer) {
-    list.push({ id: 'couple', group: 'mechanics', icon: 'couple', label: (t) => t('trailer.couple', { trailer: t(`trailer.${offer}`) }), run: () => coupleOffered(active) })
+    list.push({ id: 'couple', group: 'mechanics', icon: 'couple', label: (t) => t('trailer.couple', { trailer: trailerName(useLangStore.getState().lang, offer) }), run: () => coupleOffered(active) })
   }
   return list
 }
@@ -210,7 +210,7 @@ export const quickActions = (): QuickAction[] => {
   // No key: lit with the engine, switched from here only.
   const beacon = vehicleBeacon[active]
   if (beacon) list.push({ id: 'beacon', group: 'shortcuts', icon: 'beacon', label: (t) => t('quick.beacon'), on: beacon.on, run: () => beacon.toggle() })
-  if (VEHICLES[active].spec.winches?.length) list.push(shortcut('winch', 'winch', 'T', (t) => t('winch.title'), 'toggleWinch'))
+  if (vehicleSpecs[active].winches?.length) list.push(shortcut('winch', 'winch', 'T', (t) => t('winch.title'), 'toggleWinch'))
   list.push(
     shortcut('view', 'view', 'V', (t) => t('quick.view'), 'toggleView'),
     shortcut('upright', 'upright', 'R', (t) => t('quick.upright'), 'resetVehicle'),

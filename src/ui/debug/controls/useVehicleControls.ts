@@ -1,23 +1,24 @@
 import { folder, useControls } from 'leva'
 import { useEffect } from 'react'
-import { VEHICLES, type VehicleId, type VehicleTuning } from '@/game/vehicle'
+import { modelOf, type VehicleTuning, type VehicleUnitId } from '@/game/vehicle'
 import { setDevCargo, vehicleCargo } from '@/state/cargoStore'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleDamage, vehicleFuel } from '@/state/vehicleStore'
 import { onEdit, onPanelEdit } from './levaUtils'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
-const schema = (id: VehicleId) => {
-  const tuning = useDebugStore.getState().vehicle[id]
+const schema = (id: VehicleUnitId) => {
+  const tuning = useDebugStore.getState().vehicle[modelOf(id)]
   const num = (key: TunedKey, min: number, max: number, step: number, label?: string) => ({
     value: tuning[key],
     min,
     max,
     step,
     label,
-    onChange: onEdit<number>((v) => useDebugStore.getState().setVehicle(id, { [key]: v })),
+    onChange: onEdit<number>((v) => useDebugStore.getState().setVehicle(modelOf(id), { [key]: v })),
   })
   return {
-    tuning: { value: VEHICLES[id].spec.name, editable: false },
+    tuning: { value: vehicleSpecs[id].name, editable: false },
     Fuel: folder({
       // Follows the tank (see `liveInputs`): it keeps draining meanwhile.
       fuel: {
@@ -25,7 +26,7 @@ const schema = (id: VehicleId) => {
         min: 0,
         max: 100,
         step: 1,
-        label: `fuel % (${VEHICLES[id].spec.fuel.capacity} L)`,
+        label: `fuel % (${vehicleSpecs[id].fuel.capacity} L)`,
         onChange: onPanelEdit<number>((v) => vehicleFuel[id].setShare(v / 100)),
       },
       fuelScale: {
@@ -53,10 +54,10 @@ const schema = (id: VehicleId) => {
       load: {
         value: liveInputs(id).load,
         min: 0,
-        max: VEHICLES[id].spec.cargo?.maxMass ?? 0,
+        max: vehicleSpecs[id].cargo?.maxMass ?? 0,
         step: 10,
         label: 'load kg',
-        disabled: !VEHICLES[id].spec.cargo,
+        disabled: !vehicleSpecs[id].cargo,
         onChange: onPanelEdit<number>((v) => setDevCargo(id, v)),
       },
       leveling: {
@@ -109,9 +110,9 @@ export const useVehicleControls = (): void => {
   const [, set] = useControls('Vehicle', () => schema(active), [active])
   // Leva keeps the values of inputs it already knows: push the new vehicle's ones.
   useEffect(() => {
-    const t = useDebugStore.getState().vehicle[active]
+    const t = useDebugStore.getState().vehicle[modelOf(active)]
     // Leva types the nested inputs out of the top-level keys: spread like the tuning.
-    set({ ...pick(t, TUNED_KEYS), ...liveInputs(active), tuning: VEHICLES[active].spec.name })
+    set({ ...pick(t, TUNED_KEYS), ...liveInputs(active), tuning: vehicleSpecs[active].name })
   }, [active, set])
   // Fuel, damage and load change in play: the sliders follow, pushed only when a shown value moves.
   useEffect(() => {
@@ -131,7 +132,7 @@ export const useVehicleControls = (): void => {
 const LIVE_MS = 250
 
 /** Slider values the game moves on its own: fuel %, damage points, load kg. */
-const liveInputs = (id: VehicleId) => ({
+const liveInputs = (id: VehicleUnitId) => ({
   fuel: Math.round((vehicleFuel[id].level / vehicleFuel[id].spec.capacity) * 100),
   damage: Math.round(vehicleDamage[id].points),
   load: Math.round(vehicleCargo[id].mass),

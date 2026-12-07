@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Edges } from '@react-three/drei'
 import { BoxGeometry, MeshStandardMaterial, type Mesh } from 'three'
 import type { CargoHold } from '@/game/cargo'
-import { TRAILERS, bedLoadable } from '@/game/trailer'
-import type { VehicleId } from '@/game/vehicle'
+import { bedLoadable } from '@/game/trailer'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { useCargoStore } from '@/state/cargoStore'
 import { trailerOf, useTrailerStore } from '@/state/trailerStore'
 import { BOX_EDGE_WIDTH } from './materials'
+import { trailerSpecs } from '@/state/liveSpecs'
 
 const LOAD_COLOR = '#c9a46a'
 /** The load sits this much inside the shell, so both faces never overlap. */
@@ -17,12 +18,12 @@ const INSET = 0.97
  * `CargoHold.share`). One mesh scaled when the hold changes: no geometry rebuilt, nothing per frame.
  * A `vehicle`'s bay taken by a gooseneck trailer's ball shows no edges: nothing goes in.
  */
-export const CargoBayView = ({ hold, vehicle }: { hold: CargoHold; vehicle?: VehicleId }) => {
+export const CargoBayView = ({ hold, vehicle }: { hold: CargoHold; vehicle?: VehicleUnitId }) => {
   const bay = hold.bay
   // Re-read on every coupling change (the store publishes them).
   const locked = useTrailerStore(() => {
     const towed = vehicle ? trailerOf(vehicle) : null
-    return towed !== null && !bedLoadable(TRAILERS[towed].spec.coupler.kind)
+    return towed !== null && !bedLoadable(trailerSpecs[towed].coupler.kind)
   })
   const revision = useCargoStore((s) => s.revision)
   const load = useRef<Mesh>(null)

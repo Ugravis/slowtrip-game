@@ -1,9 +1,9 @@
 import type { Vec3 } from '@/game/core/math'
-import type { FuelTank, VehicleDamage, VehicleId, VehicleSpec } from '@/game/vehicle'
+import type { FuelTank, VehicleDamage, VehicleSpec, VehicleUnitId } from '@/game/vehicle'
 
 /** Who uses a zone: for now the driven vehicle, its driver at the wheel. */
 export interface Interactor {
-  vehicle: VehicleId
+  vehicle: VehicleUnitId
   spec: VehicleSpec
   /** Chassis-space point to world space, written into `out`. */
   toWorld: (local: Vec3, out: Vec3) => Vec3

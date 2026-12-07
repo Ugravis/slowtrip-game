@@ -4,7 +4,8 @@ import type { DriveLimit } from './drivetrain'
 import type { FuelTank } from './fuel'
 import { NOMINAL_PRESSURE } from './tirePressure'
 import type { VehicleSim } from './types'
-import { totalMass, type VehicleId } from './vehicleConfig'
+import type { VehicleUnitId } from './units'
+import { totalMass } from './vehicleConfig'
 
 const G = 9.81
 /** Most axles in the fleet: the tracked vehicles' seven road wheel stations. */
@@ -23,7 +24,7 @@ export interface WheelTelemetry {
 
 /** Readouts of the active vehicle, written each physics step and polled by the HUD. */
 export interface VehicleTelemetry {
-  id: VehicleId | null
+  id: VehicleUnitId | null
   name: string
   /** Chassis position, world space. */
   position: Vec3
@@ -105,7 +106,7 @@ export const createTelemetry = (): VehicleTelemetry => ({
 
 export const writeTelemetry = (
   t: VehicleTelemetry,
-  id: VehicleId,
+  id: VehicleUnitId,
   sim: VehicleSim,
   blockedByHandbrake: boolean,
   fuel: FuelTank,

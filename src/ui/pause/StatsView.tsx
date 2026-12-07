@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { VEHICLE_IDS, averageFlow } from '@/game/vehicle'
-import { useLangStore, useT, vehicleName } from '@/i18n'
+import { VEHICLE_UNITS, averageFlow } from '@/game/vehicle'
+import { useT } from '@/i18n'
 import { fleetTrip, gameClock, vehicleTrip } from '@/state/statsStore'
 import { formatDuration, formatFlow, formatKm, formatKmh, formatLiters } from '@/ui/stats/tripFormat'
+import { useNames } from '@/ui/useNames'
 
 /** A vehicle settling at the spawn creeps a few millimeters: under this many meters, never used. */
 const USED_DISTANCE = 1
@@ -13,11 +14,11 @@ const USED_DISTANCE = 1
  */
 export const StatsView = () => {
   const t = useT()
-  const lang = useLangStore((s) => s.lang)
+  const names = useNames()
   const [snapshot] = useState(() => ({
     playTime: gameClock.playTime,
     fleet: fleetTrip(),
-    vehicles: VEHICLE_IDS.map((id) => ({ id, trip: vehicleTrip(id) })).filter(({ trip }) => trip.distance >= USED_DISTANCE || trip.fuelUsed > 0),
+    vehicles: VEHICLE_UNITS.map((id) => ({ id, trip: vehicleTrip(id) })).filter(({ trip }) => trip.distance >= USED_DISTANCE || trip.fuelUsed > 0),
   }))
   const { fleet } = snapshot
   const rows: [string, string][] = [
@@ -45,7 +46,7 @@ export const StatsView = () => {
           <dl>
             {snapshot.vehicles.map(({ id, trip }) => (
               <div key={id}>
-                <dt>{vehicleName(lang, id)}</dt>
+                <dt>{names.vehicle(id)}</dt>
                 <dd>
                   {formatKm(trip.distance)} · {formatLiters(trip.fuelUsed)}
                 </dd>

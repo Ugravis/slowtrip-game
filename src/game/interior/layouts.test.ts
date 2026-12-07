@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TRAILERS, type TrailerId } from '@/game/trailer'
 import { VEHICLES, type VehicleId } from '@/game/vehicle'
-import { BARE_MASS, FITOUT_LAYOUTS, layoutParts, layoutPlan } from './layouts'
+import { BARE_MASS, FITOUT_LAYOUTS, layoutParts, layoutPlan, type LayoutHost } from './layouts'
 
 const inside = (b: { center: { x: number; z: number }; size: { x: number; z: number } }, s: { min: { x: number; z: number }; max: { x: number; z: number } }) =>
   b.center.x - b.size.x / 2 >= s.min.x - 0.2 && b.center.x + b.size.x / 2 <= s.max.x + 0.2 && b.center.z - b.size.z / 2 >= s.min.z - 3 && b.center.z + b.size.z / 2 <= s.max.z + 0.2
@@ -10,7 +10,7 @@ describe('fit-out layouts', () => {
   it('weighs every layout in full, on top of the bare body', () => {
     for (const [host, layouts] of Object.entries(FITOUT_LAYOUTS)) {
       const spec = (host in VEHICLES ? VEHICLES[host as VehicleId] : TRAILERS[host as TrailerId]).spec
-      expect(spec.mass).toBe(BARE_MASS[host]! + layouts[0]!.mass)
+      expect(spec.mass).toBe(BARE_MASS[host as LayoutHost]! + layouts[0]!.mass)
       for (const l of layouts) expect(l.mass).toBeGreaterThan(0)
     }
   })

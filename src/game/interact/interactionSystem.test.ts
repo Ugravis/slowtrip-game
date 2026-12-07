@@ -12,7 +12,7 @@ import { InteractionSystem } from './interactionSystem'
 const spec = VEHICLES.sedan.spec
 /** Sedan whose chassis sits at `x`, unrotated: its filler at x + filler.x. */
 const sedanAt = (x: number, fuel = new FuelTank(spec.fuel)): Interactor => ({
-  vehicle: 'sedan',
+  vehicle: 'sedan:1',
   spec,
   speed: 0,
   fuel,
@@ -157,10 +157,10 @@ describe('InteractionSystem with a garage', () => {
     expect(opened).toEqual([])
     system.update(sedanAt(1), true, 0.1)
     system.update(sedanAt(1), true, 0.1)
-    expect(opened).toEqual(['sedan'])
+    expect(opened).toEqual(['sedan:1'])
     system.update(sedanAt(1), false, 0.1)
     system.update(sedanAt(1), true, 0.1)
-    expect(opened).toEqual(['sedan', 'sedan'])
+    expect(opened).toEqual(['sedan:1', 'sedan:1'])
     system.update(sedanAt(GARAGE_REACH + 1), true, 0.1)
     expect(system.offer).toBeNull()
   })

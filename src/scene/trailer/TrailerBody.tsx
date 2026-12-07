@@ -2,9 +2,9 @@ import { CuboidCollider, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, u
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { Vec3 } from '@/game/core/math'
 import { DECK_COLLIDER_GROUPS, TRAILER_COLLIDER_GROUPS } from '@/game/physics/groups'
-import { TRAILERS, Trailer, stepRampBox, type TrailerId } from '@/game/trailer'
+import { stepRampBox, Trailer, trailerModelOf, TRAILERS, type TrailerUnitId } from '@/game/trailer'
 import { createGroundProbe } from '@/game/trailer/groundProbe'
-import { Parking, trailerSlot, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { Parking, trailerSlot, type VehicleUnitId, type VehicleSim } from '@/game/vehicle'
 import { BodyShell, bodyColliderArgs } from '@/scene/vehicle/BodyShell'
 import { CargoBayView } from '@/scene/vehicle/CargoBayView'
 import { TrailerTailLights } from '@/scene/vehicle/Headlights'
@@ -24,12 +24,13 @@ import { RampsView } from './RampsView'
 import { StrapsView } from './StrapsView'
 import { CARAVAN_LEAF, TrailerParts } from './TrailerParts'
 import { InteriorView } from '@/scene/vehicle/InteriorView'
+import { trailerSpecs } from '@/state/liveSpecs'
 
 /** Drop above its resting height when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 0.3
 
 interface Props {
-  id: TrailerId
+  id: TrailerUnitId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
 }
@@ -40,7 +41,8 @@ interface Props {
  * parked, it settles and sleeps like a parked vehicle.
  */
 export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
-  const { spec, tuning } = TRAILERS[id]
+  const spec = trailerSpecs[id]
+  const { tuning } = TRAILERS[trailerModelOf(id)]
   const bodyRef = useRef<RapierRigidBody>(null)
   const standRefs = useRef<(RapierCollider | null)[]>([])
   const rampRefs = useRef<(RapierCollider | null)[]>([])
@@ -63,7 +65,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
   })
 
   const spawnPosition = useCallback((): Vec3 => {
-    const { chassis } = trailerSlot(id)
+    const { chassis } = trailerSlot(trailerModelOf(id))
     const x = spawn.x + chassis.x
     const z = spawn.z + chassis.z
     const rest = tuning.restLength - spec.mountHeight + spec.wheelRadius
@@ -119,7 +121,7 @@ export const TrailerBody = ({ id, spawn, groundAt }: Props) => {
     let hooked = false
     for (const winch of winches) {
       const drive = tractor && tractor.id === useVehicleStore.getState().active && isDriving() && isDriven(winch) ? inputManager.readAxes().winch : 0
-      const carrier = winch.anchor?.carrier?.vehicle as VehicleId | undefined
+      const carrier = winch.anchor?.carrier?.vehicle as VehicleUnitId | undefined
       const towed = carrier ? vehicleChassis[carrier] : null
       if (carrier && !towed) winch.detach()
       stepVehicleWinch(winch, t.chassis, drive, w.timestep, winchGround.at, towed)

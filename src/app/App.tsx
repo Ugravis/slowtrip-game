@@ -4,7 +4,6 @@ import { useIsTouchDevice } from '@/hooks/useIsTouchDevice'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
-import { VEHICLES } from '@/game/vehicle'
 import { loadHideAimTip, loadHideWelcome } from '@/state/welcomeStorage'
 import { GameCanvas } from '@/scene/GameCanvas'
 import { DebugPanel } from '@/ui/debug/DebugPanel'
@@ -41,6 +40,7 @@ import { Crosshair, DragCursor } from '@/ui/quick/Crosshair'
 import { QuickMenu } from '@/ui/quick/QuickMenu'
 import { PauseMenu } from '@/ui/pause/PauseMenu'
 import '@/styles/global.css'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 /** The garage window and its showroom canvas: fetched on the first visit, mounted only while open. */
 const GarageWindow = lazy(() => import('@/ui/garage/GarageWindow'))
@@ -71,7 +71,7 @@ export const App = () => {
   const map = useDebugStore((s) => s.map)
   const onFoot = usePlayerStore((s) => s.mode === 'onFoot')
   // Tracks: no driveline options to pick, no tires to inflate.
-  const tracked = useVehicleStore((s) => VEHICLES[s.active].spec.kind === 'tracked')
+  const tracked = useVehicleStore((s) => vehicleSpecs[s.active].kind === 'tracked')
   const walking = onFoot && cameraMode === 'player'
   const flying = onFoot && cameraMode === 'fly'
   // The garage window takes the whole screen: no HUD under it.

@@ -1,7 +1,12 @@
 import type { CargoBaySpec } from '@/game/cargo'
 import { CAMPER_LAYOUTS } from './camperFitout'
 import { CARAVAN_LAYOUTS } from './caravanFitout'
+import type { TrailerId } from '@/game/trailer'
+import type { VehicleId } from '@/game/vehicle'
 import type { FurnitureKind, InteriorSpec } from './interiorSpec'
+
+/** A vehicle or trailer model: layouts are listed per model, worn per vehicle. */
+export type LayoutHost = VehicleId | TrailerId
 
 /**
  * One way to fit out a room: its furniture and obstacles, the load bay it leaves, and its own weight.
@@ -16,19 +21,19 @@ export interface FitoutLayout {
 }
 
 /** Layouts per host (vehicle or trailer id) that has a room: the factory one first. */
-export const FITOUT_LAYOUTS: Readonly<Record<string, readonly FitoutLayout[]>> = {
+export const FITOUT_LAYOUTS: Readonly<Partial<Record<LayoutHost, readonly FitoutLayout[]>>> = {
   van4x4: CAMPER_LAYOUTS,
   caravan: CARAVAN_LAYOUTS,
 }
 
 /** Mass of each host without any fit-out, kg: a layout's `mass` is added to it. */
-export const BARE_MASS: Readonly<Record<string, number>> = { van4x4: 1840, caravan: 2620 }
+export const BARE_MASS: Readonly<Partial<Record<LayoutHost, number>>> = { van4x4: 1840, caravan: 2620 }
 
 /** The layouts `host` may wear: empty when its room has no alternative. */
-export const layoutsOf = (host: string): readonly FitoutLayout[] => FITOUT_LAYOUTS[host] ?? []
+export const layoutsOf = (host: LayoutHost): readonly FitoutLayout[] => FITOUT_LAYOUTS[host] ?? []
 
 /** The layout a host leaves the factory with, if it has any. */
-export const defaultLayout = (host: string): FitoutLayout | undefined => FITOUT_LAYOUTS[host]?.[0]
+export const defaultLayout = (host: LayoutHost): FitoutLayout | undefined => FITOUT_LAYOUTS[host]?.[0]
 
 /** What `layout` holds, in drawing order: each tagged `part` once. */
 export const layoutParts = (layout: FitoutLayout): string[] => {

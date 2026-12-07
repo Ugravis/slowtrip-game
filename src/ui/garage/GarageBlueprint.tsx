@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { buildBlueprint, type Blueprint } from '@/game/blueprint'
-import { TRAILERS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, type VehicleId } from '@/game/vehicle'
+import { trailerModelOf, TRAILERS, type TrailerUnitId } from '@/game/trailer'
+import { modelOf, VEHICLES, type VehicleUnitId } from '@/game/vehicle'
 import { useT } from '@/i18n'
 import { fittedHitches, useFitStore } from '@/state/fitStore'
 import { OrthoView, viewBoxOf, type ViewId } from '@/ui/blueprints/OrthoView'
 import '@/ui/blueprints/drawing.css'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 export interface Drawing {
   blueprint: Blueprint
@@ -14,17 +15,18 @@ export interface Drawing {
 }
 
 /** The blueprint of the body shown: the vehicle with its fitted hitches, or its trailer. */
-export const useDrawing = (vehicle: VehicleId, trailer: TrailerId | null): Drawing => {
+export const useDrawing = (vehicle: VehicleUnitId, trailer: TrailerUnitId | null): Drawing => {
   // A new fit, a new drawing (the hitch markers move).
   const fit = useFitStore((s) => s.vehicles[vehicle])
   const trailerFit = useFitStore((s) => (trailer ? s.trailers[trailer] : null))
   return useMemo(() => {
     if (trailer) {
-      const def = TRAILERS[trailer]
+      // Its own spec: a fit-out layout changed its weight.
+      const def = { ...TRAILERS[trailerModelOf(trailer)], spec: trailerSpecs[trailer] }
       const front = def.spec.coupler.mount.z
       return { blueprint: buildBlueprint(def), wheelBase: def.spec.wheelBase, axleSpan: [front, front + def.spec.wheelBase] }
     }
-    const def = VEHICLES[vehicle]
+    const def = { ...VEHICLES[modelOf(vehicle)], spec: vehicleSpecs[vehicle] }
     const { hitch, gooseneck } = fittedHitches[vehicle]
     const spec = { ...def.spec, hitch, gooseneck } as typeof def.spec
     const front = spec.axles[0]!.z

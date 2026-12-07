@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { MeshBasicMaterial } from 'three'
 import { FACTORY_HEAD, FACTORY_TAIL, LIT_SMOKE, UNLIT_SHADE } from '@/game/garage'
-import type { TrailerId } from '@/game/trailer'
-import { HEAD_LAMP, LAMP_X, LAMP_Y, bodyBounds, lampLayout, type VehicleId, type VehicleSpec } from '@/game/vehicle'
+import type { TrailerUnitId } from '@/game/trailer'
+import { HEAD_LAMP, LAMP_X, LAMP_Y, bodyBounds, lampLayout, type VehicleUnitId, type VehicleSpec } from '@/game/vehicle'
 import { useFitStore } from '@/state/fitStore'
 
 /** Head lamp of one side (-1 left, 1 right), in chassis space: flush with the body front, or where `lamps` sets it. */
@@ -53,7 +53,7 @@ export const useLampLenses = (
 }
 
 /** A vehicle's lens materials in the colors the garage fitted: a drawn model lights its own lamp parts with them. */
-export const useVehicleLenses = (id: VehicleId, on: boolean): LampLenses => {
+export const useVehicleLenses = (id: VehicleUnitId, on: boolean): LampLenses => {
   const fit = useFitStore((s) => s.vehicles[id])
   return useLampLenses(on, fit.headColor, fit.tailColor, fit.headSmoke, fit.tailSmoke)
 }
@@ -110,13 +110,13 @@ export const Headlights = ({
 }
 
 /** A vehicle's lamps, in the colors the garage fitted: only they re-render on a fit change. */
-export const VehicleHeadlights = ({ id, spec, on }: { id: VehicleId; spec: VehicleSpec; on: boolean }) => {
+export const VehicleHeadlights = ({ id, spec, on }: { id: VehicleUnitId; spec: VehicleSpec; on: boolean }) => {
   const fit = useFitStore((s) => s.vehicles[id])
   return <Headlights spec={spec} on={on} headColor={fit.headColor} tailColor={fit.tailColor} headSmoke={fit.headSmoke} tailSmoke={fit.tailSmoke} />
 }
 
 /** A trailer's tail lamps, in the color the garage fitted. */
-export const TrailerTailLights = ({ id, spec, on }: { id: TrailerId; spec: VehicleSpec; on: boolean }) => {
+export const TrailerTailLights = ({ id, spec, on }: { id: TrailerUnitId; spec: VehicleSpec; on: boolean }) => {
   const tailColor = useFitStore((s) => s.trailers[id].tailColor)
   return <Headlights spec={spec} on={on} tailOnly tailColor={tailColor} />
 }

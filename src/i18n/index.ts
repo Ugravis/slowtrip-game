@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useCallback } from 'react'
-import type { VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS, trailerModelOf, trailerNumber, type TrailerUnitId } from '@/game/trailer'
+import { modelOf, unitNumber, type VehicleId, type VehicleUnitId } from '@/game/vehicle'
 import { en, fr, type MessageKey } from './messages'
 
 export type { MessageKey } from './messages'
@@ -54,3 +55,17 @@ export const useT = (): Translate => {
 }
 
 export const vehicleName = (lang: Lang, id: VehicleId): string => translate(lang, `vehicle.${id}`)
+
+/** A vehicle on the map: its model's name, numbered ("Pick-up 2") when `fleet` holds another of that model. */
+export const unitName = (lang: Lang, unit: VehicleUnitId, fleet: readonly VehicleUnitId[]): string => {
+  const model = modelOf(unit)
+  const name = vehicleName(lang, model)
+  return fleet.some((u) => u !== unit && modelOf(u) === model) ? `${name} ${unitNumber(unit)}` : name
+}
+
+/** A trailer on the map: its model's name, numbered when the map holds another of that model. */
+export const trailerName = (lang: Lang, unit: TrailerUnitId): string => {
+  const model = trailerModelOf(unit)
+  const name = translate(lang, `trailer.${model}`)
+  return TRAILER_UNITS.some((u) => u !== unit && trailerModelOf(u) === model) ? `${name} ${trailerNumber(unit)}` : name
+}

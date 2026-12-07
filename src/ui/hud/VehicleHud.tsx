@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
-import { VEHICLES, totalMass } from '@/game/vehicle'
+import { totalMass } from '@/game/vehicle'
+import { useNames } from '@/ui/useNames'
 import { useT } from '@/i18n'
 import { useCargoStore, vehicleCargo } from '@/state/cargoStore'
-import { TRAILERS } from '@/game/trailer'
 import { trailerLoad, useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import './VehicleHud.css'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 const POLL_MS = 100
 const MS_TO_KMH = 3.6
@@ -31,6 +32,7 @@ const noFocus = (e: PointerEvent): void => e.preventDefault()
  */
 export const VehicleHud = ({ touch }: { touch: boolean }) => {
   const t = useT()
+  const names = useNames()
   const active = useVehicleStore((s) => s.active)
   const handbrake = useVehicleStore((s) => s.vehicles[s.active].handbrake)
   const lights = useVehicleStore((s) => s.vehicles[s.active].lights)
@@ -67,14 +69,14 @@ export const VehicleHud = ({ touch }: { touch: boolean }) => {
           <kbd>{hint === 'engine' ? (touch ? '🔑' : 'I') : 'P'}</kbd> {t(`hint.${hint}`)}
         </div>
       )}
-      <span className="vehicle-hud__name">{t(`vehicle.${active}`)}</span>
+      <span className="vehicle-hud__name">{names.vehicle(active)}</span>
       <span className="vehicle-hud__weight" title={t('hud.totalWeight')}>
-        {formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass)}
+        {formatWeight(totalMass(vehicleSpecs[active]) + vehicleCargo[active].mass)}
       </span>
       {coupled && (
         <span className="vehicle-hud__weight vehicle-hud__train" title={t('hud.trainWeight')}>
           {t('hud.withTrailer', {
-            weight: formatWeight(totalMass(VEHICLES[active].spec) + vehicleCargo[active].mass + TRAILERS[coupled].spec.mass + trailerLoad(coupled)),
+            weight: formatWeight(totalMass(vehicleSpecs[active]) + vehicleCargo[active].mass + trailerSpecs[coupled].mass + trailerLoad(coupled)),
           })}
         </span>
       )}

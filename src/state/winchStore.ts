@@ -1,10 +1,11 @@
 import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { create } from 'zustand'
 import { inputManager } from '@/game/input'
-import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, VEHICLE_IDS, totalMass, type VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS, isTrailerUnit, perTrailer, type TrailerUnitId } from '@/game/trailer'
+import { VEHICLE_UNITS, perVehicle, totalMass, type VehicleUnitId } from '@/game/vehicle'
 import { AnchorRegistry, CABLE_LENGTH, Winch, cableSpan, nearestChoices, towAnchor, type Anchor, type GroundAt, type TowPull } from '@/game/winch'
 import { useDebugStore } from './debugStore'
+import { trailerSpecs, vehicleSpecs } from './liveSpecs'
 import { isDriving, usePlayerStore } from './playerStore'
 import { useVehicleStore } from './vehicleStore'
 
@@ -13,52 +14,44 @@ export const anchorRegistry: AnchorRegistry = import.meta.hot?.data.anchors ?? n
 if (import.meta.hot) import.meta.hot.data.anchors = anchorRegistry
 
 /** Each vehicle's winches, in spec order (none on road cars); stepped by its physics loop. Kept across hot updates. */
-export const vehicleWinches: Record<VehicleId, Winch[]> =
+export const vehicleWinches: Record<VehicleUnitId, Winch[]> =
   import.meta.hot?.data.winches ??
-  (Object.fromEntries(
-    VEHICLE_IDS.map((id) => {
-      const { spec } = VEHICLES[id]
-      return [id, (spec.winches ?? []).map((w) => new Winch(w, totalMass(spec)))]
-    }),
-  ) as Record<VehicleId, Winch[]>)
+  perVehicle((unit) => {
+    const spec = vehicleSpecs[unit]
+    return (spec.winches ?? []).map((w) => new Winch(w, totalMass(spec)))
+  })
 if (import.meta.hot) import.meta.hot.data.winches = vehicleWinches
 
 /** Winches built into trailers (a carrier's, pulling vehicles up its deck); stepped by the trailer. Kept across hot updates. */
-export const trailerWinches: Record<TrailerId, Winch[]> =
+export const trailerWinches: Record<TrailerUnitId, Winch[]> =
   import.meta.hot?.data.trailerWinches ??
-  (Object.fromEntries(TRAILER_IDS.map((id) => [id, (TRAILERS[id].spec.winches ?? []).map((w) => new Winch(w, TRAILERS[id].spec.mass))])) as Record<
-    TrailerId,
-    Winch[]
-  >)
+  perTrailer((unit) => (trailerSpecs[unit].winches ?? []).map((w) => new Winch(w, trailerSpecs[unit].mass)))
 if (import.meta.hot) import.meta.hot.data.trailerWinches = trailerWinches
 
 /** What carries a winch: a vehicle, or a trailer. */
-export type WinchOwner = VehicleId | TrailerId
+export type WinchOwner = VehicleUnitId | TrailerUnitId
 
 /** The trailer coupled to a vehicle: set by the trailer store (which imports this one). */
-export const winchTowing: { trailerOf: (vehicle: VehicleId) => TrailerId | null } = { trailerOf: () => null }
+export const winchTowing: { trailerOf: (vehicle: VehicleUnitId) => TrailerUnitId | null } = { trailerOf: () => null }
 
 /** Each vehicle's tow points as anchors, their positions following the chassis. Kept across hot updates: hooked winches hold them. */
-export const vehicleTowPoints: Record<VehicleId, Anchor[]> =
+export const vehicleTowPoints: Record<VehicleUnitId, Anchor[]> =
   import.meta.hot?.data.towPoints ??
-  (Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].spec.towPoints.map((t) => towAnchor(id, t))])) as Record<VehicleId, Anchor[]>)
+  perVehicle((unit) => vehicleSpecs[unit].towPoints.map((t) => towAnchor(unit, t)))
 if (import.meta.hot) import.meta.hot.data.towPoints = vehicleTowPoints
 
 /** Each vehicle's chassis, set by its physics loop: what a cable hooked to its tow point pulls. */
-export const vehicleChassis: Record<VehicleId, RigidBody | null> = Object.fromEntries(VEHICLE_IDS.map((id) => [id, null])) as Record<
-  VehicleId,
-  RigidBody | null
->
+export const vehicleChassis: Record<VehicleUnitId, RigidBody | null> = perVehicle(() => null)
 
 /** Every winch, the vehicles' then the trailers': built once (winches are never added). */
 const allWinches = (): readonly { owner: WinchOwner; winch: Winch }[] => everyWinch
 let everyWinch: { owner: WinchOwner; winch: Winch }[] = []
 
 /** The vehicle carrying `anchor`, when it is a tow point. */
-const carrierOf = (anchor: Anchor | null): VehicleId | null => (anchor?.carrier?.vehicle as VehicleId | undefined) ?? null
+const carrierOf = (anchor: Anchor | null): VehicleUnitId | null => (anchor?.carrier?.vehicle as VehicleUnitId | undefined) ?? null
 
 /** Whether vehicle `id` is tied to another by a cable: one of its winches hooked to a tow point, or a winch hooked to one of its own. */
-export const towLinked = (id: VehicleId): boolean => {
+export const towLinked = (id: VehicleUnitId): boolean => {
   for (const { owner, winch: w } of allWinches()) {
     const carrier = carrierOf(w.anchor)
     if (carrier && (owner === id || carrier === id)) return true
@@ -71,7 +64,7 @@ export const towLinked = (id: VehicleId): boolean => {
  * points), written into `out`: its slack, the direction it pulls the vehicle and where it is
  * fastened on it. Returns whether any cable is hooked.
  */
-export const tightestCable = (id: VehicleId, out: TowPull): boolean => {
+export const tightestCable = (id: VehicleUnitId, out: TowPull): boolean => {
   let hooked = false
   for (const { owner, winch: w } of allWinches()) {
     const own = owner === id && w.attached
@@ -88,23 +81,23 @@ export const tightestCable = (id: VehicleId, out: TowPull): boolean => {
 }
 
 /** Unhooks every cable hooked to one of vehicle `id`'s tow points: it is being moved away. */
-export const detachTowsOn = (id: VehicleId): void => {
+export const detachTowsOn = (id: VehicleUnitId): void => {
   for (const { winch } of allWinches()) if (carrierOf(winch.anchor) === id) winch.detach()
 }
 
 /** The vehicle or trailer carrying each winch. */
 const ownerOf = new Map<Winch, WinchOwner>([
-  ...VEHICLE_IDS.flatMap((id) => vehicleWinches[id].map((w) => [w, id] as const)),
-  ...TRAILER_IDS.flatMap((id) => trailerWinches[id].map((w) => [w, id] as const)),
+  ...VEHICLE_UNITS.flatMap((id) => vehicleWinches[id].map((w) => [w, id] as const)),
+  ...TRAILER_UNITS.flatMap((id) => trailerWinches[id].map((w) => [w, id] as const)),
 ])
 export const winchOwner = (winch: Winch): WinchOwner => ownerOf.get(winch)!
 everyWinch = [...ownerOf].map(([winch, owner]) => ({ owner, winch }))
 
 /** Whether `owner` is a trailer. */
-export const isTrailerOwner = (owner: WinchOwner): owner is TrailerId => (TRAILER_IDS as readonly string[]).includes(owner)
+export const isTrailerOwner = (owner: WinchOwner): owner is TrailerUnitId => isTrailerUnit(owner)
 
 /** Whether the active vehicle works `winch` as its own: one of its winches, or its trailer's. */
-export const ownWinch = (winch: Winch, active: VehicleId): boolean => {
+export const ownWinch = (winch: Winch, active: VehicleUnitId): boolean => {
   const owner = winchOwner(winch)
   return owner === active || owner === winchTowing.trailerOf(active)
 }
@@ -121,7 +114,7 @@ export const activeWinches = (): readonly Winch[] => {
   for (const w of vehicleWinches[active]) rows.push(w)
   const trailer = winchTowing.trailerOf(active)
   if (trailer) for (const w of trailerWinches[trailer]) rows.push(w)
-  for (const other of VEHICLE_IDS) if (other !== active) for (const w of vehicleWinches[other]) if (carrierOf(w.anchor) === active) rows.push(w)
+  for (const other of VEHICLE_UNITS) if (other !== active) for (const w of vehicleWinches[other]) if (carrierOf(w.anchor) === active) rows.push(w)
   return rows
 }
 
@@ -156,7 +149,7 @@ export const winchGround: { at: GroundAt | null } = { at: null }
 export const reachableAnchors = (winch: Winch, owner: WinchOwner, out: Anchor[]): number => {
   anchorRegistry.query(winch.fairlead, CABLE_LENGTH, out)
   const f = winch.fairlead
-  for (const id of VEHICLE_IDS) {
+  for (const id of VEHICLE_UNITS) {
     // Not on the map (a map may mount only some vehicles): its tow points hold its last position.
     if (id === owner || !vehicleChassis[id]) continue
     for (const t of vehicleTowPoints[id]) {
@@ -256,7 +249,7 @@ export const useWinchStore = create<WinchState>()((set, get) => ({
     // Never on the vehicle's own tow points.
     const active = useVehicleStore.getState().active
     if (!winch || carrier === active || !ownWinch(winch, active)) return
-    const anchorMass = carrier ? totalMass(VEHICLES[carrier].spec) : null
+    const anchorMass = carrier ? totalMass(vehicleSpecs[carrier]) : null
     if (!winch.attach(anchor, winch.fairlead, winchGround.at, anchorMass)) return
     set({ hooked: hookedMask(), selecting: false })
   },

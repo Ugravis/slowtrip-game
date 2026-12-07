@@ -95,3 +95,4 @@ export {
 } from './tirePressure'
 export { LEVELING, NO_HITCH_LOAD, applyChassisMass, chassisMass, levelSprings, withPointLoad, type HitchLoad, type MassProperties } from './payload'
 export type { BeaconPart, EnginePart, PassengerSeat, SeatPart, SteeringWheelPart, VehicleParts } from './parts'
+export { PROD_UNITS, VEHICLE_UNITS, isVehicleUnit, modelOf, perVehicle, unitNumber, vehicleUnit, type UnitNumber, type VehicleUnitId } from './units'

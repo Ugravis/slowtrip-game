@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
-import { VEHICLES, slewControlOf, swingRingOf } from '@/game/vehicle'
+import { slewControlOf, swingRingOf } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import './ModeToast.css'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 /** Milliseconds the note stays up after a switch. */
 const SHOW_MS = 1500
@@ -12,7 +13,7 @@ export const ModeToast = () => {
   const t = useT()
   const active = useVehicleStore((s) => s.active)
   const workMode = useVehicleStore((s) => s.vehicles[s.active].workMode)
-  const ring = swingRingOf(VEHICLES[active].spec)
+  const ring = swingRingOf(vehicleSpecs[active])
   const turret = ring !== null && slewControlOf(ring) === 'camera'
   const [shown, setShown] = useState<{ vehicle: string; work: boolean } | null>(null)
 

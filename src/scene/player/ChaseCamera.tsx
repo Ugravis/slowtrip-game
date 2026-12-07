@@ -3,8 +3,8 @@ import { useMemo, useRef, type RefObject } from 'react'
 import { Quaternion, Vector3, type Group } from 'three'
 import { DEFAULT_CHASE_SETTINGS, createChaseState, easeBack, updateChase, type ChaseSettings } from '@/game/camera/chaseCamera'
 import { inputManager } from '@/game/input'
-import { TRAILERS, TRAILER_IDS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, VEHICLE_IDS, bodyBounds, headingOf, type VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS, type TrailerUnitId } from '@/game/trailer'
+import { VEHICLE_UNITS, bodyBounds, headingOf, type VehicleUnitId } from '@/game/vehicle'
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { useDebugStore } from '@/state/debugStore'
 import { isGarageOpen } from '@/state/garageStore'
@@ -12,6 +12,7 @@ import { usePlayerStore } from '@/state/playerStore'
 import { rearViewOffered } from '@/state/vehicleViews'
 import { useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
+import { trailerSpecs, vehicleSpecs } from '@/state/liveSpecs'
 
 const MAX_DT = 0.1
 const UP = new Vector3(0, 1, 0)
@@ -19,13 +20,13 @@ const UP = new Vector3(0, 1, 0)
 const REAR_SETTINGS: ChaseSettings = { ...DEFAULT_CHASE_SETTINGS, distance: 6, minDistance: 2.5 }
 
 /** Chassis-space rear end (z grows rearward) of each body, vehicles and trailers. */
-const REAR_Z: Record<VehicleId | TrailerId, number> = Object.fromEntries([
-  ...VEHICLE_IDS.map((id) => [id, bodyBounds(VEHICLES[id].spec).max.z]),
-  ...TRAILER_IDS.map((id) => [id, bodyBounds(TRAILERS[id].spec).max.z]),
-]) as Record<VehicleId | TrailerId, number>
+const REAR_Z: Record<VehicleUnitId | TrailerUnitId, number> = Object.fromEntries([
+  ...VEHICLE_UNITS.map((id) => [id, bodyBounds(vehicleSpecs[id]).max.z]),
+  ...TRAILER_UNITS.map((id) => [id, bodyBounds(trailerSpecs[id]).max.z]),
+]) as Record<VehicleUnitId | TrailerUnitId, number>
 
 interface Props {
-  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
   groundAt: (x: number, z: number) => number
 }
 
@@ -39,7 +40,7 @@ export const ChaseCamera = ({ chassisRefs, groundAt }: Props) => {
   const chase = useRef(createChaseState())
   const rear = useRef(createChaseState(0, REAR_SETTINGS.distance))
   const tmp = useMemo(
-    () => ({ position: new Vector3(), quaternion: new Quaternion(), scale: new Vector3(), offset: new Vector3(), started: null as 'chase' | 'rear' | null, vehicle: null as VehicleId | null, garage: false }),
+    () => ({ position: new Vector3(), quaternion: new Quaternion(), scale: new Vector3(), offset: new Vector3(), started: null as 'chase' | 'rear' | null, vehicle: null as VehicleUnitId | null, garage: false }),
     [],
   )
 

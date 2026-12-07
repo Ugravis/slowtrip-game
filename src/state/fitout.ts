@@ -1,10 +1,11 @@
 import type { CargoHold } from '@/game/cargo'
-import { BARE_MASS, Doors, layoutsOf, type FitoutLayout, type InteriorSpec } from '@/game/interior'
+import { BARE_MASS, Doors, layoutsOf, type FitoutLayout, type InteriorSpec, type LayoutHost } from '@/game/interior'
 import type { CargoBaySpec } from '@/game/cargo'
-import { TRAILERS, type TrailerId } from '@/game/trailer'
-import { VEHICLES, type VehicleId } from '@/game/vehicle'
+import { trailerModelOf, type TrailerUnitId } from '@/game/trailer'
+import { isVehicleUnit, modelOf } from '@/game/vehicle'
 import { vehicleCargo } from './cargoStore'
 import { interiorDoors, type InteriorHost } from './interiorStore'
+import { trailerSpecs, vehicleSpecs } from './liveSpecs'
 import { trailerCargo } from './trailerStore'
 
 /** The parts of a spec a layout rewrites. */
@@ -14,10 +15,12 @@ interface Fitted {
   cargo?: CargoBaySpec
 }
 
-const specOf = (host: InteriorHost): Fitted => (host in VEHICLES ? VEHICLES[host as VehicleId].spec : TRAILERS[host as TrailerId].spec) as Fitted
-const holdOf = (host: InteriorHost): CargoHold => (host in VEHICLES ? vehicleCargo[host as VehicleId] : trailerCargo[host as TrailerId])
+const specOf = (host: InteriorHost): Fitted => (isVehicleUnit(host) ? vehicleSpecs[host] : trailerSpecs[host as TrailerUnitId]) as Fitted
+const holdOf = (host: InteriorHost): CargoHold => (isVehicleUnit(host) ? vehicleCargo[host] : trailerCargo[host as TrailerUnitId])
+/** The model a host is built on: what its layouts and bare mass are listed under. */
+export const hostModel = (host: InteriorHost): LayoutHost => (isVehicleUnit(host) ? modelOf(host) : trailerModelOf(host as TrailerUnitId))
 
-export const layoutOf = (host: InteriorHost, id: string | null): FitoutLayout | undefined => layoutsOf(host).find((l) => l.id === id)
+export const layoutOf = (host: InteriorHost, id: string | null): FitoutLayout | undefined => layoutsOf(hostModel(host)).find((l) => l.id === id)
 
 /** Whether `host` may wear layout `id` now: the goods on board must fit its bay. */
 export const canWear = (host: InteriorHost, id: string): boolean => {
@@ -36,7 +39,7 @@ export const applyLayout = (host: InteriorHost, id: string | null): boolean => {
   const spec = specOf(host)
   if (spec.interior === layout.interior) return true
   if (!holdOf(host).setBay(layout.cargo)) return false
-  spec.mass = BARE_MASS[host]! + layout.mass
+  spec.mass = BARE_MASS[hostModel(host)]! + layout.mass
   spec.interior = layout.interior
   spec.cargo = layout.cargo
   interiorDoors[host] = new Doors(layout.interior)

@@ -1,3 +1,4 @@
+import { useNames } from '@/ui/useNames'
 import { useT, type MessageKey } from '@/i18n'
 import { usePlayerStore } from '@/state/playerStore'
 import { footIcon } from './zoneIcon'
@@ -10,6 +11,7 @@ import './InteractPrompt.css'
  */
 export const InteractPrompt = ({ touch }: { touch: boolean }) => {
   const t = useT()
+  const names = useNames()
   const nearby = usePlayerStore((s) => s.nearby)
   const target = usePlayerStore((s) => s.target)
   const action =
@@ -35,7 +37,7 @@ export const InteractPrompt = ({ touch }: { touch: boolean }) => {
       ) : (
         nearby && (
           <div className="interact-prompt">
-            {touch ? t('interact.tapIn') : <><kbd>E</kbd> {t('interact.getIn')}</>} · {t(`vehicle.${nearby}`)}
+            {touch ? t('interact.tapIn') : <><kbd>E</kbd> {t('interact.getIn')}</>} · {names.vehicle(nearby)}
           </div>
         )
       )}

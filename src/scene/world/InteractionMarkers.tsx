@@ -3,10 +3,11 @@ import { useEffect, useMemo, type RefObject } from 'react'
 import { BufferAttribute, BufferGeometry, PointsMaterial, Vector3, type Group } from 'three'
 import { wallPoint, type InteriorSpec } from '@/game/interior'
 import { driverEye } from '@/game/player'
-import { VEHICLES, VEHICLE_IDS, bodyBounds, type VehicleId } from '@/game/vehicle'
+import { VEHICLE_UNITS, bodyBounds, type VehicleUnitId } from '@/game/vehicle'
 import { trailerViews } from '@/scene/trailer/trailerViews'
 import { interactionSystem } from '@/state/interactStore'
 import { INTERIOR_HOSTS, interiorOf } from '@/state/interiorStore'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 /** More than any map holds: zones, two doors a vehicle, the rooms' doorways, switches and helms. */
 const CAPACITY = 512
@@ -15,12 +16,12 @@ const HAND_HEIGHT = 1.1
 
 /** Driver's and passenger's door of each vehicle, chassis space: the body's sides, level with the driver's eyes. */
 const VEHICLE_DOORS = Object.fromEntries(
-  VEHICLE_IDS.map((id) => {
-    const b = bodyBounds(VEHICLES[id].spec)
-    const eye = driverEye(VEHICLES[id].spec)
+  VEHICLE_UNITS.map((id) => {
+    const b = bodyBounds(vehicleSpecs[id])
+    const eye = driverEye(vehicleSpecs[id])
     return [id, [new Vector3(b.min.x, eye.y - 0.4, eye.z), new Vector3(b.max.x, eye.y - 0.4, eye.z)]]
   }),
-) as Record<VehicleId, Vector3[]>
+) as Record<VehicleUnitId, Vector3[]>
 
 /** Each room's interactions, chassis space: doorways (their middle, on the outer face), switches, helm. */
 const roomPoints = (spec: InteriorSpec): Vector3[] => {
@@ -46,7 +47,7 @@ const pointsOf = (spec: InteriorSpec): Vector3[] => {
  * Dev view: a white dot, same size at any distance and seen through walls, on every interaction. One
  * draw call, positions rewritten each frame (they ride on moving vehicles); mounted only while shown.
  */
-export const InteractionMarkers = ({ chassisRefs }: { chassisRefs: Record<VehicleId, RefObject<Group | null>> }) => {
+export const InteractionMarkers = ({ chassisRefs }: { chassisRefs: Record<VehicleUnitId, RefObject<Group | null>> }) => {
   const { geometry, material, positions, p } = useMemo(() => {
     const positions = new Float32Array(CAPACITY * 3)
     const geometry = new BufferGeometry()
@@ -72,14 +73,14 @@ export const InteractionMarkers = ({ chassisRefs }: { chassisRefs: Record<Vehicl
       n++
     }
     for (const zone of interactionSystem.all) push(zone.center)
-    for (const id of VEHICLE_IDS) {
+    for (const id of VEHICLE_UNITS) {
       const chassis = chassisRefs[id].current
       if (!chassis) continue
       chassis.updateWorldMatrix(true, false)
       for (const d of VEHICLE_DOORS[id]) push(p.copy(d).applyMatrix4(chassis.matrixWorld))
     }
     for (const id of INTERIOR_HOSTS) {
-      const chassis = id in chassisRefs ? chassisRefs[id as VehicleId].current : trailerViews[id as keyof typeof trailerViews]
+      const chassis = id in chassisRefs ? chassisRefs[id as VehicleUnitId].current : trailerViews[id as keyof typeof trailerViews]
       if (!chassis) continue
       chassis.updateWorldMatrix(true, false)
       for (const local of pointsOf(interiorOf(id)!)) push(p.copy(local).applyMatrix4(chassis.matrixWorld))

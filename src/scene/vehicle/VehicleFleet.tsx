@@ -1,7 +1,7 @@
 import { useMemo, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { VEHICLES, footprint, spawnSlot, type VehicleId } from '@/game/vehicle'
+import { footprint, modelOf, spawnSlot, type VehicleUnitId } from '@/game/vehicle'
 import { useVehicleStore } from '@/state/vehicleStore'
 import { HeadlightBeams } from './HeadlightBeams'
 import { ArticulatedVehicleBody } from './ArticulatedVehicleBody'
@@ -9,11 +9,12 @@ import { IndependentVehicleBody } from './IndependentVehicleBody'
 import { TrackedVehicleBody } from './TrackedVehicleBody'
 import { SolidAxleVehicleBody } from './SolidAxleVehicleBody'
 import { VehiclePaint } from './VehiclePaint'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 interface Props {
   spawn: Vec3
   groundAt: (x: number, z: number) => number
-  chassisRefs: Record<VehicleId, RefObject<Group | null>>
+  chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
   /** Only the active vehicle, its footprint centered on `spawn` instead of parked in its slot. */
   solo?: boolean
 }
@@ -22,9 +23,9 @@ interface Props {
  * Spawn point that puts a vehicle's footprint center on `spawn`: the vehicles add
  * their parking slot offset to the spawn they get, so take it back off.
  */
-const centeredSpawn = (id: VehicleId, spawn: Vec3): Vec3 => {
-  const { chassis } = spawnSlot(id)
-  const print = footprint(VEHICLES[id].spec)
+const centeredSpawn = (id: VehicleUnitId, spawn: Vec3): Vec3 => {
+  const { chassis } = spawnSlot(modelOf(id))
+  const print = footprint(vehicleSpecs[id])
   return { x: spawn.x - chassis.x, y: spawn.y, z: spawn.z - chassis.z - (print.minZ + print.maxZ) / 2 }
 }
 
@@ -34,11 +35,11 @@ export const VehicleFleet = ({ spawn, groundAt, chassisRefs, solo = false }: Pro
   const fleet = useVehicleStore((s) => s.fleet)
   const only = solo ? active : null
   const at = useMemo(() => (only ? centeredSpawn(only, spawn) : spawn), [only, spawn])
-  const show = (id: VehicleId) => only === null || only === id
+  const show = (id: VehicleUnitId) => only === null || only === id
   return (
     <>
       {fleet.filter(show).map((id) => {
-        const { spec } = VEHICLES[id]
+        const spec = vehicleSpecs[id]
         const kind = spec.kind
         const Body =
           kind === 'independent' ? (spec.articulation ? ArticulatedVehicleBody : IndependentVehicleBody) : kind === 'tracked' ? TrackedVehicleBody : SolidAxleVehicleBody

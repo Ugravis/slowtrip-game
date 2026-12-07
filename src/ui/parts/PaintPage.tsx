@@ -22,7 +22,7 @@ import {
   type PaletteStamp,
   type ThemeId,
 } from '@/game/garage'
-import { PROD_IDS, VEHICLES, axleRestOffset, buildWheelSpecs, type SolidAxleSpec, type VehicleId } from '@/game/vehicle'
+import { axleRestOffset, buildWheelSpecs, PROD_IDS, VEHICLES, vehicleUnit, type SolidAxleSpec, type VehicleId } from '@/game/vehicle'
 import type { Vec3 } from '@/game/core/math'
 import { PARTS_URL, useKit } from '@/scene/parts/partsKit'
 import { BODY_MODELS, WHEEL_PARTS } from '@/scene/vehicle/bodyModels'
@@ -203,13 +203,13 @@ const VehicleKit = ({ id }: { id: VehicleId }) => {
   return (
     <>
       {solid && <ChassisFrame spec={spec} anchors={anchors} kit={kit} />}
-      <FuelTankView id={id} spec={spec} kit={kit} />
+      <FuelTankView id={vehicleUnit(id)} spec={spec} kit={kit} />
       {spec.winches?.map((w) => (
         <WinchView key={w.label} spec={w} kit={kit} />
       ))}
       <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} kit={kit} />
-      <VehicleHitch id={id} kit={kit} />
-      <CockpitView id={id} cockpit={spec.cockpit} sim={NO_SIM} parts={spec.parts} />
+      <VehicleHitch id={vehicleUnit(id)} kit={kit} />
+      <CockpitView id={vehicleUnit(id)} cockpit={spec.cockpit} sim={NO_SIM} parts={spec.parts} />
     </>
   )
 }

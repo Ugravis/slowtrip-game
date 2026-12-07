@@ -2,7 +2,7 @@ import { RigidBody, useBeforePhysicsStep, useRapier, type RapierCollider, type R
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { ArticulatedVehicle, VEHICLES, onFrontFrame, type Ignition, type VehicleDamage, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { ArticulatedVehicle, modelOf, onFrontFrame, type Ignition, type VehicleDamage, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useVehicleStore, vehicleBeacon, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
 import { vehicleCargo } from '@/state/cargoStore'
@@ -16,9 +16,10 @@ import { TowPointView } from './TowPointView'
 import { VehicleHitch } from './HitchView'
 import { CockpitView } from './CockpitView'
 import { ArticulatedRig, HingeGroup, type ArticulatedSpec } from './ArticulatedRig'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 interface Props {
-  id: VehicleId
+  id: VehicleUnitId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   /** Visual root following the interpolated chassis transform; read by the chase camera. */
@@ -58,7 +59,7 @@ export const ArticulatedFrames = ({ spec, sim, ignition, damage }: { spec: Artic
  * axle swinging about the hinge as it folds (see `ArticulatedVehicle`).
  */
 export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
-  const spec = VEHICLES[id].spec as ArticulatedSpec
+  const spec = vehicleSpecs[id] as ArticulatedSpec
   const bodyColliders = useMemo(() => bodyColliderArgs(spec), [spec])
   const bodyRef = useRef<RapierRigidBody>(null)
   const sim = useRef<VehicleSim | null>(null)
@@ -89,7 +90,7 @@ export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
-    const s = new ArticulatedVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[id])
+    const s = new ArticulatedVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[modelOf(id)])
     sim.current = s
     placedAngle.current = 0
     return () => {
@@ -121,7 +122,7 @@ export const ArticulatedVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
         <FuelTankView id={id} spec={spec} />
         <CargoBayView hold={vehicleCargo[id]} vehicle={id} />
         <VehicleHitch id={id} />
-        <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+        <CockpitView id={id} cockpit={vehicleSpecs[id].cockpit} sim={sim} />
       </group>
     </RigidBody>
   )

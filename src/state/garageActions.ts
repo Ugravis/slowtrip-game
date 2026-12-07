@@ -6,13 +6,13 @@ import { applyLayout } from './fitout'
 import { FACTORY_FITS, FACTORY_TRAILER_FITS, setTrailerFit, setVehicleFit, useFitStore } from './fitStore'
 import { GARAGE_ANIMATION_MS, garageView, showroomDoors, useGarageStore, type GarageTab, type ShowHotspot } from './garageStore'
 import { trailerOf, uncoupleFrom } from './trailerStore'
-import { TRAILER_IDS, type TrailerId } from '@/game/trailer'
-import { VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { TRAILER_UNITS, trailerModelOf, type TrailerUnitId } from '@/game/trailer'
+import { VEHICLE_UNITS, modelOf, type VehicleUnitId } from '@/game/vehicle'
 
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
 /** Opens the garage on `vehicle` and the trailer it tows, if any: the game pauses, the mouse is freed. */
-export const openGarage = (vehicle: VehicleId): void => {
+export const openGarage = (vehicle: VehicleUnitId): void => {
   if (useGarageStore.getState().phase === 'open') return
   if (closeTimer) clearTimeout(closeTimer)
   closeTimer = null
@@ -68,13 +68,13 @@ export const focusGarage = (focus: GarageFocus, tab?: GarageTab): void =>
   useGarageStore.setState((s) => ({ focus, tab: tab ?? s.tab, focusToken: s.focusToken + 1 }))
 
 /** Sets a fit, its layout worn first (a layout the load on board does not fit refuses the whole change). */
-const putVehicleFit = (id: VehicleId, fit: VehicleFit): boolean => {
+const putVehicleFit = (id: VehicleUnitId, fit: VehicleFit): boolean => {
   if (fit.layout !== null && !applyLayout(id, fit.layout)) return false
   setVehicleFit(id, fit)
   return true
 }
 
-const putTrailerFit = (id: TrailerId, fit: TrailerFit): boolean => {
+const putTrailerFit = (id: TrailerUnitId, fit: TrailerFit): boolean => {
   if (fit.layout !== null && !applyLayout(id, fit.layout)) return false
   setTrailerFit(id, fit)
   return true
@@ -100,12 +100,12 @@ export const fitTrailer = (patch: Partial<TrailerFit>): void => {
 export const resetGarage = (): void => {
   const { vehicle, trailer } = useGarageStore.getState()
   if (!vehicle) return
-  fitVehicle(FACTORY_FITS[vehicle])
-  if (trailer) putTrailerFit(trailer, FACTORY_TRAILER_FITS[trailer])
+  fitVehicle(FACTORY_FITS[modelOf(vehicle)])
+  if (trailer) putTrailerFit(trailer, FACTORY_TRAILER_FITS[trailerModelOf(trailer)])
 }
 
 /** Every vehicle and trailer back to its factory setup (a restart: the holds are emptied first, so every layout fits). */
 export const restoreFactoryFits = (): void => {
-  for (const id of VEHICLE_IDS) putVehicleFit(id, FACTORY_FITS[id])
-  for (const id of TRAILER_IDS) putTrailerFit(id, FACTORY_TRAILER_FITS[id])
+  for (const id of VEHICLE_UNITS) putVehicleFit(id, FACTORY_FITS[modelOf(id)])
+  for (const id of TRAILER_UNITS) putTrailerFit(id, FACTORY_TRAILER_FITS[trailerModelOf(id)])
 }

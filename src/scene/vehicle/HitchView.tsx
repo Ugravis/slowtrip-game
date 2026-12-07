@@ -1,14 +1,15 @@
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { COMBINED_HOOK_OFFSET, FIFTH_WHEEL_STEP, TRAILERS, isFifthWheel, type HitchSpec } from '@/game/trailer'
+import { COMBINED_HOOK_OFFSET, FIFTH_WHEEL_STEP, isFifthWheel, type HitchSpec } from '@/game/trailer'
 import type { Vec3 } from '@/game/core/math'
-import type { VehicleId } from '@/game/vehicle'
+import type { VehicleUnitId } from '@/game/vehicle'
 import { fittedHitches, useFitStore } from '@/state/fitStore'
 import { useCargoStore } from '@/state/cargoStore'
 import { trailerOf } from '@/state/trailerStore'
 import { FIFTH_WHEEL, KitPart, WithKit, hitchPart } from '@/scene/parts/partsKit'
 import { metal } from './materials'
+import { trailerSpecs } from '@/state/liveSpecs'
 
 const BALL_RADIUS = 0.025
 const SADDLE_RADIUS = 0.45
@@ -98,14 +99,14 @@ export const HitchView = ({ hitch, lowered = false, kit = false }: { hitch: Hitc
  * A vehicle's hitches, if it has any (the rear one, a gooseneck ball in the bed); an adjustable fifth
  * wheel drops while a low semitrailer is coupled.
  */
-export const VehicleHitch = ({ id, kit = false }: { id: VehicleId; kit?: boolean }) => {
+export const VehicleHitch = ({ id, kit = false }: { id: VehicleUnitId; kit?: boolean }) => {
   // Re-rendered when the garage changes the fit.
   useFitStore((s) => s.vehicles[id])
   const { hitch, gooseneck } = fittedHitches[id]
   // Bumped on every coupling.
   useCargoStore((s) => s.revision)
   const trailer = trailerOf(id)
-  const lowered = hitch?.kind === 'fifthCombined' && trailer !== null && TRAILERS[trailer].spec.coupler.kind === 'fifthLow'
+  const lowered = hitch?.kind === 'fifthCombined' && trailer !== null && trailerSpecs[trailer].coupler.kind === 'fifthLow'
   return (
     <>
       {hitch && <HitchView hitch={hitch} lowered={lowered} kit={kit} />}

@@ -1,11 +1,13 @@
 import { useEffect, useState, type PointerEvent } from 'react'
 import { GOOD_IDS, GOODS, type GoodId } from '@/game/cargo'
-import { TRAILERS, bedLoadable } from '@/game/trailer'
+import { bedLoadable } from '@/game/trailer'
+import { useNames } from '@/ui/useNames'
 import { useT, type MessageKey } from '@/i18n'
 import { closeCargo, transferCargo, useCargoStore, vehicleCargo } from '@/state/cargoStore'
 import { trailerCargo, useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore } from '@/state/vehicleStore'
 import './CargoDialog.css'
+import { trailerSpecs } from '@/state/liveSpecs'
 
 type Tab = 'vehicle' | 'site'
 /** Where goods go and come from: the vehicle and its trailer are two separate holds. */
@@ -21,6 +23,7 @@ const noFocus = (e: PointerEvent): void => e.preventDefault()
  */
 export const CargoDialog = () => {
   const t = useT()
+  const names = useNames()
   const zone = useCargoStore((s) => s.zone)
   // Re-reads the hold and the site after every transfer.
   useCargoStore((s) => s.revision)
@@ -34,7 +37,7 @@ export const CargoDialog = () => {
     setTab(zone.site.spec.supplies.length > 0 ? 'site' : 'vehicle')
     // A vehicle without a bay (a tractor), or whose bed holds a gooseneck, loads its trailer.
     const towing = useTrailerStore.getState().coupled
-    const bedFree = bedLoadable(towing ? TRAILERS[towing].spec.coupler.kind : undefined)
+    const bedFree = bedLoadable(towing ? trailerSpecs[towing].coupler.kind : undefined)
     setContainer(vehicleCargo[useVehicleStore.getState().active].bay && bedFree ? 'vehicle' : 'trailer')
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') closeCargo()
@@ -50,7 +53,7 @@ export const CargoDialog = () => {
   const hold = inTrailer ? trailerHold : vehicleCargo[active]
   const bay = hold.bay
   // A gooseneck trailer's ball takes the bed: goods may come out, none go in.
-  const bedLocked = !inTrailer && !bedLoadable(coupled ? TRAILERS[coupled].spec.coupler.kind : undefined)
+  const bedLocked = !inTrailer && !bedLoadable(coupled ? trailerSpecs[coupled].coupler.kind : undefined)
   const name = (id: GoodId) => t(`cargo.good.${id}`)
   const unit = (id: GoodId) => t('cargo.dialog.unit', { mass: GOODS[id].mass, volume: Math.round(GOODS[id].volume * 1000) })
   const move = (id: GoodId, n: number) => () => transferCargo(hold, id, n)
@@ -84,7 +87,7 @@ export const CargoDialog = () => {
               onPointerDown={noFocus}
               onClick={() => setContainer(id)}
             >
-              {id === 'vehicle' ? t('cargo.dialog.vehicle') : t(`trailer.${coupled!}`)}
+              {id === 'vehicle' ? t('cargo.dialog.vehicle') : names.trailer(coupled!)}
             </button>
           ))}
         </div>
@@ -94,7 +97,7 @@ export const CargoDialog = () => {
           <button key={id} role="tab" aria-selected={tab === id} className={`cargo-dialog__tab ${tab === id ? 'is-active' : ''}`} onPointerDown={noFocus} onClick={() => setTab(id)}>
             {id === 'vehicle' ? (
               <>
-                {inTrailer ? t(`trailer.${coupled!}`) : t('cargo.dialog.vehicle')} {units > 0 && badge(units)}
+                {inTrailer ? names.trailer(coupled!) : t('cargo.dialog.vehicle')} {units > 0 && badge(units)}
               </>
             ) : (
               t('cargo.dialog.site')

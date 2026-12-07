@@ -12,7 +12,6 @@ import {
   VehicleDamage,
   NOMINAL_PRESSURE,
   VEHICLES,
-  VEHICLE_IDS,
   createTelemetry,
   crankTimeFor,
   createTipper,
@@ -20,8 +19,10 @@ import {
   swingRingOf,
   totalMass,
   type DrivetrainState,
-  type VehicleId,
+  modelOf,
+  perVehicle,
   type VehicleTelemetry,
+  type VehicleUnitId,
 } from '@/game/vehicle'
 
 /** Driver toggles of one vehicle; the drivetrain settings are set from the Drivetrain panel. */
@@ -47,15 +48,15 @@ export const MAX_LIT_VEHICLES = 3
 
 /** Driver-facing state: which vehicle is driven, and each vehicle's toggles. */
 interface VehicleState {
-  active: VehicleId
+  active: VehicleUnitId
   /** The vehicles the open map holds, in Tab order: the active one is always among them. */
-  fleet: readonly VehicleId[]
+  fleet: readonly VehicleUnitId[]
   /** Another map opens: its fleet, and the active vehicle moves into it if it was not there. */
-  setFleet: (ids: readonly VehicleId[]) => void
-  vehicles: Record<VehicleId, VehicleToggles>
+  setFleet: (ids: readonly VehicleUnitId[]) => void
+  vehicles: Record<VehicleUnitId, VehicleToggles>
   /** Incremented to put the active vehicle back on its wheels where it stands (R). */
   /** Vehicles with their headlights on, oldest first; at most `MAX_LIT_VEHICLES`. */
-  litOrder: VehicleId[]
+  litOrder: VehicleUnitId[]
   uprightToken: number
   /** Incremented with a target to move the active vehicle there (test lab station picker). */
   teleport: { token: number; x: number; z: number; yaw: number }
@@ -69,18 +70,24 @@ interface VehicleState {
   /** Next vehicle (Tab), or previous one (Shift+Tab, `step` -1); the one left behind gets its parking brake and its engine stops. */
   switchVehicle: (step?: 1 | -1) => void
   /** Take the wheel of `id` (E); the one left behind gets its parking brake and its engine stops. */
-  setActive: (id: VehicleId) => void
+  setActive: (id: VehicleUnitId) => void
   /** Leaving the driver's seat (E): parking brake on, engine off. */
   park: () => void
   /** Parking brake of any vehicle, driven or not: the remote control of a vehicle tied to the active one by a cable. */
-  setHandbrake: (id: VehicleId, on: boolean) => void
+  setHandbrake: (id: VehicleUnitId, on: boolean) => void
   requestUpright: () => void
   requestTeleport: (x: number, z: number, yaw: number) => void
 }
 
 /** The vehicle the driver leaves: parking brake on, engine off. */
 /** The vehicle driven when a fleet first opens: the solid axle pick-up, its drawn one on the world. */
-const startOf = (ids: readonly VehicleId[]): VehicleId => (['solidAxle', 'pickup'] as const).find((id) => ids.includes(id)) ?? ids[0]!
+const startOf = (ids: readonly VehicleUnitId[]): VehicleUnitId => {
+  for (const model of ['solidAxle', 'pickup'] as const) {
+    const unit = ids.find((u) => modelOf(u) === model)
+    if (unit) return unit
+  }
+  return ids[0]!
+}
 
 const leave = (s: VehicleState) => {
   vehicleIgnition[s.active].stop()
@@ -95,10 +102,15 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
   active: startOf(fleetOf(loadMap())),
   fleet: fleetOf(loadMap()),
   setFleet: (ids) => set((s) => (ids.includes(s.active) ? { fleet: ids } : { ...leave(s), fleet: ids, active: startOf(ids) })),
-  vehicles: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { handbrake: true, lights: false, tirePressure: NOMINAL_PRESSURE, rearSteer: true, workMode: false, ...DEFAULT_DRIVETRAIN, allWheelDrive: VEHICLES[id].spec.driveline.allWheelDriveAtStart === true }])) as Record<
-    VehicleId,
-    VehicleToggles
-  >,
+  vehicles: perVehicle<VehicleToggles>((_, model) => ({
+    handbrake: true,
+    lights: false,
+    tirePressure: NOMINAL_PRESSURE,
+    rearSteer: true,
+    workMode: false,
+    ...DEFAULT_DRIVETRAIN,
+    allWheelDrive: VEHICLES[model].spec.driveline.allWheelDriveAtStart === true,
+  })),
   litOrder: [],
   uprightToken: 0,
   teleport: { token: 0, x: 0, z: 0, yaw: 0 },
@@ -115,7 +127,7 @@ export const useVehicleStore = create<VehicleState>()((set) => ({
       }
       return { vehicles, litOrder }
     }),
-  toggleWorkMode: () => set((s) => (hasWorkMode(VEHICLES[s.active].spec) ? patchActive(s, (v) => ({ workMode: !v.workMode })) : s)),
+  toggleWorkMode: () => set((s) => (hasWorkMode(VEHICLES[modelOf(s.active)].spec) ? patchActive(s, (v) => ({ workMode: !v.workMode })) : s)),
   setDrivetrain: (patch) => set((s) => patchActive(s, () => patch)),
   setTirePressure: (bar) => set((s) => patchActive(s, () => ({ tirePressure: bar }))),
   setRearSteer: (on) => set((s) => patchActive(s, () => ({ rearSteer: on }))),
@@ -143,54 +155,50 @@ if (import.meta.hot) import.meta.hot.data.telemetry = vehicleTelemetry
  * Each vehicle's fuel, full at start. Mutated every physics step, so kept out of React state;
  * the HUD polls it through the telemetry. Kept across hot updates like the telemetry.
  */
-export const vehicleFuel: Record<VehicleId, FuelTank> =
-  import.meta.hot?.data.fuel ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new FuelTank(VEHICLES[id].spec.fuel)])) as Record<VehicleId, FuelTank>)
+export const vehicleFuel: Record<VehicleUnitId, FuelTank> = import.meta.hot?.data.fuel ?? perVehicle((_, model) => new FuelTank(VEHICLES[model].spec.fuel))
 if (import.meta.hot) import.meta.hot.data.fuel = vehicleFuel
 
 /**
  * Each vehicle's engine switch, off at start: the driver starts it (I held), longer for heavier vehicles. Stepped with the
  * physics, so kept out of React state like the fuel; the HUD polls it.
  */
-export const vehicleIgnition: Record<VehicleId, Ignition> =
-  import.meta.hot?.data.ignition ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new Ignition(crankTimeFor(totalMass(VEHICLES[id].spec)))])) as Record<VehicleId, Ignition>)
+export const vehicleIgnition: Record<VehicleUnitId, Ignition> =
+  import.meta.hot?.data.ignition ?? perVehicle((_, model) => new Ignition(crankTimeFor(totalMass(VEHICLES[model].spec))))
 if (import.meta.hot) import.meta.hot.data.ignition = vehicleIgnition
 
 /**
  * Each vehicle's beacons, dark at start; null without any. Follow the engine every physics step (see `Beacon`), so kept
  * out of React state like the ignition; the renderer and the quick menu poll them. Kept across hot updates.
  */
-export const vehicleBeacon: Record<VehicleId, Beacon | null> =
-  import.meta.hot?.data.beacon ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, VEHICLES[id].spec.beacons?.length ? new Beacon() : null])) as Record<VehicleId, Beacon | null>)
+export const vehicleBeacon: Record<VehicleUnitId, Beacon | null> =
+  import.meta.hot?.data.beacon ?? perVehicle((_, model) => (VEHICLES[model].spec.beacons?.length ? new Beacon() : null))
 if (import.meta.hot) import.meta.hot.data.beacon = vehicleBeacon
 
 /**
  * Each vehicle's damage, intact at start. Raised by crashes every physics step, so kept out of React
  * state like the fuel; the HUD polls it through the telemetry. Kept across hot updates.
  */
-export const vehicleDamage: Record<VehicleId, VehicleDamage> =
-  import.meta.hot?.data.damage ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new VehicleDamage(VEHICLES[id].spec.damageCapacity)])) as Record<VehicleId, VehicleDamage>)
+export const vehicleDamage: Record<VehicleUnitId, VehicleDamage> =
+  import.meta.hot?.data.damage ?? perVehicle((_, model) => new VehicleDamage(VEHICLES[model].spec.damageCapacity))
 if (import.meta.hot) import.meta.hot.data.damage = vehicleDamage
 
 /**
  * Each slewing vehicle's house swing, facing ahead at start; null without a slewing ring. Stepped with the physics
  * and read by the renderer every frame, so kept out of React state like the fuel. Kept across hot updates.
  */
-export const vehicleSlew: Record<VehicleId, Slew | null> =
+export const vehicleSlew: Record<VehicleUnitId, Slew | null> =
   import.meta.hot?.data.slew ??
-  (Object.fromEntries(
-    VEHICLE_IDS.map((id) => {
-      const ring = swingRingOf(VEHICLES[id].spec)
-      return [id, ring && new Slew(ring)]
-    }),
-  ) as Record<VehicleId, Slew | null>)
+  perVehicle((_, model) => {
+    const ring = swingRingOf(VEHICLES[model].spec)
+    return ring && new Slew(ring)
+  })
 if (import.meta.hot) import.meta.hot.data.slew = vehicleSlew
 
 /**
  * Each vehicle's dump bed, down at start; null without one. Stepped with the physics and read by the renderer every
  * frame, like the slew. Kept across hot updates.
  */
-export const vehicleTipper: Record<VehicleId, Tipper | null> =
-  import.meta.hot?.data.tipper ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, createTipper(VEHICLES[id].spec)])) as Record<VehicleId, Tipper | null>)
+export const vehicleTipper: Record<VehicleUnitId, Tipper | null> = import.meta.hot?.data.tipper ?? perVehicle((_, model) => createTipper(VEHICLES[model].spec))
 if (import.meta.hot) import.meta.hot.data.tipper = vehicleTipper
 
 const offAction = inputManager.onAction((action) => {

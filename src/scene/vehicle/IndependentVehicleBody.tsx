@@ -2,7 +2,7 @@ import { RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { Group } from 'three'
 import type { Vec3 } from '@/game/core/math'
-import { IndependentVehicle, VEHICLES, type IndependentSpec, type VehicleId, type VehicleSim } from '@/game/vehicle'
+import { IndependentVehicle, modelOf, type IndependentSpec, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
 import { useDebugStore } from '@/state/debugStore'
 import { useFitStore } from '@/state/fitStore'
 import { useVehicleStore, vehicleDamage, vehicleIgnition } from '@/state/vehicleStore'
@@ -19,9 +19,10 @@ import { VehicleHitch } from './HitchView'
 import { WinchView } from './WinchView'
 import { IndependentRig } from './IndependentRig'
 import { CockpitView } from './CockpitView'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 interface Props {
-  id: VehicleId
+  id: VehicleUnitId
   spawn: Vec3
   groundAt: (x: number, z: number) => number
   /** Visual root following the interpolated chassis transform; read by the chase camera. */
@@ -30,7 +31,7 @@ interface Props {
 
 /** Independent-suspension vehicle: one chassis body, four raycast coil-overs (see IndependentVehicle). */
 export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Props) => {
-  const spec = VEHICLES[id].spec as IndependentSpec
+  const spec = vehicleSpecs[id] as IndependentSpec
   const bodyColliders = useMemo(() => bodyColliderArgs(spec), [spec])
   const bodyRef = useRef<RapierRigidBody>(null)
   const sim = useRef<VehicleSim | null>(null)
@@ -42,7 +43,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
-    const s = new IndependentVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[id])
+    const s = new IndependentVehicle(world, rapier, body, spec, useDebugStore.getState().vehicle[modelOf(id)])
     sim.current = s
     return () => {
       sim.current = null
@@ -68,7 +69,7 @@ export const IndependentVehicleBody = ({ id, spawn, groundAt, chassisRef }: Prop
         <TowPointView points={spec.towPoints} road={spec.roadLayout !== undefined} />
         <VehicleHitch id={id} />
         <IndependentRig spec={spec} sim={sim} />
-        <CockpitView id={id} cockpit={VEHICLES[id].spec.cockpit} sim={sim} />
+        <CockpitView id={id} cockpit={vehicleSpecs[id].cockpit} sim={sim} />
         <Driveline spec={spec} sim={sim} chassisRef={chassisRef} ignition={vehicleIgnition[id]} damage={vehicleDamage[id]} />
       </group>
     </RigidBody>

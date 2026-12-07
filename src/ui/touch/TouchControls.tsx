@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { inputManager, type InputAction } from '@/game/input'
-import { VEHICLES, hasWorkMode, slewControlOf, swingRingOf } from '@/game/vehicle'
+import { hasWorkMode, slewControlOf, swingRingOf } from '@/game/vehicle'
 import { useInteractStore } from '@/state/interactStore'
 import { closeQuickMenu, openQuickMenu, useQuickMenuStore } from '@/state/quickMenuStore'
 import { usePlayerStore } from '@/state/playerStore'
@@ -8,6 +8,7 @@ import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
 import { useWinchStore, winchMenuOpen } from '@/state/winchStore'
 import { footIcon, zoneIcon } from '@/ui/hud/zoneIcon'
 import './TouchControls.css'
+import { vehicleSpecs } from '@/state/liveSpecs'
 
 const SOURCE_ID = 'touch'
 const ENGINE_POLL_MS = 150
@@ -41,13 +42,13 @@ export const TouchControls = ({ mode }: { mode: 'drive' | 'walk' | 'fly' }) => {
   const zonePrompt = useInteractStore((s) => s.prompt)
   const zone = zonePrompt !== null
   const usable = useInteractStore((s) => s.usable)
-  const working = useVehicleStore((s) => hasWorkMode(VEHICLES[s.active].spec))
+  const working = useVehicleStore((s) => hasWorkMode(vehicleSpecs[s.active]))
   const turret = useVehicleStore((s) => {
-    const ring = swingRingOf(VEHICLES[s.active].spec)
+    const ring = swingRingOf(vehicleSpecs[s.active])
     return ring !== null && slewControlOf(ring) === 'camera'
   })
   const workMode = useVehicleStore((s) => s.vehicles[s.active].workMode)
-  const hasWinch = useVehicleStore((s) => !!VEHICLES[s.active].spec.winches?.length)
+  const hasWinch = useVehicleStore((s) => !!vehicleSpecs[s.active].winches?.length)
   const winchOn = useWinchStore(winchMenuOpen)
   const quickOpen = useQuickMenuStore((s) => s.open)
   const axes = useRef({ forward: 0, strafe: 0, vertical: 0, boost: false, use: false, winch: 0, ignition: false, crouch: false })

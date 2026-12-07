@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { CargoHold, type GoodId } from '@/game/cargo'
 import { CargoZone } from '@/game/interact'
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '@/game/vehicle'
+import { perVehicle, type VehicleUnitId } from '@/game/vehicle'
+import { vehicleSpecs } from './liveSpecs'
 import { interactionSystem } from './interactStore'
 
 /** What each vehicle carries. Kept across hot updates, like the fuel tanks. */
-export const vehicleCargo: Record<VehicleId, CargoHold> =
-  import.meta.hot?.data.cargo ?? (Object.fromEntries(VEHICLE_IDS.map((id) => [id, new CargoHold(VEHICLES[id].spec.cargo)])) as Record<VehicleId, CargoHold>)
+export const vehicleCargo: Record<VehicleUnitId, CargoHold> = import.meta.hot?.data.cargo ?? perVehicle((unit) => new CargoHold(vehicleSpecs[unit].cargo))
 if (import.meta.hot) import.meta.hot.data.cargo = vehicleCargo
 
 interface CargoState {
@@ -54,7 +54,7 @@ export const transferCargo = (hold: CargoHold, good: GoodId, n: number): number 
  * Debug: brings the vehicle's load to `kg` with dev ballast, on top of the goods on board (never
  * below them) and within its bay's rating; returns the ballast now on board.
  */
-export const setDevCargo = (vehicle: VehicleId, kg: number): number => {
+export const setDevCargo = (vehicle: VehicleUnitId, kg: number): number => {
   const hold = vehicleCargo[vehicle]
   hold.unload('dev', hold.counts.dev)
   hold.load('dev', kg - hold.mass)
