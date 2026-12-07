@@ -50,7 +50,7 @@ const POLL = 0.1
 const SEGMENTS = 10
 const OPACITY = 0.9
 /** The side panels slide out (or back) along the curve in this many seconds. */
-const OPEN_TIME = 0.45
+const OPEN_TIME = 0.3
 /** Share of a side panel's travel over which it fades in, from the moment it shows past the cut: all of it. */
 const FADE_SPAN = 1
 /** Extend button: dim at rest, full when the pointer is on it. */
