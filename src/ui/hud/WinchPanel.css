@@ -1,6 +1,5 @@
-/* Above the vehicle bar. */
-.winch-panel {
-  --winch-accent: #ffb020;
+/* Tool panels (winch, tow bar), stacked above the vehicle bar. */
+.tool-panels {
   position: absolute;
   left: 50%;
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px);
@@ -9,6 +8,18 @@
   flex-direction: column;
   gap: 8px;
   width: min(420px, calc(100vw - 24px));
+  pointer-events: none;
+}
+/* Touch: the bottom belongs to the joystick and the buttons. */
+.tool-panels--touch {
+  bottom: auto;
+  top: max(110px, env(safe-area-inset-top));
+}
+.winch-panel {
+  --winch-accent: #ffb020;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px;
   /* Same panel look as the other HUD panels. */
   border-radius: 6px;
@@ -19,11 +30,6 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-}
-/* Touch: the bottom belongs to the joystick and the buttons. */
-.winch-panel--touch {
-  bottom: auto;
-  top: max(110px, env(safe-area-inset-top));
 }
 .winch-panel button {
   color: inherit;
@@ -259,4 +265,8 @@
 .winch-panel--touch .winch-row__check {
   width: 22px;
   height: 22px;
+}
+/* Tow bar rows: the vehicle at the other end needs the room. */
+.winch-row__name--wide {
+  width: 150px;
 }

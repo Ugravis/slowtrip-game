@@ -4,6 +4,7 @@ import { attachKeyboardMouse, inputManager } from '@/game/input'
 import { useDebugStore } from '@/state/debugStore'
 import { usePlayerStore } from '@/state/playerStore'
 import { currentPointerMode } from '@/state/pointerMode'
+import { useTowBarStore } from '@/state/towBarStore'
 import { useWinchStore } from '@/state/winchStore'
 
 const isFinePointer = (): boolean => window.matchMedia('(pointer: fine)').matches
@@ -11,7 +12,7 @@ const isFinePointer = (): boolean => window.matchMedia('(pointer: fine)').matche
 /**
  * Keyboard and mouse: pointer-locked look in every player view (Esc frees the cursor for the HUD, a drag
  * on the scene still looks around, a click takes the mouse back), raw mouse in map view. Opening the
- * winch frees the cursor to point at an anchor (a click on one picks it, elsewhere takes the mouse back:
+ * winch, or picking a tow bar's eye, frees the cursor to point at an anchor (a click on one picks it, elsewhere takes the mouse back:
  * the center dot aims then); closing it takes the mouse back. Changing views takes or frees the mouse
  * right away, and so does stepping out on foot: the key press or click behind it is the user gesture
  * the lock needs.
@@ -39,9 +40,15 @@ export const InputBinding = () => {
       if (!s.selecting && isFinePointer()) inputManager.lockPointer?.()
       else if (s.selecting && document.pointerLockElement === canvas) document.exitPointerLock()
     })
+    const offBar = useTowBarStore.subscribe((s, prev) => {
+      if (s.picking === prev.picking || currentPointerMode() !== 'lock') return
+      if (!s.picking && isFinePointer()) inputManager.lockPointer?.()
+      else if (s.picking && document.pointerLockElement === canvas) document.exitPointerLock()
+    })
     return () => {
       offDebug()
       offWinch()
+      offBar()
       onFoot()
     }
   }, [canvas])

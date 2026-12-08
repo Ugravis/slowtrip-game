@@ -9,6 +9,7 @@ import { trailerViews } from '@/scene/trailer/trailerViews'
 import { useDebugStore } from '@/state/debugStore'
 import { isGarageOpen } from '@/state/garageStore'
 import { usePlayerStore } from '@/state/playerStore'
+import { towedBehind } from '@/state/towBarStore'
 import { rearViewOffered } from '@/state/vehicleViews'
 import { useTrailerStore } from '@/state/trailerStore'
 import { useVehicleStore, vehicleTelemetry } from '@/state/vehicleStore'
@@ -24,6 +25,8 @@ const REAR_Z: Record<VehicleUnitId | TrailerUnitId, number> = Object.fromEntries
   ...VEHICLE_UNITS.map((id) => [id, bodyBounds(vehicleSpecs[id]).max.z]),
   ...TRAILER_UNITS.map((id) => [id, bodyBounds(trailerSpecs[id]).max.z]),
 ]) as Record<VehicleUnitId | TrailerUnitId, number>
+/** Chassis-space front end of each vehicle: the rear of the train when it is towed backward on a bar. */
+const FRONT_Z = Object.fromEntries(VEHICLE_UNITS.map((id) => [id, bodyBounds(vehicleSpecs[id]).min.z])) as Record<VehicleUnitId, number>
 
 interface Props {
   chassisRefs: Record<VehicleUnitId, RefObject<Group | null>>
@@ -71,16 +74,20 @@ export const ChaseCamera = ({ chassisRefs, groundAt }: Props) => {
       tmp.vehicle = active
     }
     const coupled = vehicleView === 'rear' ? useTrailerStore.getState().coupled : null
-    const body = coupled ? trailerViews[coupled] : chassisRefs[active].current
+    // No trailer: a vehicle towed on a bar ends the train (the one behind, when the bar is on the rear eye).
+    const bar = vehicleView === 'rear' && !coupled ? towedBehind(active) : undefined
+    const body = coupled ? trailerViews[coupled] : bar ? chassisRefs[bar.towed].current : chassisRefs[active].current
     if (!body) return
     const frame = inputManager.consumeFrame()
     // Physics runs first (negative priority), so the interpolated pose of this frame is already set.
     body.updateWorldMatrix(true, false)
     body.matrixWorld.decompose(tmp.position, tmp.quaternion, tmp.scale)
-    const heading = headingOf(tmp.quaternion)
+    // Towed backward (on its rear eye), its front end trails: the train's heading is its own turned about.
+    const backward = bar?.end === 'rear'
+    const heading = headingOf(tmp.quaternion) + (backward ? Math.PI : 0)
     if (vehicleView === 'rear') {
       // The rear end, level: the body's pitch must not swing the pivot up or down.
-      tmp.offset.set(0, 0, REAR_Z[coupled ?? active])
+      tmp.offset.set(0, 0, bar ? (backward ? -FRONT_Z[bar.towed] : REAR_Z[bar.towed]) : REAR_Z[coupled ?? active])
       tmp.position.add(tmp.offset.applyAxisAngle(UP, heading))
     }
     const s = vehicleView === 'rear' ? rear.current : chase.current

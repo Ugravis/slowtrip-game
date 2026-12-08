@@ -4,6 +4,7 @@ import { trailerName, useLangStore, type MessageKey, type Translate } from '@/i1
 import { trailerSpecs, vehicleSpecs } from './liveSpecs'
 import { useDebugStore } from './debugStore'
 import { usePlayerStore } from './playerStore'
+import { barLinked, useTowBarStore } from './towBarStore'
 import {
   coupleOffered,
   lowerRamps,
@@ -32,6 +33,8 @@ export type QuickIcon =
   | 'lights'
   | 'beacon'
   | 'winch'
+  | 'towBar'
+  | 'towBarOff'
   | 'view'
   | 'upright'
   | 'getOut'
@@ -184,6 +187,18 @@ const mechanics = (): QuickAction[] => {
   return list
 }
 
+/**
+ * Tow bar: hooked (either end), takes it off; otherwise picks a towed eye (dots show up), again cancels.
+ * Picking waits for the vehicle to stop.
+ */
+const towBarAction = (): QuickAction => {
+  const { active } = useVehicleStore.getState()
+  const bar = useTowBarStore.getState()
+  if (barLinked(active)) return { id: 'towBar', group: 'shortcuts', icon: 'towBarOff', label: (t) => t('towBar.unhook'), on: true, run: bar.detachActive }
+  const stopped = useTrailerStore.getState().stopped
+  return { id: 'towBar', group: 'shortcuts', icon: 'towBar', label: (t) => t('towBar.hook'), on: bar.picking, disabled: bar.picking || stopped ? undefined : 'trailer.stopFirst', run: bar.togglePicking }
+}
+
 /** What the quick menu offers right now: empty in the map view. */
 export const quickActions = (): QuickAction[] => {
   const cameraMode = useDebugStore.getState().cameraMode
@@ -211,6 +226,7 @@ export const quickActions = (): QuickAction[] => {
   const beacon = vehicleBeacon[active]
   if (beacon) list.push({ id: 'beacon', group: 'shortcuts', icon: 'beacon', label: (t) => t('quick.beacon'), on: beacon.on, run: () => beacon.toggle() })
   if (vehicleSpecs[active].winches?.length) list.push(shortcut('winch', 'winch', 'T', (t) => t('winch.title'), 'toggleWinch'))
+  list.push(towBarAction())
   list.push(
     shortcut('view', 'view', 'V', (t) => t('quick.view'), 'toggleView'),
     shortcut('upright', 'upright', 'R', (t) => t('quick.upright'), 'resetVehicle'),

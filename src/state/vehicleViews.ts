@@ -2,6 +2,7 @@ import { hasRearView } from '@/game/camera/vehicleView'
 import { inputManager } from '@/game/input'
 import { VEHICLES, VEHICLE_IDS, bodyBounds, modelOf, type VehicleId } from '@/game/vehicle'
 import { isDriving, usePlayerStore } from './playerStore'
+import { barLinks } from './towBarStore'
 import { useTrailerStore } from './trailerStore'
 import { useVehicleStore } from './vehicleStore'
 
@@ -12,9 +13,12 @@ const BODY_LENGTH = Object.fromEntries(
   }),
 ) as Record<VehicleId, number>
 
-/** Whether the active vehicle offers the rear view: long, or towing a trailer. */
-export const rearViewOffered = (): boolean =>
-  hasRearView(BODY_LENGTH[modelOf(useVehicleStore.getState().active)], useTrailerStore.getState().coupled !== null)
+/** Whether the active vehicle offers the rear view: long, or towing a trailer or a vehicle on a bar. */
+export const rearViewOffered = (): boolean => {
+  const { active } = useVehicleStore.getState()
+  const towing = useTrailerStore.getState().coupled !== null || barLinks.some((l) => l.tractor === active)
+  return hasRearView(BODY_LENGTH[modelOf(active)], towing)
+}
 
 // Kept out of the player store: the trailer store imports it, through the winch store.
 const offAction = inputManager.onAction((action) => {
