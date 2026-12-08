@@ -33,6 +33,7 @@ import { StationBar } from '@/ui/hud/StationBar'
 import { startPlayClock } from '@/state/statsStore'
 import { TripHud } from '@/ui/hud/TripHud'
 import { VehicleHud } from '@/ui/hud/VehicleHud'
+import { TowBarPanel } from '@/ui/hud/TowBarPanel'
 import { WinchPanel } from '@/ui/hud/WinchPanel'
 import { AimTip } from '@/ui/welcome/AimTip'
 import { WelcomePopup } from '@/ui/welcome/WelcomePopup'
@@ -87,7 +88,12 @@ export const App = () => {
       {driving && <IgnitionPrompt />}
       {driving && <DamageToast />}
       {driving && <ModeToast />}
-      {driving && <WinchPanel touch={isTouch} />}
+      {driving && (
+        <div className={`tool-panels ${isTouch ? 'tool-panels--touch' : ''}`}>
+          <WinchPanel touch={isTouch} />
+          <TowBarPanel touch={isTouch} />
+        </div>
+      )}
       {!onFoot && !inGarage && (
         <div className={`vehicle-hud-row ${isTouch ? 'vehicle-hud-row--touch' : ''}`}>
           <VehicleHud touch={isTouch} />
