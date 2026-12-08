@@ -16,6 +16,7 @@ import { MapCamera } from '@/scene/player/MapCamera'
 import { Walker } from '@/scene/player/Walker'
 import { VehicleFleet } from '@/scene/vehicle/VehicleFleet'
 import { TrailerFleet } from '@/scene/trailer/TrailerFleet'
+import { TowBarLayer } from '@/scene/vehicle/TowBarLayer'
 import { WinchLayer } from '@/scene/vehicle/WinchLayer'
 import { useDebugStore } from '@/state/debugStore'
 import { useLabStore } from '@/state/labStore'
@@ -67,6 +68,7 @@ const ActorsBody = ({ spawn, groundAt, size, solo = false, layouts = ALL_LAYOUTS
       {/* After the vehicles: each step, a trailer reads the brakes its tractor just set. */}
       {!solo && layouts.includes(FLEET_SPAWN) && <TrailerFleet spawn={spawn} groundAt={groundAt} />}
       <WinchLayer chassisRefs={chassisRefs} groundAt={groundAt} />
+      <TowBarLayer chassisRefs={chassisRefs} />
       <InputBinding />
       <ChaseCamera chassisRefs={chassisRefs} groundAt={groundAt} />
       <CockpitCamera chassisRefs={chassisRefs} />

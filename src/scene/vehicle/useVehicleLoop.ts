@@ -6,6 +6,7 @@ import { rotateByQuat, type Quat, type Vec3 } from '@/game/core/math'
 import { NEUTRAL_AXES, inputManager } from '@/game/input'
 import type { Interactor } from '@/game/interact'
 import { burnFuel, headingOf, headingToward, isArticulated, modelOf, NO_HITCH_LOAD, onFrontFrame, onHouse, Parking, pivotZOf, slewControlOf, spawnSlot, swingPoint, writeTelemetry, type HitchLoad, type VehicleSim, type VehicleUnitId } from '@/game/vehicle'
+import { barSteer, toChassis } from '@/game/towbar'
 import { createTowDriver, driveTowed, placeTowAnchor, stepVehicleWinch, type TowPull } from '@/game/winch'
 import { hitchFor, hitchPoint, canUncouple, isFifthWheel, trailerBrake, type HitchSpec } from '@/game/trailer'
 import { useDebugStore } from '@/state/debugStore'
@@ -40,6 +41,7 @@ import {
   vehicleWinches,
 } from '@/state/winchStore'
 import { vehicleSpecs } from '@/state/liveSpecs'
+import { barLinked, barTowing, detachBarsOn } from '@/state/towBarStore'
 
 /** Drop height above the ground when (re)spawning, so the wheels settle onto the springs. */
 const DROP_HEIGHT = 1.4
@@ -109,6 +111,9 @@ export const useVehicleLoop = (
   const hitchLoad = useRef<HitchLoad>({ load: 0, point: { x: 0, y: 0, z: 0 }, towed: 0, leveling: 0 })
   const towDriver = useRef(createTowDriver())
   const pull = useRef<TowPull>({ slack: 0, direction: { x: 0, y: 0, z: 0 }, mount: { x: 0, y: 0, z: 0 } })
+  /** On a bar: the front axle's motion in chassis space (scratch), and the steering it last gave. */
+  const barAxle = useRef<Vec3>({ x: 0, y: 0, z: 0 })
+  const barSteerLast = useRef(0)
 
   const spawnPosition = useCallback((): Vec3 => {
     const x = spawn.x + chassis.x
@@ -120,6 +125,7 @@ export const useVehicleLoop = (
   useEffect(() => {
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    detachBarsOn(id)
     uncoupleFrom(id)
     unstrapVehicle(id)
     sim.current?.resetPose(spawnPosition(), 0)
@@ -134,6 +140,7 @@ export const useVehicleLoop = (
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    detachBarsOn(id)
     unstrapVehicle(id)
     const p = s.chassis.translation()
     s.resetPose({ x: p.x, y: groundAt(p.x, p.z) + DROP_HEIGHT, z: p.z }, headingOf(s.chassis.rotation()))
@@ -150,6 +157,7 @@ export const useVehicleLoop = (
     if (useVehicleStore.getState().active !== id) return
     for (const w of vehicleWinches[id]) w.detach()
     detachTowsOn(id)
+    detachBarsOn(id)
     uncoupleFrom(id)
     unstrapVehicle(id)
     s.resetPose({ x: teleport.x, y: groundAt(teleport.x, teleport.z) + DROP_HEIGHT, z: teleport.z }, teleport.yaw)
@@ -174,6 +182,7 @@ export const useVehicleLoop = (
       vehicleChassis[id] = null
       vehicleSims[id] = null
       detachTowsOn(id)
+      detachBarsOn(id)
       uncoupleFrom(id)
       unstrapVehicle(id)
     },
@@ -224,9 +233,9 @@ export const useVehicleLoop = (
       payload.current.leveling = leveling
       payload.current.trailer = trailerKey
     }
-    // Tied to another vehicle by a cable, it never parks: either end may be pulled at any time.
+    // Tied to another vehicle by a cable or a bar, it never parks: either end may be pulled at any time.
     // Standing on a carrier's deck, it never sleeps either: no contact would wake it when the deck moves off.
-    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id) && !s.onMovingGround
+    const canPark = !isActive && vehicles[id].handbrake && !towLinked(id) && !barLinked(id) && !s.onMovingGround
     // Its trailer's parking brake follows its own, asleep or not.
     towBrakes[id].handbrake = vehicles[id].handbrake
     // Beacons light as the engine starts and go dark as it stops (leaving stops it): parked ones too.
@@ -252,6 +261,16 @@ export const useVehicleLoop = (
       const d = driveTowed(towDriver.current, pull.current, s.chassis.rotation(), useDebugStore.getState().vehicle[modelOf(id)].maxSteer, s.forwardSpeed())
       throttle = d.throttle
       steer = d.steer
+    }
+    // On a bar, nobody at the wheel: the front wheels trail along the front axle's motion.
+    if (!isActive && barTowing(id)) {
+      const rot = s.chassis.rotation()
+      const p = s.chassis.translation()
+      const axle = barAxle.current
+      rotateByQuat(rot, { x: 0, y: 0, z: vehicleSpecs[id].axles[0]?.z ?? 0 }, axle)
+      const v = s.chassis.velocityAtPoint({ x: p.x + axle.x, y: p.y + axle.y, z: p.z + axle.z })
+      toChassis({ x: p.x + v.x, y: p.y + v.y, z: p.z + v.z }, p, rot, axle)
+      steer = barSteerLast.current = barSteer(axle, useDebugStore.getState().vehicle[modelOf(id)].maxSteer, barSteerLast.current)
     }
     const toggles = vehicles[id]
     const { handbrake } = toggles
